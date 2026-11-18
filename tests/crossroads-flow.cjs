@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 
 (async () => {
-  const { page, browser, errors, fresh, dismiss, move, action, snapshot } = await require("./sediment-browser.cjs")();
+  const { page, browser, errors, fresh, dismiss, move, rest, action, snapshot } = await require("./sediment-browser.cjs")();
   const actor = (id) => page.locator(`[data-battle-actor="${id}"]`);
   const escape = page.locator("#escapeBattleButton");
   const idle = () => page.waitForFunction(() => !processingActions);
@@ -37,8 +37,11 @@ const assert = require("node:assert/strict");
         world.deck.push(...world.deck.splice(i, 1));
       }
     });
-    await move("node"); await page.getByRole("button", { name: "介入现场" }).click();
+    const staminaBeforeArrival = (await snapshot()).stamina;
+    await move("node");
     await page.waitForFunction(() => state.active);
+    assert.equal(await page.locator("#actionEventPanel").isVisible(), false);
+    assert.equal((await snapshot()).stamina, staminaBeforeArrival - 1);
     assert.equal(await escape.isEnabled(), true);
     const initial = await roster();
     assert.equal(initial.target, "thomas");
@@ -108,7 +111,7 @@ const assert = require("node:assert/strict");
       addItem("freshFlesh");
     });
     await move("eddie"); await move("node");
-    await page.getByRole("button", { name: "介入现场" }).click(); await page.waitForFunction(() => state.active);
+    await page.waitForFunction(() => state.active);
     await play("短促刺击", "thomas");
     assert.match(await actor("thomas").innerText(), /9\/16 HP/);
     assert.equal(await escape.isEnabled(), true);
@@ -196,6 +199,13 @@ const assert = require("node:assert/strict");
     assert.match(await actor("thomas").innerText(), /22\/30 HP/);
     assert.equal((await roster()).monster, beforeItem.monster);
     await escape.click(); await page.click("#endOverlay.visible #restartButton"); await page.evaluate(() => window.testInteraction);
+    await fresh(); await move("eddie"); await rest(); await move("node");
+    await page.waitForFunction(() => state.active);
+    assert.equal((await snapshot()).flags.thomasRescue, "self_fled");
+    assert.equal(await actor("thomas").count(), 0);
+    assert.equal((await roster()).target, "player");
+    assert.equal(await page.locator("#actionEventPanel").isVisible(), false);
+    console.log("PASS: first visit after long rest opens the timeline with the monster alone");
     assert.deepEqual(errors, []);
     console.log("PASS: same-tick item, cancel without cost, mid-battle arrival, persistent hostility, targeted heal and damage");
   } finally { await browser.close(); }

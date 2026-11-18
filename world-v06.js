@@ -65,7 +65,8 @@ function showV06Completion() { showWorldDialogue("ending_church", "complete"); }
 
 function crossroadsMonsterPresent() {
   const scene = world.eventStates.thomasCrossroads?.scene;
-  return Boolean(scene && scene.opponent.hp !== 0);
+  if (scene) return scene.opponent.hp !== 0;
+  return !getFlag("crossroadsMonsterKilled") && ["unresolved", "self_fled"].includes(getFlag("thomasRescue"));
 }
 
 function crossroadsEncounter(progress) {
@@ -139,7 +140,12 @@ async function enterCrossroadsBattle(progress, prepaid, openingAction = null) {
 
 function showV06Site(node, arrivalPaid = false) {
   const id = node.id;
-  if (id === "node" && crossroadsMonsterPresent()) return enterCrossroadsBattle(world.eventStates.thomasCrossroads, arrivalPaid);
+  if (id === "node") {
+    if (!crossroadsMonsterPresent()) return showWorldDialogue("site_node", "root", { location: node });
+    const progress = world.eventStates.thomasCrossroads ||= { nodeId: id, resolved: false };
+    progress.prepaid = Boolean(progress.prepaid || arrivalPaid);
+    return enterCrossroadsBattle(progress, progress.prepaid);
+  }
   if (arrivalPaid && ["eddie", "node3"].includes(id)) world.flags.npcBattlePrepaidNode = id;
   showWorldDialogue(`site_${id}`, null, { location: node, arrivalPaid });
 }

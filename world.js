@@ -555,7 +555,7 @@ function moveAcrossWorldEdge(toId) {
   v06OnMove(fromId, toId, damage);
   renderWorld(); focusCameraOnNode(node);
   if (world.hp <= 0) { v06ShowDeath("terrain"); return false; }
-  if (firstVisit || getNodeThreat(toId) || (toId === "node" && crossroadsMonsterPresent())) {
+  if (firstVisit || getNodeThreat(toId) || (toId === "node" && v06UsesSiteEntry(node) && crossroadsMonsterPresent())) {
     triggerNodeEvent(node, { arrivalPaid: firstVisit });
     return false;
   }

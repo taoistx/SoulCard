@@ -3,7 +3,7 @@ const path = require("node:path");
 const os = require("node:os");
 (async () => {
   const h = await require("./sediment-browser.cjs")();
-  const { browser, page, errors, snapshot, button, fresh, dismiss, move, inspect, rest, place, resource, submit, action } = h;
+  const { browser, page, errors, snapshot, button, fresh, dismiss, move, inspect, rest, action } = h;
   async function ending(day) {
     const s = await snapshot(); assert.equal(s.flags.sliceComplete, true); assert.equal(s.day, day);
     assert.match(await page.locator("#worldModalBody").innerText(), /你也是来下去的/);
@@ -21,9 +21,21 @@ const os = require("node:os");
     await page.locator('[data-shop-offer="mist_wrap"]').click(); await page.click("#shopExchangeButton"); await page.click("#closeShopButton");
     await dismiss(); await page.click("#characterButton"); await page.locator('[data-equip-item="eddieMistWrap"]').click(); await page.click("#closeCharacterButton");
   }
+  async function rescueBeforeLucyLeaves() {
+    await page.waitForFunction(() => state.active);
+    await page.click("#battleItems"); await page.click("#battleFlesh");
+    await page.locator('[data-battle-actor="dungling"]').click();
+    await page.waitForFunction(() => !processingActions);
+    // Fix the fight outcome for route-budget and NPC-schedule checks.
+    // crossroads-flow covers the encounter through actual card play.
+    await page.evaluate(() => { damageEnemy(state.enemy.hp); checkBattleEnd(); });
+    await page.click("#endOverlay.visible #restartButton");
+  }
   try {
     await fresh();
-    for (const id of ["eddie", "node", "node3", "slice_fungus_edge", "slice_climbcourt", "slice_drybench"]) await move(id);
+    await move("eddie"); await move("node");
+    await page.click("#escapeBattleButton"); await page.click("#endOverlay.visible #restartButton");
+    for (const id of ["node3", "slice_fungus_edge", "slice_climbcourt", "slice_drybench"]) await move(id);
     assert.equal((await snapshot()).stamina, 0); assert.equal((await snapshot()).hp, 53);
     await rest(); await move("slice_church_approach"); await move("slice_church_nave"); await ending(2);
     assert.equal((await snapshot()).hp, 66); assert.equal((await snapshot()).stamina, 4);
@@ -31,7 +43,7 @@ const os = require("node:os");
     console.log("PASS direct route: Day2, stamina 6 / 2, complete body, no NPC bargain/sacrifice/card requirement; ending returns to map");
 
     await fresh(); await move("eddie"); await gather(); await mask(); await move("node");
-    await place("adjust", "field"); await resource("item", "freshFlesh", "monster"); await submit();
+    await rescueBeforeLucyLeaves();
     await button(/告诉她岸台营地/).click();
     assert.equal((await snapshot()).flags.thomasLocation, "node", "conversation must not teleport Thomas");
     await move("node3"); await move("slice_fungus_edge"); assert.equal((await snapshot()).stamina, 0);
@@ -43,7 +55,7 @@ const os = require("node:os");
     console.log("PASS prepared route: Day2, stamina 6 / 4, independent bay resources, crafted/equipped protection, rescue + delayed migration, 62 HP");
 
     await fresh(); await move("eddie"); await gather(); await mask(); await move("node");
-    await place("adjust", "field"); await resource("item", "freshFlesh", "monster"); await submit(); await button(/告诉她自己要上山/).click();
+    await rescueBeforeLucyLeaves(); await button(/告诉她自己要上山/).click();
     await move("slice_emperor_yard");
     for (const name of ["小皇帝", "莫尔", "温妮"]) { await inspect(); await button(`与${name}交谈`).click(); assert.equal(await button(new RegExp(`向${name}献祭身体`)).count(), 1); }
     await move("node3"); assert.equal((await snapshot()).stamina, 0); await rest();
