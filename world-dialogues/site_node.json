@@ -39,19 +39,19 @@
               "clauses": [
                 {
                   "source": "flag",
+                  "key": "crossroadsMonsterKilled",
+                  "operator": "eq",
+                  "value": true
+                },
+                {
+                  "source": "flag",
                   "key": "thomasKilled",
                   "operator": "eq",
                   "value": true
-                },
-                {
-                  "source": "flag",
-                  "key": "thomasMonsterDiverted",
-                  "operator": "eq",
-                  "value": true
                 }
               ]
             },
-            "text": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。托马斯的遗体还在断口旁。坡下仍有翻动残骸的声音，那只怪物没有追上堤。"
+            "text": "粪怪倒在断堤上。露西的遗体留在断口旁。"
           },
           {
             "when": {
@@ -59,19 +59,25 @@
               "clauses": [
                 {
                   "source": "flag",
-                  "key": "thomasLocation",
+                  "key": "crossroadsMonsterKilled",
                   "operator": "eq",
-                  "value": "node"
+                  "value": true
                 },
                 {
                   "source": "flag",
-                  "key": "thomasMonsterDiverted",
+                  "key": "thomasFled",
                   "operator": "eq",
                   "value": true
+                },
+                {
+                  "source": "flag",
+                  "key": "thomasWound",
+                  "operator": "eq",
+                  "value": "minor"
                 }
               ]
             },
-            "text": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。托马斯蹲在抓痕旁整理行囊。坡下仍有翻动残骸的声音，那只怪物没有追上堤。"
+            "text": "怪物已经死去。露西逃离时留下的脚印里带着血。"
           },
           {
             "when": {
@@ -79,13 +85,33 @@
               "clauses": [
                 {
                   "source": "flag",
-                  "key": "thomasMonsterDiverted",
+                  "key": "crossroadsMonsterKilled",
+                  "operator": "eq",
+                  "value": true
+                },
+                {
+                  "source": "flag",
+                  "key": "thomasFled",
                   "operator": "eq",
                   "value": true
                 }
               ]
             },
-            "text": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。托马斯已离开，泥上留下她重新扎好行囊后走出的脚印。坡下仍有翻动残骸的声音，那只怪物没有追上堤。"
+            "text": "粪怪倒在路口，露西逃离的脚印越过了断堤。"
+          },
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "crossroadsMonsterKilled",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "粪怪倒在路口，堤面重新安静下来。"
           },
           {
             "when": {

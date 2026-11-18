@@ -42,7 +42,10 @@ module.exports = async () => {
     }, {id, flags, inventory, hp, day});
   }
   async function finishBattle(outcome) {
-    await page.evaluate((result) => finishBattle(result), outcome);
+    await page.evaluate((result) => {
+      if (result === "Escape") state.enemy.stance = "neutral";
+      finishBattle(result);
+    }, outcome);
     await page.waitForSelector("#endOverlay.visible"); await page.click("#restartButton");
     await page.waitForFunction(() => !pendingBattleResolve);
   }

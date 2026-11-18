@@ -16,8 +16,9 @@ const assert = require("node:assert/strict");
       }, { eventId, stage });
       // Grounded survivors have moved on to a dialogue, outside the slot panel.
       if (!await page.locator("#actionEventPanel").isVisible()) continue;
+      if (eventId !== "thomasCrossroads") assert.equal(await page.locator(".action-event-intervene").count(), 0);
       assert.deepEqual(await page.locator(".action-event-card > button").evaluateAll((buttons) =>
-        buttons.filter((button) => !button.classList.contains("action-event-leave")).map((button) => button.textContent)),
+        buttons.filter((button) => !button.matches(".action-event-leave, .action-event-intervene")).map((button) => button.textContent)),
       ["确认行动"], `${eventId}/${stage}`);
       assert.equal(await page.locator(".action-event-submit").isDisabled(), true);
     }

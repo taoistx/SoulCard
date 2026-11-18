@@ -1,0 +1,202 @@
+const assert = require("node:assert/strict");
+
+(async () => {
+  const { page, browser, errors, fresh, dismiss, move, action, snapshot } = await require("./sediment-browser.cjs")();
+  const actor = (id) => page.locator(`[data-battle-actor="${id}"]`);
+  const escape = page.locator("#escapeBattleButton");
+  const idle = () => page.waitForFunction(() => !processingActions);
+  const roster = () => page.evaluate(() => ({
+    tick: state.node, monster: state.enemy.hp, target: state.enemy.targetId, player: state.player.hp,
+    cards: state.cardsPlayed, hand: state.hand.map((card) => card.instanceId), meat: activeBattle.items.freshFlesh,
+  }));
+  async function play(name, target) {
+    const button = page.locator("#hand .card").filter({ has: page.getByRole("heading", { name, exact: true }) }).first();
+    if (target) {
+      const from = await button.boundingBox(), to = await actor(target).boundingBox();
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 9 });
+      await page.mouse.up();
+    } else { await button.focus(); await page.keyboard.press("Enter"); }
+    await idle();
+  }
+  async function returnToMap() {
+    await page.click("#endOverlay.visible #restartButton");
+    await page.waitForFunction(() => !pendingBattleResolve);
+    await dismiss();
+  }
+  try {
+    await fresh(); await move("eddie"); await move("slice_mudbank"); await action("quick", "corpse");
+    await dismiss();
+    // Only fix the draw order. Cards, HP, inventory and encounter outcomes come from the game.
+    await page.evaluate(() => {
+      Math.random = () => .999;
+      const order = ["thrust", "heavy", "adjust", "guard", "focus"];
+      for (const id of order) {
+        const i = world.deck.findIndex((card) => card.cardId === id && !card.fatigue);
+        world.deck.push(...world.deck.splice(i, 1));
+      }
+    });
+    await move("node"); await page.getByRole("button", { name: "介入现场" }).click();
+    await page.waitForFunction(() => state.active);
+    assert.equal(await escape.isEnabled(), true);
+    const initial = await roster();
+    assert.equal(initial.target, "thomas");
+    await play("灰钢架势", "thomas");
+    assert.match(await actor("thomas").innerText(), /格挡 14/);
+    await play("观察");
+    assert.match(await actor("thomas").innerText(), /16\/16 HP · 格挡 6/);
+    assert.equal((await roster()).player, initial.player);
+    await play("调整");
+    if ((await roster()).tick === 3) { await page.click("#refillButton"); await idle(); }
+    assert.equal(await actor("thomas").count(), 0);
+    assert.equal((await roster()).target, "player");
+    assert.equal(await escape.isDisabled(), true);
+    const attack = page.locator("#hand .card.attack").first();
+    await play(await attack.locator("h3").innerText(), "dungling");
+    const wounded = await roster();
+    assert.ok(wounded.monster > 0 && wounded.monster < initial.monster);
+    await page.click("#battleItems"); await page.click("#battleFlesh"); await actor("dungling").click(); await idle();
+    const fed = await roster();
+    assert.equal(fed.tick, wounded.tick + 1);
+    assert.equal(fed.meat, wounded.meat - 1);
+    assert.deepEqual(fed.hand, wounded.hand);
+    assert.equal(fed.cards, wounded.cards);
+    assert.equal(fed.target, null);
+    assert.equal(await escape.isEnabled(), true);
+    await escape.click(); await returnToMap();
+    const escaped = await snapshot();
+    assert.equal(escaped.eventStates.thomasCrossroads.scene.opponent.hp, wounded.monster);
+    assert.equal(escaped.flags.thomasFled, true);
+    assert.equal(escaped.flags.thomasWound, "none");
+    assert.equal(escaped.battlesWon, 0);
+    assert.equal(escaped.inventory.freshFlesh || 0, fed.meat);
+    await page.locator('[data-node-id="node"]').click();
+    await page.waitForFunction(() => state.active);
+    assert.equal((await roster()).monster, wounded.monster);
+    assert.equal((await roster()).target, "player");
+    assert.equal(await actor("thomas").count(), 0);
+    assert.equal(await escape.isDisabled(), true);
+    for (let turn = 0; turn < 45 && await page.evaluate(() => state.active); turn++) {
+      const hand = page.locator("#hand .card");
+      const hit = hand.filter({ has: page.locator("h3", { hasText: /葬仪重斩|穿甲突刺|短促刺击/ }) }).first();
+      if (await hit.count()) { await play(await hit.locator("h3").innerText(), "dungling"); }
+      else if (await page.locator("#refillButton").isEnabled()) { await page.click("#refillButton"); await idle(); }
+      else {
+        const card = hand.filter({ has: page.locator("h3", { hasText: /调整$|观察|灰钢架势/ }) }).first();
+        await play(await card.locator("h3").innerText(), (await card.innerText()).includes("灰钢架势") ? "player" : null);
+      }
+    }
+    await returnToMap();
+    const won = await snapshot();
+    assert.equal(won.eventStates.thomasCrossroads.scene.opponent.hp, 0);
+    assert.equal(won.flags.crossroadsMonsterKilled, true);
+    assert.equal(won.battlesWon, 1);
+    await page.locator('[data-node-id="node"]').click();
+    assert.match(await page.locator("#worldModalBody").innerText(), /粪怪倒在路口/);
+    console.log("PASS: same-node kill persisted after re-entry");
+
+    // Wounding the neutral survivor, leaving and re-entering must preserve her
+    // own HP and countdown separately from the monster's allegiance.
+    await fresh();
+    await page.evaluate(() => {
+      Math.random = () => .999;
+      for (const copy of world.deck.filter((card) => card.cardId === "quick")) {
+        world.deck.splice(world.deck.indexOf(copy), 1);
+        world.deck.push(copy);
+      }
+      addItem("freshFlesh");
+    });
+    await move("eddie"); await move("node");
+    await page.getByRole("button", { name: "介入现场" }).click(); await page.waitForFunction(() => state.active);
+    await play("短促刺击", "thomas");
+    assert.match(await actor("thomas").innerText(), /9\/16 HP/);
+    assert.equal(await escape.isEnabled(), true);
+    await escape.click(); await returnToMap();
+    assert.equal((await snapshot()).flags.thomasWound, "minor");
+    await page.locator('[data-node-id="node"]').click(); await page.waitForFunction(() => state.active);
+    assert.match(await actor("thomas").innerText(), /逃离断堤 · 3 刻/);
+    await play("短促刺击", "thomas");
+    assert.equal(await actor("thomas").count(), 0);
+    assert.equal(await escape.isDisabled(), true);
+    await page.click("#battleItems"); await page.click("#battleFlesh"); await actor("dungling").click(); await idle();
+    await escape.click(); await returnToMap();
+    const death = await snapshot();
+    assert.equal(death.flags.thomasKilled, true);
+    assert.equal(death.flags.thomasRescue, "dead");
+    assert.equal(death.flags.thomasLocation, null);
+    assert.equal(death.eventStates.thomasCrossroads.scene.opponent.hp, initial.monster);
+    console.log("PASS: same attack targets Lucy, wound persists on re-entry, death interrupts escape and reaches World");
+
+    // A second encounter starts through the public bridge. A hostile newcomer joins on
+    // the very tick spent feeding the primary opponent; neither action resets the board.
+    await fresh();
+    await page.evaluate(() => {
+      window.testInteraction = BattleBridge.startBattle("dungling", {
+        playerHp: 45, playerMaxHp: 66, items: { freshFlesh: 2 },
+        cardInstances: ["quick", "quick", "mend", "thrust", "guard"],
+        encounter: {
+          opponent: { stance: "hostile", targetId: "player", acceptsFlesh: true, hostileWhenHit: true },
+          participants: [{ id: "visitor", name: "路人", hp: 8, maxHp: 16, joinAt: 1,
+            stance: "hostile", targetId: "player", intents: [{ name: "挥击", damage: 7, countdown: 1 }] }],
+          attackCycle: { skillId: "dungling_iron_stomp", first: 1, interval: 3 },
+        },
+      });
+    });
+    await page.waitForFunction(() => state.active);
+    const beforeItem = await roster();
+    assert.equal(await actor("visitor").count(), 0);
+    await page.click("#battleItems"); await page.click("#battleFlesh");
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await roster(), beforeItem);
+    await page.click("#battleItems"); await page.click("#battleFlesh"); await actor("dungling").click(); await idle();
+    assert.equal((await roster()).tick, 1);
+    assert.equal((await roster()).player, 45, "the one-tick item cancels the due attack");
+    assert.deepEqual((await roster()).hand, beforeItem.hand);
+    assert.equal(await actor("visitor").count(), 1);
+    assert.match(await escape.getAttribute("title"), /路人/);
+    await play("饮下残露", "visitor");
+    assert.match(await actor("visitor").innerText(), /16\/16 HP/);
+    assert.equal((await roster()).player, 38);
+    await play("短促刺击", "visitor");
+    assert.match(await actor("visitor").innerText(), /9\/16 HP/);
+    assert.equal((await roster()).monster, beforeItem.monster);
+    await play("短促刺击", "dungling");
+    assert.equal((await roster()).target, "player");
+    await play("穿甲突刺", "visitor");
+    assert.equal(await actor("visitor").count(), 0);
+    assert.equal(await escape.isDisabled(), true, "hitting the feeding monster restores hostility");
+    await page.click("#battleItems"); await page.click("#battleFlesh"); await actor("dungling").click(); await idle();
+    assert.equal(await escape.isEnabled(), true);
+    await escape.click(); await page.click("#endOverlay.visible #restartButton");
+    const result = await page.evaluate(() => window.testInteraction);
+    assert.equal(result.result, "Escape");
+    assert.deepEqual(result.itemsUsed, { freshFlesh: 2 });
+    assert.equal(result.scene.participants[0].hp, 0);
+    await fresh();
+    await page.evaluate(() => {
+      world.sacrificed.heart = true;
+      window.testInteraction = BattleBridge.startBattle("dungling", {
+        cardInstances: ["delay", "bleed", "adjust", "guard", "focus"],
+        encounter: {
+          opponent: { stance: "neutral", targetId: "thomas" },
+          participants: [{ id: "thomas", name: "露西", hp: 30, maxHp: 30, stance: "neutral",
+            intents: [{ action: "flee", name: "逃离", countdown: 6 }] }],
+          attackCycle: { skillId: "dungling_iron_stomp", first: 8, interval: 3 },
+        },
+      });
+    });
+    await page.waitForFunction(() => state.active);
+    await play("割裂时序", "thomas");
+    assert.match(await actor("thomas").innerText(), /逃离 · 7 刻/);
+    assert.match(await actor("dungling").innerText(), /7 刻/);
+    await play("刻血", "thomas");
+    assert.match(await actor("thomas").innerText(), /28\/30 HP/);
+    await play("观察");
+    assert.match(await actor("thomas").innerText(), /22\/30 HP/);
+    assert.equal((await roster()).monster, beforeItem.monster);
+    await escape.click(); await page.click("#endOverlay.visible #restartButton"); await page.evaluate(() => window.testInteraction);
+    assert.deepEqual(errors, []);
+    console.log("PASS: same-tick item, cancel without cost, mid-battle arrival, persistent hostility, targeted heal and damage");
+  } finally { await browser.close(); }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

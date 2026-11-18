@@ -521,7 +521,11 @@ function renderPointCrawl() {
 
 function handleNodeClick(nodeId) {
   if (!isWorldActive() || isOverlayOpen() || interactionLocked || world.hp <= 0 || getFlag("becameDung")) return;
-  if (suppressMapClick || nodeId === world.currentNodeId) return;
+  if (suppressMapClick) return;
+  if (nodeId === world.currentNodeId) {
+    if (nodeId === "node" && v06UsesSiteEntry(getCurrentNode())) interactWithCurrentNode();
+    return;
+  }
   const route = findReachablePath(world.currentNodeId, nodeId);
   if (!route) return;
   const preview = v06RouteCost(route);
@@ -551,7 +555,7 @@ function moveAcrossWorldEdge(toId) {
   v06OnMove(fromId, toId, damage);
   renderWorld(); focusCameraOnNode(node);
   if (world.hp <= 0) { v06ShowDeath("terrain"); return false; }
-  if (firstVisit || getNodeThreat(toId)) {
+  if (firstVisit || getNodeThreat(toId) || (toId === "node" && crossroadsMonsterPresent())) {
     triggerNodeEvent(node, { arrivalPaid: firstVisit });
     return false;
   }
@@ -1331,6 +1335,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
   try {
     battle = await window.BattleBridge.startBattle(enemyId, {
       playerHp: world.hp, playerMaxHp: world.maxHp,
+      encounter: options.encounter, items: { freshFlesh: world.inventory.freshFlesh || 0 },
       cardInstances: world.deck.map((card) => ({ ...card })),
       openingDelay: options.openingDelay || 0,
       openingDamage: options.openingDamage || 0,
@@ -1354,6 +1359,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
     return false;
   }
   world.hp = battle.playerHp;
+  for (const [itemId, count] of Object.entries(battle.itemsUsed || {})) removeItem(itemId, count);
   world.deck.forEach((card) => {
     const fatigue = battle.cardFatigue?.[card.instanceId];
     if (Number.isInteger(fatigue) && fatigue >= 0) card.fatigue = fatigue;
@@ -1385,7 +1391,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
   if (battle.result === "Lose") {
     world.hp = 0;
     showWorldDialogue("ending_battle");
-  } else if (battle.result === "Escape") {
+  } else if (battle.result === "Escape" && !options.encounter) {
     showWorldModal({ kicker: "战斗结果 · Escape", title: "敌人还在", body: "你保住了命，但损失的 HP 和战斗消耗的体力不会恢复，地图对象也没有消失。" });
   }
   return battle;
@@ -1453,6 +1459,7 @@ window.WorldGame = Object.freeze({
   getBattleDeck: () => world.deck.map((card) => card.cardId),
   getCombatModifiers: getCombatModifiersForBattle,
   getState: () => ({
+    battlesWon: world.battlesWon,
     day: world.day,
     deck: world.deck.map((card) => ({ ...card })),
     knowledge: { ...world.knowledge },

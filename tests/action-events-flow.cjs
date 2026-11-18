@@ -51,7 +51,12 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     if (battle) await page.waitForFunction(() => state?.active && !document.querySelector("#game").classList.contains("hidden"));
   }
   async function endBattle(result = "Win") {
-    if (result === "Escape") await page.click("#escapeBattleButton");
+    if (result === "Escape") {
+      assert.equal(await page.locator("#escapeBattleButton").isDisabled(), true);
+      // This legacy fixture exercises World consequences once an encounter permits withdrawal.
+      await page.evaluate(() => { state.enemy.stance = "neutral"; renderAll(); });
+      await page.click("#escapeBattleButton");
+    }
     else await page.evaluate((outcome) => {
       if (outcome === "Win") damageEnemy(9999);
       else state.player.hp = 0;

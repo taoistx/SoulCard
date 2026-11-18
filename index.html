@@ -39,6 +39,15 @@
         <button id="escapeBattleButton" class="escape-battle-button" type="button">逃离战斗</button>
       </header>
 
+      <section id="battleActions" class="battle-actions" aria-label="战场行动">
+        <button id="battleItems" type="button" aria-expanded="false">使用道具</button>
+        <div id="battleItemMenu" class="hidden">
+          <button id="battleFlesh" type="button"></button>
+        </div>
+        <output id="battleActionHint" aria-live="polite"></output>
+      </section>
+      <div id="battleActors" class="battle-actors" aria-label="战场目标"></div>
+
       <section class="enemy-hud" aria-label="敌人状态">
         <p id="enemyRole" class="enemy-title">守墓者</p>
         <div class="enemy-name-row">
@@ -289,6 +298,7 @@
     <script src="npc-dialogues.js?v=json-dialogue-2"></script>
     <script src="npc-dialogue-loader.js?v=json-dialogue-2"></script>
     <script src="battle-data-loader.js"></script>
+    <script src="battle-field.js"></script>
     <script src="group-combat.js"></script>
     <script src="card-instances.js"></script>
     <script src="world-dialogue-catalog.js"></script>

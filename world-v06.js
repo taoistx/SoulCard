@@ -63,8 +63,83 @@ function showV06Ending() {
 
 function showV06Completion() { showWorldDialogue("ending_church", "complete"); }
 
+function crossroadsMonsterPresent() {
+  const scene = world.eventStates.thomasCrossroads?.scene;
+  return Boolean(scene && scene.opponent.hp !== 0);
+}
+
+function crossroadsEncounter(progress) {
+  const scene = progress.scene;
+  const saved = scene?.opponent;
+  const survivor = structuredClone(scene?.participants.find((unit) => unit.id === "thomas")) || {
+    id: "thomas", name: "露西（托马斯）", hp: getFlag("thomasWound") === "minor" ? 8 : 16, maxHp: 16,
+    stance: "neutral", supportBuildsTrust: true, intents: [{ action: "flee", name: "逃离断堤", countdown: 4 }],
+  };
+  if (getFlag("thomasKilled")) survivor.hp = 0;
+  const absent = survivor.departed || survivor.hp <= 0 || getFlag("thomasRescue") !== "unresolved";
+  const hostile = absent || saved?.pacified || saved?.stance === "hostile";
+  const opponent = { stance: hostile ? "hostile" : "neutral", targetId: hostile ? "player" : "thomas",
+    acceptsFlesh: true, hostileWhenHit: true, hostileOnTargetLoss: true };
+  if (saved && Number.isFinite(saved.hp)) opponent.hp = saved.hp;
+  if (saved?.intents?.length && !saved.pacified) opponent.intents = saved.intents;
+  return {
+    node: scene?.node || 0, opponent,
+    participants: [{ ...survivor, departed: Boolean(absent), block: 0, bleedTicks: 0 }],
+    attackCycle: { skillId: "dungling_iron_stomp", first: 2, interval: 3 },
+  };
+}
+
+function settleCrossroads(progress, scene) {
+  const previous = getFlag("thomasRescue");
+  progress.scene = scene;
+  progress.prepaid = false;
+  progress.resolved = scene.opponent.hp === 0;
+  world.flags.crossroadsMonsterKilled = progress.resolved;
+  const lucy = scene.participants.find((unit) => unit.id === "thomas");
+  if (!lucy || previous !== "unresolved") return;
+  world.flags.thomasWound = lucy.hp > 0 && lucy.hp < lucy.maxHp ? "minor" : "none";
+  if (lucy.hp <= 0) {
+    Object.assign(world.flags, { thomasKilled: true, thomasRescue: "dead", thomasLocation: null, thomasStayed: false });
+  } else if (lucy.departed) {
+    Object.assign(world.flags, { thomasFled: true, thomasRescue: "fled", thomasLocation: null, thomasStayed: false });
+  } else if (progress.resolved) {
+    Object.assign(world.flags, { thomasRescue: "rescued", thomasStayed: true });
+  }
+}
+
+async function enterCrossroadsBattle(progress, prepaid, openingAction = null) {
+  if (progress.entering || progress.scene?.opponent.hp === 0) return;
+  progress.entering = true;
+  window.ActionEventPanel.close();
+  activeActionEvent = null;
+  elsWorld.modal.classList.add("hidden");
+  try {
+    const encounter = crossroadsEncounter(progress);
+    const openingStrike = ["attack_dung", "kill_thomas_and_attack_dung"].includes(openingAction);
+    if (openingStrike) Object.assign(encounter.opponent, { stance: "hostile", targetId: "player" });
+    if (openingAction === "protect_thomas") {
+      Object.assign(encounter.participants[0], { stance: "friendly", block: 12 });
+    }
+    const result = await runBattle("dungling", "crossroadsMonster", {
+      prepaid, encounter, openingDelay: openingStrike ? 4 : 0,
+      onResult: (battle) => settleCrossroads(progress, battle.scene),
+    });
+    if (!result || result.result === "Lose") return result;
+    if (result.result === "Escape") {
+      const survivor = result.scene.participants.find((actor) => actor.id === "thomas");
+      const news = survivor.hp <= 0 ? "露西倒在断堤上。" : survivor.departed ? "露西已脱险。" : "露西仍在断堤边。";
+      showWorldModal({ title: "离开断堤路口", bodyText: news + "粪怪仍在原地，再次进入会遇到它。" });
+    } else if (getFlag("thomasStayed") && getFlag("thomasLocation") === "node") showNpcDialogue("thomas");
+    else showV06Site(getCurrentNode());
+    return result;
+  } finally {
+    delete progress.entering;
+  }
+}
+
 function showV06Site(node, arrivalPaid = false) {
   const id = node.id;
+  if (id === "node" && crossroadsMonsterPresent()) return enterCrossroadsBattle(world.eventStates.thomasCrossroads, arrivalPaid);
   if (arrivalPaid && ["eddie", "node3"].includes(id)) world.flags.npcBattlePrepaidNode = id;
   showWorldDialogue(`site_${id}`, null, { location: node, arrivalPaid });
 }
@@ -109,6 +184,7 @@ function openV06Event(eventId, node, prepaid = false) {
         : { valid: false, reason: `额外体力不足（需要${cost}点）；没有消耗任何资源。` };
     },
     submit: (placements) => submitV06Action(eventId, placements),
+    intervene: eventId === "thomasCrossroads" ? () => enterCrossroadsBattle(progress, progress.prepaid) : null,
     leave: () => closeV06Event(),
   });
 }
@@ -133,7 +209,7 @@ async function submitV06Action(eventId, placements) {
 
 function v06ActionEnemy(eventId, action) {
   if (action === "court_battle") return "dung_swarm";
-  if (eventId === "thomasCrossroads" && ["kill_thomas", "kill_thomas_and_attack_dung", "attack_dung", "observe_infected", "protect_thomas"].includes(action)) return window.ActionEventData.get(eventId).enemyId;
+  if (eventId === "thomasCrossroads" && ["kill_thomas", "kill_thomas_and_attack_dung", "attack_dung", "observe_infected", "protect_thomas"].includes(action)) return "dungling";
   return null;
 }
 
@@ -167,17 +243,15 @@ async function commitV06Action(eventId, recipe, chosen) {
     if (world.hp <= 0) { v06ShowDeath(recipe); return true; }
     window.ActionEventPanel.close();
     if (battleEnemy) {
-      const result = await runBattle(battleEnemy, `${eventId}_monster`, {
-        prepaid: progress.prepaid, openingDelay: ["attack_dung", "kill_thomas_and_attack_dung"].includes(recipe.action) ? 4 : 0,
-      });
-      if (!result) throw new Error("战斗未能开始，本次行动已撤销。");
-      if (result.result === "Win") {
-        if (eventId === "sliceClimbcourt") world.flags.courtSwarmCleared = true;
-        if (eventId === "thomasCrossroads") v06ResolveThomas("rescued");
-      } else if (result.result === "Escape") {
-        if (eventId === "thomasCrossroads") { world.flags.thomasWound = "minor"; world.flags.thomasRescue = "unresolved"; }
-        progress.prepaid = false;
+      if (eventId === "thomasCrossroads") {
+        const result = await enterCrossroadsBattle(progress, progress.prepaid, recipe.action);
+        if (!result) throw new Error("战斗未能开始，本次行动已撤销。");
+        return true;
       }
+      const result = await runBattle(battleEnemy, `${eventId}_monster`, { prepaid: progress.prepaid });
+      if (!result) throw new Error("战斗未能开始，本次行动已撤销。");
+      if (result.result === "Win" && eventId === "sliceClimbcourt") world.flags.courtSwarmCleared = true;
+      if (result.result === "Escape") progress.prepaid = false;
       activeActionEvent = null; interactionLocked = false; renderWorld();
       if (result.result === "Lose") return true;
       if (result.result === "Escape") return true;
@@ -200,7 +274,7 @@ async function commitV06Action(eventId, recipe, chosen) {
 
 function v06ResolveThomas(outcome) {
   world.flags.thomasRescue = getFlag("thomasKilled") ? "dead" : outcome;
-  world.eventStates.thomasCrossroads.resolved = true;
+  world.eventStates.thomasCrossroads.resolved = !crossroadsMonsterPresent();
   world.flags.thomasStayed = !getFlag("thomasKilled");
 }
 
@@ -226,7 +300,11 @@ function applyV06Action(action, progress) {
     case "kill_thomas": case "kill_thomas_and_attack_dung": case "observe_infected":
       flag("thomasKilled"); flag("thomasLocation", null); flag("thomasRescue", "dead"); break;
     case "attack_dung": case "protect_thomas": break;
-    case "lure_dung": case "trap_dung": flag("thomasMonsterDiverted"); v06ResolveThomas("rescued"); break;
+    case "lure_dung": case "trap_dung":
+      // The authored distraction rescues Thomas. The same monster is still at this site.
+      progress.scene = { node: 1, opponent: { pacified: true }, participants: [] };
+      v06ResolveThomas("rescued");
+      break;
     default: throw new Error(`未登记切片动作：${action}`);
   }
 }
@@ -238,7 +316,8 @@ function advanceV06Day() {
   if (f.thomasKilled) f.thomasLocation = null;
   else {
     const previous = f.thomasLocation;
-    if (f.thomasRescue === "unresolved") { f.thomasRescue = "self_fled"; f.thomasWound = "minor"; f.thomasLocation = "eddie"; f.thomasResentful = true; if (world.eventStates.thomasCrossroads) world.eventStates.thomasCrossroads.resolved = true; }
+    if (f.thomasRescue === "unresolved") { f.thomasRescue = "self_fled"; f.thomasWound = "minor"; f.thomasLocation = "eddie"; f.thomasResentful = true; if (world.eventStates.thomasCrossroads) world.eventStates.thomasCrossroads.resolved = !crossroadsMonsterPresent(); }
+    else if (f.thomasRescue === "fled" && !f.thomasLocation) f.thomasLocation = "eddie";
     else if (f.thomasPlan === "camp") { if (f.eddieKilled) { f.thomasPlan = "none"; f.thomasLocation = "slice_emperor_yard"; } else f.thomasLocation = "eddie"; }
     else if (f.thomasPlan === "stop") f.thomasLocation = "slice_drybench";
     else if (f.thomasPlan === "climb") f.thomasLocation = previous === "slice_drybench" && f.thomasPrepared ? "slice_church_approach" : previous === "slice_church_approach" ? previous : "slice_drybench";

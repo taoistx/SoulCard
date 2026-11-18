@@ -115,6 +115,11 @@ window.ActionEventPanel = (() => {
     }, "action-event-submit");
     submit.disabled = model.busy || !match.valid;
     panel.append(submit);
+    if (model.intervene) {
+      const engage = button("介入现场", model.intervene, "action-event-intervene");
+      engage.disabled = model.busy;
+      panel.append(engage);
+    }
     if (model.leave) {
       const leave = button("离开", model.leave, "action-event-leave");
       leave.disabled = model.busy;

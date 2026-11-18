@@ -13,7 +13,10 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.evaluate(() => { state.enemy.intents.forEach((entry) => { entry.countdown += 100; }); });
   }
   async function finish(result = "Escape") {
-    await page.evaluate((value) => finishBattle(value), result);
+    await page.evaluate((value) => {
+      if (value === "Escape") state.enemy.stance = "neutral";
+      finishBattle(value);
+    }, result);
     await page.waitForSelector("#endOverlay.visible"); await page.click("#restartButton");
     await page.evaluate(() => window.testBattle);
   }
@@ -55,6 +58,23 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       return { returned: state.hand[0] === copies[0], untouched: state.discard[0] === copies[1], damage: before - state.enemy.hp };
     });
     assert.deepEqual(clash, { returned: true, untouched: true, damage: 18 });
+    const windowState = await page.evaluate(async () => {
+      const chase = state.hand[0];
+      // Land the remaining two clashes against a known 8-damage attack.
+      for (let i = 0; i < 2; i++) {
+        state.enemy.intents[0].intentIndex = 1;
+        state.enemy.intents[0].countdown = 1;
+        state.hand.splice(state.hand.indexOf(chase), 1);
+        await performCardPlay(chase);
+      }
+      const remaining = state.enemy.breakRemaining, cost = getEffectiveCardCost(CARD_LIBRARY.heavy);
+      const next = state.enemy.intents[0].countdown;
+      await performReplenish();
+      const refill = state.player.refillCooldown;
+      while (isEnemyBroken()) await advanceNode();
+      return { remaining, cost, refill, frozen: state.enemy.intents[0].countdown === next, poise: state.enemy.poise };
+    });
+    assert.deepEqual(windowState, { remaining: 6, cost: 1, refill: 0, frozen: true, poise: 3 });
     // 11 base damage * focus 2 * knowledge 1.15 => 26, minus 8 clash damage => 18, once.
     await finish();
     assert.equal(await page.evaluate(() => WorldGame.getState().deck[0].fatigue), 2);

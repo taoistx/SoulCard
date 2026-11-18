@@ -68,7 +68,7 @@ function makeShadow(scene, x, z, size) {
   return mesh;
 }
 
-export function createBattleStage(container, config, group) {
+export function createBattleStage(container, config, group, participants = []) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -138,6 +138,38 @@ export function createBattleStage(container, config, group) {
     });
   }
 
+  const participantsOnStage = new Map();
+  // Cloaked figures share the existing low-detail stage. Their logical actors own presence and HP.
+  for (const [index, actor] of participants.entries()) {
+    const figure = new THREE.Group();
+    figure.position.set(-1.65 - index * 1.35, 0, -3.1);
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(.49, 1.6, 8), new THREE.MeshLambertMaterial({ color: 0x727e80 }));
+    cloak.position.y = .88;
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(.26, 1), new THREE.MeshLambertMaterial({ color: 0xc2ac8d }));
+    head.position.y = 1.78;
+    for (const mesh of [cloak, head]) mesh.userData.actorId = actor.id;
+    figure.add(cloak, head);
+    scene.add(figure);
+    participantsOnStage.set(actor, figure);
+  }
+  const raycaster = new THREE.Raycaster();
+  function pickActor(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    raycaster.setFromCamera({ x: 2 * (clientX - rect.left) / rect.width - 1, y: 1 - 2 * (clientY - rect.top) / rect.height }, camera);
+    const meshes = [...figures.values()].filter((visual) => !visual.dead).map((visual) => visual.mesh);
+    for (const figure of participantsOnStage.values()) if (figure.visible) meshes.push(...figure.children);
+    const hit = raycaster.intersectObjects(meshes, false)[0];
+    return hit ? hit.object.userData.actorId || config.id : null;
+  }
+  function participantPoint(actor) {
+    const figure = participantsOnStage.get(actor);
+    if (!figure) return null;
+    const v = figure.position.clone();
+    v.y += 1.25;
+    v.project(camera);
+    return { x: (v.x + 1) * size.width / 2, y: (1 - v.y) * size.height / 2 };
+  }
+
   let frame = 0;
   let disposed = false;
   let scatterUntil = 0;
@@ -180,6 +212,7 @@ export function createBattleStage(container, config, group) {
         mesh.lookAt(camera.position);
       }
     }
+    for (const [actor, figure] of participantsOnStage) figure.visible = !actor.departed && !actor.joinAt && actor.hp > 0;
     renderer.render(scene, camera);
   }
   animate();
@@ -283,5 +316,5 @@ export function createBattleStage(container, config, group) {
     renderer.domElement.remove();
   }
 
-  return { telegraph, strike, settle, hit, kill, updateFormation, collapse, getEnemyScreenPoint, dispose };
+  return { telegraph, strike, settle, hit, kill, updateFormation, collapse, getEnemyScreenPoint, participantPoint, pickActor, dispose };
 }
