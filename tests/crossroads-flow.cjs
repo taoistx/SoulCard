@@ -1,9 +1,11 @@
 const assert = require("node:assert/strict");
 
 (async () => {
-  const { page, browser, errors, fresh, dismiss, move, rest, action, snapshot } = await require("./sediment-browser.cjs")();
+  const { page, browser, errors, fresh, dismiss, move, rest, button, snapshot } = await require("./sediment-browser.cjs")();
   const actor = (id) => page.locator(`[data-battle-actor="${id}"]`);
   const escape = page.locator("#escapeBattleButton");
+  const dialogueOptions = () => page.locator("#worldModalOptions button > span").allTextContents();
+  const leaveEddie = () => button(/离开$/).click();
   const idle = () => page.waitForFunction(() => !processingActions);
   const roster = () => page.evaluate(() => ({
     tick: state.node, monster: state.enemy.hp, target: state.enemy.targetId, player: state.player.hp,
@@ -26,8 +28,25 @@ const assert = require("node:assert/strict");
     await dismiss();
   }
   try {
-    await fresh(); await move("eddie"); await move("slice_mudbank"); await action("quick", "corpse");
-    await dismiss();
+    await fresh();
+    assert.equal((await snapshot()).currentNodeId, "eddie");
+    assert.deepEqual(await page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId)), ["eddie", "node", "swarm_test"]);
+    await move("eddie");
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
+    assert.deepEqual(await dialogueOptions(), [
+      "你是谁？", "这里是哪？", "怎样能离开这个鬼地方？", "你在这里做什么？", "你知道我身上这些斑纹是怎么回事吗？", "离开",
+    ]);
+    await button("你是谁？").click();
+    assert.match(await page.locator("#worldModalBody").innerText(), /我叫艾迪/);
+    assert.deepEqual(await dialogueOptions(), ["返回"]);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#worldModal").isVisible(), false);
+    await move("eddie");
+    await button("你在这里做什么？").click();
+    await button(/返回$/).click();
+    await button("交易").click();
+    assert.equal(await page.locator("#shopPanel").isVisible(), true);
+    await page.click("#closeShopButton");
     // Only fix the draw order. Cards, HP, inventory and encounter outcomes come from the game.
     await page.evaluate(() => {
       Math.random = () => .999;
@@ -97,6 +116,12 @@ const assert = require("node:assert/strict");
     assert.equal(won.battlesWon, 1);
     await page.locator('[data-node-id="node"]').click();
     assert.match(await page.locator("#worldModalBody").innerText(), /粪怪倒在路口/);
+    await move("eddie");
+    assert.equal((await snapshot()).stamina, won.stamina);
+    await page.keyboard.press("e");
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
+    await leaveEddie();
+    assert.equal(await page.locator("#worldModal").isVisible(), false);
     console.log("PASS: same-node kill persisted after re-entry");
 
     // Wounding the neutral survivor, leaving and re-entering must preserve her
@@ -108,9 +133,8 @@ const assert = require("node:assert/strict");
         world.deck.splice(world.deck.indexOf(copy), 1);
         world.deck.push(copy);
       }
-      addItem("freshFlesh");
     });
-    await move("eddie"); await move("node");
+    await move("eddie"); await leaveEddie(); await move("node");
     await page.waitForFunction(() => state.active);
     await play("短促刺击", "thomas");
     assert.match(await actor("thomas").innerText(), /9\/16 HP/);
@@ -118,7 +142,7 @@ const assert = require("node:assert/strict");
     await escape.click(); await returnToMap();
     assert.equal((await snapshot()).flags.thomasWound, "minor");
     await page.locator('[data-node-id="node"]').click(); await page.waitForFunction(() => state.active);
-    assert.match(await actor("thomas").innerText(), /逃离断堤 · 3 刻/);
+    assert.match(await actor("thomas").locator(".overhead-intent").getAttribute("aria-label"), /逃离断堤 · 3 刻/);
     await play("短促刺击", "thomas");
     assert.equal(await actor("thomas").count(), 0);
     assert.equal(await escape.isDisabled(), true);
@@ -191,15 +215,15 @@ const assert = require("node:assert/strict");
     });
     await page.waitForFunction(() => state.active);
     await play("割裂时序", "thomas");
-    assert.match(await actor("thomas").innerText(), /逃离 · 7 刻/);
-    assert.match(await actor("dungling").innerText(), /7 刻/);
+    assert.match(await actor("thomas").locator(".overhead-intent").getAttribute("aria-label"), /逃离 · 7 刻/);
+    assert.match(await actor("dungling").locator(".overhead-intent").getAttribute("aria-label"), /7 刻/);
     await play("刻血", "thomas");
     assert.match(await actor("thomas").innerText(), /28\/30 HP/);
     await play("观察");
     assert.match(await actor("thomas").innerText(), /22\/30 HP/);
     assert.equal((await roster()).monster, beforeItem.monster);
     await escape.click(); await page.click("#endOverlay.visible #restartButton"); await page.evaluate(() => window.testInteraction);
-    await fresh(); await move("eddie"); await rest(); await move("node");
+    await fresh(); await move("eddie"); await leaveEddie(); await rest(); await move("node");
     await page.waitForFunction(() => state.active);
     assert.equal((await snapshot()).flags.thomasRescue, "self_fled");
     assert.equal(await actor("thomas").count(), 0);

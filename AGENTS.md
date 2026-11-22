@@ -4,11 +4,10 @@
 
 ## 当前项目状态
 
-- 主线切片为「沿沉积山抵达教堂」，当前路网有 12 个节点、13 条有向揭示边。到达教堂门廊触发切片收束，完成界面可返回地图或重开。旧的 17 节点方案及收网回廊等内容仍有历史数据，当前路线以 `world-map.js`、`world-events.js` 和运行时加载的清单为准。
+- 当前测试地图有 3 个节点、2 条从营地出发的有向揭示边。从岸台营地开始，点击营地或按 E 直接进入 `npc-dialogues/eddie.json`，前往断堤路口进入战斗，前往「粪怪群 · 群战测试」直接对战 6 只群体粪怪。路线以 `world-map.js`、`world-events.js` 和运行时加载的清单为准。
 - 新局从第 1 天开始，完整身体最大 HP 为 66，每天 6 点体力。首次探索消耗 1 点体力，回访免除首次探索费用，部分地点另有通行伤害。只有长休换日，同时恢复 HP、体力，清空卡牌疲劳，并结算人物日程和临时状态。第 5 天再长休触发期限结局。世界状态保存在本局内存，重开会清空。
-- 地点交互包含卡槽行动配方、物品与知识、具名操作和战斗。当前切片加载漂积湾、菌壳斜坡、落壳狭道和半埋检修槽四个切片行动事件。鲜肉用于食用、交易和引诱，韧膜用于制作防护或包扎。艾迪提供随日期变化的商店内容。
+- 测试新局随身携带 1 份新鲜血肉，可用于食用、艾迪商店交易或在断堤路口投喂。旧切片的卡槽行动、人物和对话数据可供编辑，涉及完整路线的浏览器回归需要原地图配置。
 - 战斗由独立模块执行，包含单体与群体遭遇，并以本地 Three.js 呈现 3D 战斗场景。牌组中的卡牌按实体副本记录疲劳，战斗结束后按副本 ID 回写剩余疲劳。
-- 地图与事件集各有编辑器。剧情编辑器可在节点图、文本和状态沙盒中处理 NPC 与世界对话，可通过本地服务读写配置的 JSON 文件夹。
 - 内容与路线预算见 [沿沉积山抵达教堂 · 节点报告](Docs/沿沉积山抵达教堂_节点报告.md) 和 [实施与验收](Docs/沿沉积山抵达教堂_实施与验收.md)。
 
 ## 开发边界
@@ -17,7 +16,7 @@
 - 沿用现有节点图、事件集和具名动作。不提前建设通用任务图、通用事件框架、规则引擎、程序生成地图或完整经济系统。
 - 不引入 XP、等级，以及「每次胜利固定三选一卡」。
 - 天数只由长休推进。移动、对话、地点交互和战斗不推进天数。长休是地图 HUD 的常驻操作，不依赖营地。
-- 献祭不依赖祭坛。World 层为每个 NPC 对话自动增加献祭入口。完整身体必须保持为有效 Build，献祭必须有代价。
+- 献祭不依赖祭坛。World 层默认给 NPC 对话加献祭入口。艾迪的对话选项完全由 JSON 提供。完整身体必须保持为有效 Build，献祭必须有代价。
 - 物品保持最小支持，覆盖获得、查看、持有判断、使用和明确槽位装备。单手装备须能选择左手或右手，双手装备占据左右手。所有装备槽均应支持卸下。
 
 ## 节点地图基础逻辑保护条款
@@ -30,8 +29,15 @@
 ## 本地入口
 
 - 游戏入口为 `index.html`。可双击 `启动Demo.cmd`，或运行 `python node-editor/server.py` 后打开 `http://127.0.0.1:8765/index.html`。
-- 同一服务提供 `/node-editor/index.html` 和 `/node-editor/events.html`，可分别保存 `world-map.js` 与 `world-events.js`。也可用 `node-editor/启动节点编辑器.cmd` 打开节点编辑器。
-- `npc-editor/启动剧情编辑器.cmd` 使用 Python 3.10+ 启动剧情编辑器独立服务并打开实际端口。默认读取 `npc-editor/examples`，可在设置中切换目录。运行时项目集成入口使用 `/npc-editor/index.html?source=project`。操作步骤见 [剧情编辑器 README](npc-editor/README.md)。
+
+## 编辑器索引
+
+| 编辑器 | 页面入口与职责 | 结构与维护约定 |
+| --- | --- | --- |
+| 地图节点 | `/node-editor/index.html` 编辑地图布局、揭示边及节点引用，保存到 `world-map.js`。 | [地图节点编辑器](node-editor/编辑器结构与约定.md#地图节点编辑器) |
+| 事件集 | `/node-editor/events.html` 编辑地点事件入口、条件与权重，保存到 `world-events.js`。 | [事件集编辑器](node-editor/编辑器结构与约定.md#事件集编辑器) |
+| 剧情 | `/npc-editor/index.html` 用节点图、文本和状态沙盒编辑 NPC 与世界对话，可写回配置目录。 | [剧情编辑器](npc-editor/编辑器结构与约定.md) |
+| 行动事件文本 | `/action-event-editor/index.html` 转换游戏行动配方，或模拟沙盒分支，通过浏览器下载导出文件。 | [行动事件文本编辑器](action-event-editor/编辑器结构与约定.md) |
 
 ## 维护位置
 
@@ -42,7 +48,6 @@
 | 世界流程 | `world.js` 管理 World State、地图移动、背包、装备、献祭、长休、NPC 交互和战斗桥接，`world-v06.js` 管理当前切片的地点行为、通行代价、人物日程与结局，`world-shop.js` 管理艾迪商店交互。 |
 | 行动事件 | `action-events.js` 匹配槽位与配方，`action-event-panel.js` 渲染行动面板，`action-events/manifest.json` 登记事件。资源检查、扣除和特殊动作由 World 执行。 |
 | 对话运行与接入 | `npc-dialogues.js` 提供共享校验、条件求值与运行时解释。NPC 与世界对话分别由 `npc-dialogue-loader.js`、`world-dialogue-loader.js` 按各自清单加载，世界具名动作通过 `world-dialogue-catalog.js` 和 `world-dialogue-bridge.js` 接入。 |
-| 剧情编辑 | `npc-editor/` 提供节点图、文本转换、共享选项组和状态沙盒，`dialogue_editor_server.py` 提供文件夹设置和写回接口。 |
 | 战斗 | `game.js` 提供 `BattleBridge`，`deck-config.js` 管理卡牌和牌组，`card-instances.js` 管理副本与疲劳，`group-combat.js` 管理群体战斗，`battle-stage.js` 管理场景。战斗角色由 `battle-data-loader.js` 按 `battle-data/manifest.json` 加载。 |
 
 ## 内容接入约定

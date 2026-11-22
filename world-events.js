@@ -4,6 +4,18 @@
 window.WORLD_EVENT_SET_BUNDLE = {
   "schemaVersion": 1,
   "eventSets": {
+    "swarmTestEncounter": {
+      "name": "粪怪群 · 群战测试",
+      "entries": [
+        {
+          "id": "swarm",
+          "kind": "battle",
+          "enemyId": "dung_swarm",
+          "battleSourceId": "swarmTest",
+          "weight": 1
+        }
+      ]
+    },
     "thomasEncounter": {
       "name": "托马斯与粪怪",
       "entries": [
@@ -294,17 +306,6 @@ window.WORLD_EVENT_SET_BUNDLE = {
           "id": "site",
           "kind": "dialogue",
           "dialogueId": "site_start",
-          "weight": 1
-        }
-      ]
-    },
-    "v06_eddie": {
-      "name": "岸台营地",
-      "entries": [
-        {
-          "id": "site",
-          "kind": "dialogue",
-          "dialogueId": "site_eddie",
           "weight": 1
         }
       ]

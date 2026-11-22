@@ -6,13 +6,13 @@
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
     <link rel="stylesheet" href="styles.css?v=point-crawl-20260920-1" />
+    <link rel="stylesheet" href="battle-ui.css" />
   </head>
   <body>
     <main id="game" class="game" aria-label="余烬刻度战斗界面">
-      <div id="battleStage" class="battle-stage" aria-label="第一人称战斗舞台"></div>
       <div id="sceneBg" class="scene scene-bg" aria-hidden="true"></div>
       <div id="mistLayer" class="mist-layer" aria-hidden="true"></div>
-      <div id="enemyTarget" class="enemy-stage" aria-label="丧钟守卫拖拽目标">
+      <div id="enemyTarget" class="enemy-stage" aria-hidden="true">
         <img id="enemyPose" class="enemy-sprite" alt="" aria-hidden="true" />
         <div class="enemy-shadow" aria-hidden="true"></div>
         <div class="target-reticle" aria-hidden="true"><span>释放攻击</span></div>
@@ -24,127 +24,54 @@
       <div id="enemyFlash" class="enemy-flash" aria-hidden="true"></div>
       <div id="vfxLayer" class="vfx-layer" aria-hidden="true"></div>
 
-      <header class="top-bar">
-        <div class="brand-block">
-          <span class="brand-mark">III</span>
-          <div>
-            <p class="eyebrow">无火纪 · 第七猎场</p>
-            <h1>余烬刻度</h1>
-          </div>
+      <div class="battle-layout">
+        <svg class="hud-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <symbol id="hud-attack" viewBox="0 0 24 24"><path d="m5 19 3-3m-4-3 7 7M7 14 17 4l4-1-1 5L10 18"/></symbol>
+          <symbol id="hud-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 5v7l4 2"/></symbol>
+          <symbol id="hud-break" viewBox="0 0 24 24"><path d="M10 3 3 6v5c0 4 3 7 8 10m4-18 6 3v5c0 3-2 6-5 8m-3-16-3 8 5-2-3 12"/></symbol>
+          <symbol id="hud-flee" viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m5 11 4-4 5 1 3 5 4-1M12 9l-3 6 5 2-1 5M9 15l-4 5H2"/></symbol>
+          <symbol id="hud-surge" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></symbol>
+          <symbol id="hud-arrival" viewBox="0 0 24 24"><path d="M12 2v14m-6-6 6 6 6-6M4 17v4h16v-4"/></symbol>
+          <symbol id="hud-preview" viewBox="0 0 24 24"><rect x="6" y="3" width="13" height="18" rx="2"/><path d="m10 13 5-5m-7 3 4 4"/></symbol>
+        </svg>
+        <div class="battle-view">
+          <div id="battleStage" class="battle-stage" aria-label="战斗现场"></div>
+          <div id="playerDropZone" class="field-drop-zone" aria-hidden="true"></div>
         </div>
-        <div class="node-counter" aria-label="当前时间节点">
-          <span>当前刻度</span>
-          <strong id="currentNode">00</strong>
+        <header class="battle-header">
+          <div class="battle-location"><span>余烬刻度</span><h1 id="battleLocation">遭遇战</h1></div>
+          <button id="escapeBattleButton" class="battle-exit" type="button">主动脱战</button>
+        </header>
+        <div id="battleActors" aria-label="战场单位"></div>
+        <div class="field-feedback">
+          <div class="target-selection" hidden><output id="battleActionHint" aria-live="polite"></output><button id="cancelTarget" type="button">取消</button></div>
+          <output id="unitDetail" aria-live="polite"></output>
+          <section id="combatLog" class="field-log" aria-label="近期战况" aria-live="polite"></section>
         </div>
-        <button id="escapeBattleButton" class="escape-battle-button" type="button">逃离战斗</button>
-      </header>
-
-      <section id="battleActions" class="battle-actions" aria-label="战场行动">
-        <button id="battleItems" type="button" aria-expanded="false">使用道具</button>
-        <div id="battleItemMenu" class="hidden">
-          <button id="battleFlesh" type="button"></button>
-        </div>
-        <output id="battleActionHint" aria-live="polite"></output>
-      </section>
-      <div id="battleActors" class="battle-actors" aria-label="战场目标"></div>
-
-      <section class="enemy-hud" aria-label="敌人状态">
-        <p id="enemyRole" class="enemy-title">守墓者</p>
-        <div class="enemy-name-row">
-          <h2 id="enemyName">丧钟守卫</h2>
-          <span id="enemyHpText">120 / 120</span>
-        </div>
-        <div class="hp-track enemy-hp-track">
-          <div id="enemyHp" class="hp-fill enemy-hp"></div>
-          <div id="enemyHpLag" class="hp-fill hp-lag"></div>
-          <div id="enemyHpSegments" class="enemy-hp-segments" aria-hidden="true"></div>
-        </div>
-        <div id="enemyStatuses" class="status-row"></div>
-        <div id="frontlineHud" class="frontline-hud" aria-label="敌群阵线"></div>
-      </section>
-
-      <aside id="groupDebug" class="group-debug hidden" aria-label="群体战调试信息"></aside>
-
-      <aside id="intentPanel" class="intent-panel" aria-live="polite">
-        <div class="intent-seal" aria-hidden="true">
-          <span id="intentDamage">12</span>
-          <small id="intentMetricLabel">伤害</small>
-        </div>
-        <div class="intent-copy">
-          <p>敌方意图</p>
-          <h3 id="intentName">哀钟横扫</h3>
-          <span id="intentDesc">沉重的钟摆将扫过战场</span>
-          <div id="interruptMeter" class="interrupt-meter" aria-label="抢攻打断进度">
-            <div class="interrupt-meter-copy">
-              <span id="interruptLabel">抢攻打断</span>
-              <strong><b id="interruptProgress">0</b> / <b id="interruptThreshold">24</b></strong>
-            </div>
-            <div class="interrupt-meter-track" aria-hidden="true">
-              <i id="interruptFill"></i>
+        <section class="battle-timeline" aria-labelledby="timelineTitle">
+          <div class="timeline-heading"><h2 id="timelineTitle">行动时间轴</h2><span>已知意图 <i></i> 出牌预演</span></div>
+          <div class="timeline-scroll" tabindex="0" aria-label="当前刻度及未来八刻行动">
+            <div class="timeline-grid">
+              <div class="timeline-lanes" aria-hidden="true"><span>刻度</span><span>现场意图</span><span>你的行动</span></div>
+              <div id="timeline" class="turn-strip"></div>
             </div>
           </div>
-        </div>
-        <div class="intent-clock">
-          <span>生效还剩</span>
-          <strong id="intentCountdown">4</strong>
-          <em>节点</em>
-        </div>
-      </aside>
-
-      <section class="timeline-wrap" aria-label="未来时间节点">
-        <div class="timeline-heading">
-          <span>时间刻痕</span>
-          <p id="timelineHint">悬停卡牌以预演结算位置</p>
-        </div>
-        <div id="timeline" class="timeline"></div>
-        <div class="timeline-legend">
-          <span><i class="legend-enemy"></i>敌方生效</span>
-          <span><i class="legend-player"></i>卡牌结算</span>
-        </div>
-      </section>
-
-      <section id="combatLog" class="combat-log" aria-live="polite"></section>
-
-      <section class="player-hud" aria-label="玩家状态">
-        <div class="player-vitals">
-          <div class="vital-icon" aria-hidden="true">✦</div>
-          <div class="vital-copy">
-            <div class="player-name-row">
-              <span>失名猎人</span>
-              <strong id="playerHpText">60 / 60</strong>
-            </div>
-            <div id="playerHpTrack" class="hp-track player-hp-track">
-              <div id="playerHp" class="hp-fill player-hp"></div>
-            </div>
-            <div id="playerStatuses" class="status-row player-statuses"></div>
+        </section>
+        <section class="battle-hand" aria-label="手牌区域">
+          <output id="timelineHint" class="timeline-hint" aria-live="polite"></output>
+          <div id="hand" class="hand"></div>
+        </section>
+        <section class="battle-commands" aria-label="牌组行动">
+          <button id="innateButton" class="command-innate hidden" type="button"><span id="innateIcon" aria-hidden="true"></span> <b id="innateName"></b> <small id="innateCooldown"></small></button>
+          <button id="refillButton" class="command-refill" type="button"><span aria-hidden="true">↻</span> 补牌 <small>1</small></button>
+          <div class="battle-items">
+            <button id="battleItems" type="button" aria-controls="battleItemMenu" aria-expanded="false">使用道具</button>
+            <div id="battleItemMenu" class="hidden"><button id="battleFlesh" type="button"></button></div>
           </div>
-        </div>
-        <div class="deck-info">
-          <span>牌库 <strong id="deckCount">0</strong></span>
-          <i></i>
-          <span>弃牌 <strong id="discardCount">0</strong></span>
-        </div>
-      </section>
-
-      <button id="refillButton" class="refill-button" type="button" aria-label="弃掉当前手牌并重新抽到 6 张，消耗 1 个时间节点">
-        <span aria-hidden="true">↻</span>
-        补充手牌
-        <small>1</small>
-      </button>
-
-      <button id="innateButton" class="innate-button hidden" type="button" aria-label="使用内化技能">
-        <span id="innateIcon" aria-hidden="true">✦</span>
-        <b id="innateName">内化技能</b>
-        <small id="innateCooldown">READY</small>
-      </button>
-
-      <section class="hand-area" aria-label="手牌区域">
-        <div id="hand" class="hand"></div>
-      </section>
-
-      <div id="playerDropZone" class="player-drop-zone" aria-hidden="true">
-        <span>释放区</span>
+          <div class="deck-counts">牌库 <b id="deckCount">0</b> · 弃牌 <b id="discardCount">0</b></div>
+        </section>
       </div>
+
       <div id="dragHint" class="drag-hint" aria-live="polite"></div>
 
       <div id="actionBanner" class="action-banner" aria-live="assertive"></div>
@@ -154,15 +81,15 @@
           <p class="eyebrow">五日生存 · 轻量 CRPG 切片</p>
           <h2>你被马桶冲进了<br />一个认真吃人的世界。</h2>
           <p class="intro-copy">
-            深度感染只留给你五天。高处的教堂仍有人往来，你得沿沉积山找到一条生路。
+            深度感染只留给你五天。你从岸台营地出发，可以与艾迪交谈，或前往断堤路口迎战。
             新鲜血肉可以疗伤，无法延长期限；只有<strong>长休</strong>恢复生命与体力，并推进一天。
           </p>
           <div class="rules">
-            <div><span>01</span><p><strong>沿沉积山上行</strong>，首次进入已揭示的新节点消耗 1 点体力；任意已揭示节点均可到达，重访后按 E 调查。</p></div>
+            <div><span>01</span><p><strong>探索沉积山</strong>，首次进入已揭示的新节点消耗 1 点体力；任意已揭示节点均可到达，按 E 调查当前地点。</p></div>
             <div><span>02</span><p><strong>体力限制关键动作</strong>：探索、献祭、搜索、开路和战斗都会消耗体力。</p></div>
             <div><span>03</span><p><strong>身体就是角色卡</strong>：保留完整身体或永久献祭器官，都是 Build。</p></div>
           </div>
-          <button id="startButton" class="primary-button">从坠落处爬起来 <span>↗</span></button>
+          <button id="startButton" class="primary-button">从岸台营地开始 <span>↗</span></button>
           <small>拖动地图查看 · 点击节点移动 · E 调查 · I 查看身体与背包 · 战斗中空格补牌</small>
         </div>
       </section>
@@ -214,21 +141,8 @@
             <filter id="nodeShadow" x="-35%" y="-35%" width="170%" height="170%">
               <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".72" />
             </filter>
-            <clipPath id="worldGroundClip">
-              <rect x="18" y="18" width="964" height="644" rx="26" />
-            </clipPath>
           </defs>
           <g id="mapContent">
-          <image
-            class="world-terrain"
-            href="assets/sediment-section.svg"
-            x="18"
-            y="18"
-            width="964"
-            height="644"
-            preserveAspectRatio="none"
-            clip-path="url(#worldGroundClip)"
-          />
           <rect id="worldGround" class="world-ground" x="18" y="18" width="964" height="644" rx="26" />
           <g id="worldEdges" class="world-edges"></g>
           <g id="worldNodes" class="world-nodes" filter="url(#nodeShadow)"></g>

@@ -242,6 +242,13 @@ let interactionLocked = false;
 let activeActionEvent = null;
 let worldModalDismissible = true;
 const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, window.BattleData.ready, window.ActionEventData.ready]).then(async () => {
+  const mapEventSetIds = new Set(WORLD_NODES.map((node) => node.eventSetId));
+  const mapActionEventIds = new Set();
+  for (const setId of mapEventSetIds) {
+    for (const entry of WORLD_EVENT_SETS[setId]?.entries || []) {
+      if (entry.kind === "action") mapActionEventIds.add(entry.actionEventId);
+    }
+  }
   for (const set of Object.values(WORLD_EVENT_SETS)) for (const entry of set.entries) {
     if (entry.kind === "dialogue" && !window.WorldDialogueData.get(entry.dialogueId)) throw new Error(`未知世界对话：${entry.dialogueId}`);
     if (entry.kind === "action" && !window.ActionEventData.get(entry.actionEventId)) throw new Error(`未知行动事件：${entry.actionEventId}`);
@@ -250,7 +257,10 @@ const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.World
     for (const [stageId, stage] of Object.entries(event.stages)) for (const recipe of stage.recipes) {
       if (recipe.resultDialogueId && !window.WorldDialogueData.get(recipe.resultDialogueId)?.nodes[recipe.resultNodeId]) throw new Error(`行动事件 ${event.id}.${stageId}.${recipe.id} 引用了未知结果 ${recipe.resultDialogueId}.${recipe.resultNodeId}`);
     }
-    if (event.lureNodeId && !NODE_BY_ID.has(event.lureNodeId)) throw new Error(`行动事件 ${event.id} 的迁移节点不存在`);
+    // 只有已挂到当前地图的行动事件需要迁移目标在场。
+    if (mapActionEventIds.has(event.id) && event.lureNodeId && !NODE_BY_ID.has(event.lureNodeId)) {
+      throw new Error(`行动事件 ${event.id} 的迁移节点不存在`);
+    }
     if (event.enemyId && !(await window.BattleData.getCombatant(event.enemyId)).combatEnabled) throw new Error(`行动事件 ${event.id} 的敌人未启用战斗`);
   }
 });
@@ -266,7 +276,7 @@ function createInitialWorld() {
     currentNodeId: WORLD_MAP.startNodeId,
     exploredNodes: new Set([WORLD_MAP.startNodeId]),
     flags: v06InitialFlags(),
-    inventory: { rustySword: 1 },
+    inventory: { rustySword: 1, freshFlesh: 1 },
     equipment: { leftHand: null, rightHand: null, body: null, head: null, eye: null, heart: null, brain: null },
     sacrificed: {},
     deck,
@@ -523,7 +533,10 @@ function handleNodeClick(nodeId) {
   if (!isWorldActive() || isOverlayOpen() || interactionLocked || world.hp <= 0 || getFlag("becameDung")) return;
   if (suppressMapClick) return;
   if (nodeId === world.currentNodeId) {
-    if (nodeId === "node" && v06UsesSiteEntry(getCurrentNode())) interactWithCurrentNode();
+    const node = getCurrentNode();
+    if (node.eventSetId === "eddieMeeting" || (nodeId === "node" && v06UsesSiteEntry(node))) {
+      interactWithCurrentNode();
+    }
     return;
   }
   const route = findReachablePath(world.currentNodeId, nodeId);
@@ -573,7 +586,7 @@ function closeWorldModal() {
   renderWorld();
 }
 
-function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true }) {
+function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true, showLeaveOption = true }) {
   resetWorldShop();
   // Descriptions own the screen until their final option explicitly opens the next interaction.
   window.ActionEventPanel.close();
@@ -584,7 +597,7 @@ function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, 
   if (bodyText === null) elsWorld.modalBody.innerHTML = body;
   else elsWorld.modalBody.textContent = bodyText;
   elsWorld.modalOptions.innerHTML = "";
-  const resolvedOptions = allowClose ? [...options, { label: "离开", hint: "返回地图", close: true }] : options;
+  const resolvedOptions = allowClose && showLeaveOption ? [...options, { label: "离开", hint: "返回地图", close: true }] : options;
   let optionSelected = false;
   resolvedOptions.forEach((option) => {
     const button = document.createElement("button");
@@ -837,6 +850,7 @@ function showNpcDialogue(npcId, requestedNodeId = null) {
   if (!node) return;
   applyDialogueEffects(node.effects);
   const optionNode = window.NPCDialogueRuntime.resolveNode(script, nodeId, getNpcDialogueContext());
+  const useConfiguredOptionsOnly = npcId === "eddie";
 
   const configuredOptions = (optionNode.options || []).map((option) => {
     const staminaCost = optionCostsStamina(option);
@@ -856,18 +870,22 @@ function showNpcDialogue(npcId, requestedNodeId = null) {
       },
     };
   });
-  configuredOptions.push({
-    label: `向${script.name}献祭身体`,
-    hint: staminaHint("永久失去身体部分，换取规则", 1),
-    enabled: canSpendStamina(),
-    action: () => showSacrificeMenu(npcId),
-  });
+  if (!useConfiguredOptionsOnly) {
+    configuredOptions.push({
+      label: `向${script.name}献祭身体`,
+      hint: staminaHint("永久失去身体部分，换取规则", 1),
+      enabled: canSpendStamina(),
+      action: () => showSacrificeMenu(npcId),
+    });
+  }
 
   showWorldModal({
     kicker: node.kicker,
     title: node.title || script.name,
     bodyText: node.body,
     options: configuredOptions,
+    allowClose: !useConfiguredOptionsOnly || optionNode.allowClose,
+    showLeaveOption: !useConfiguredOptionsOnly,
   });
 }
 
@@ -1334,6 +1352,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
   let battle;
   try {
     battle = await window.BattleBridge.startBattle(enemyId, {
+      locationLabel: getCurrentNode().label,
       playerHp: world.hp, playerMaxHp: world.maxHp,
       encounter: options.encounter, items: { freshFlesh: world.inventory.freshFlesh || 0 },
       cardInstances: world.deck.map((card) => ({ ...card })),

@@ -11,23 +11,23 @@ const context = vm.createContext({ window: {} });
 for (const file of ["world-map.js", "world-events.js"]) vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context);
 const map = context.window.WORLD_MAP_BUNDLE.map;
 const sets = context.window.WORLD_EVENT_SET_BUNDLE.eventSets;
-const active = map.nodes.filter((n) => n.eventSetId === `v06_${n.id}`);
 
-test("12-node sediment slice retains orphaned content and a directed reveal graph", () => {
-  assert.equal(active.length, 12);
-  assert.equal(map.edges.length, 13);
-  assert.ok(map.nodes.some((n) => n.id === "node12"));
-  const ids = new Set(active.map((n) => n.id));
-  for (const edge of map.edges) { assert.ok(ids.has(edge.from)); assert.ok(ids.has(edge.to)); }
-  const seen = new Set(["start"]);
-  for (let i = 0; i < 12; i++) for (const e of map.edges) {
-    if (seen.has(e.from)) seen.add(e.to);
-  }
-  assert.equal(seen.size, 12);
-  for (const node of active) assert.equal(sets[node.eventSetId].entries[0].dialogueId, `site_${node.id}`);
-  assert.equal(map.nodes.find((n) => n.id === "slice_pipe_seam").revealFlag, "pipeFound");
-  assert.equal(map.edges.some((e) => e.from === "slice_church_nave"), false);
-  assert.ok(!active.some((n) => ["slice_catchgallery", "slice_pipe_threshold", "slice_salvage", "slice_winnie_stop", "slice_lowfork"].includes(n.id)));
+test("test map starts at Eddie and reveals both battle nodes through directed edges", () => {
+  assert.equal(map.startNodeId, "eddie");
+  assert.deepEqual(Array.from(map.nodes, (node) => node.id), ["eddie", "node", "swarm_test"]);
+  assert.deepEqual(Array.from(map.edges, ({ from, to }) => [from, to]), [["eddie", "node"], ["eddie", "swarm_test"]]);
+  const [camp, crossroads] = map.nodes;
+  const [eddie] = sets[camp.eventSetId].entries;
+  assert.equal(sets[camp.eventSetId].entries.length, 1);
+  assert.equal(eddie.kind, "npc");
+  assert.equal(eddie.npcId, "eddie");
+  assert.equal(sets[crossroads.eventSetId].entries[0].dialogueId, "site_node");
+  const swarm = sets[map.nodes[2].eventSetId].entries[0];
+  assert.equal(swarm.kind, "battle");
+  assert.equal(swarm.enemyId, "dung_swarm");
+  assert.equal(swarm.battleSourceId, "swarmTest");
+  assert.equal(json(`battle-data/${json("battle-data/manifest.json").combatants[swarm.enemyId]}`).group.unitCount, 6);
+  assert.equal(json("world-dialogues/manifest.json").dialogues.site_eddie, undefined);
 });
 
 test("all action and NPC files validate, including the explicit new actions", () => {
@@ -45,14 +45,17 @@ test("all action and NPC files validate, including the explicit new actions", ()
   }
 });
 
-test("Eddie gives limited firsthand evidence, no free meat or lifespan claim", () => {
+test("Eddie's dialogue opens the shop after asking about his work", () => {
   const current = json("npc-dialogues/eddie.json");
-  assert.equal(current.start.default, "root");
-  assert.equal(current.nodes.first_gift, undefined);
-  assert.match(current.nodes.church_info.body, /我见过有人背着东西/);
-  assert.match(current.nodes.church_info.body, /我没见谁回来告诉我/);
-  assert.doesNotMatch(JSON.stringify(current), /唯一出口|唯一离开|撑得更久|延寿/);
-  assert.ok(current.nodes.root.options.some((o) => o.action === "fight_eddie"));
+  const flags = {};
+  const context = { getFlag: (key) => flags[key], setFlag: (key, value) => { flags[key] = value; } };
+  const rootId = Npcs.resolveStart(current, context);
+  const first = Npcs.resolveNode(current, rootId, context);
+  assert.ok(!first.options.some((option) => option.action === "shop_eddie"));
+  const work = first.options.find((option) => option.label === "你在这里做什么？");
+  assert.ok(Npcs.resolveNode(current, work.next, context));
+  assert.equal(Npcs.applyEffects(work.effects, context), true);
+  assert.ok(Npcs.resolveNode(current, rootId, context).options.some((option) => option.action === "shop_eddie"));
 });
 
 test("potion removed from runtime, registries, editor and all NPC content", () => {

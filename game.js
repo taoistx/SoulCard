@@ -10,7 +10,7 @@ const CARD_LIBRARY = {
   guard: { id: "guard", name: "灰钢架势", type: "defense", label: "执念", cost: 1, icon: "◇", text: "获得 <strong>12</strong> 点格挡值，抵消受到的伤害。选择补充手牌时，格挡值全部清零。", block: 12, speed: "架势" },
 //   evade: { id: "evade", name: "鸦步", type: "defense", label: "身法 · 即时", cost: 1, icon: "⌁", text: "弃 <strong>1</strong> 张手牌，闪避下一次攻击。无牌可弃则失败。", evade: true, discardCost: 1, immediate: true, speed: "即时" },
 //   parry: { id: "parry", name: "听钟辨刃", type: "technique", label: "伎俩 · 即时", cost: 2, icon: "⌖", text: "弃 <strong>1</strong> 张手牌，招架下一次攻击并反击 <strong>13</strong> 点。无牌可弃则失败。", parry: true, discardCost: 1, immediate: true, speed: "反制" },
-  delay: { id: "delay", name: "割裂时序", type: "ritual", label: "秘仪", cost: 1, icon: "◴", text: "结算时令敌方意图延后 <strong>2</strong> 节点。", delay: 2, speed: "操时" },
+  delay: { id: "delay", name: "割裂时序", type: "ritual", label: "秘仪", cost: 1, icon: "◴", text: "结算时令目标意图延后 <strong>2</strong> 节点。", delay: 2, speed: "操时" },
   bleed: { id: "bleed", name: "刻血", type: "ritual", label: "秘仪", cost: 3, icon: "♢", text: "造成 <strong>2</strong> 点伤害；随后 4 个节点各造成 6 点。", damage: 2, bleed: 4, speed: "持续" },
   focus: { id: "focus", name: "观察", type: "technique", label: "伎俩 · 即时", cost: 1, icon: "⊙", text: "下一张暴力牌伤害提高 <strong>50%</strong>。", outOfCombatText: "放入交互卡槽，观察目标、发现线索。具体结果取决于场景。", focus: .5, immediate: true, speed: "蓄势" },
   mend: { id: "mend", name: "饮下残露", type: "restoration", label: "恢复", cost: 3, icon: "♜", text: "结算时恢复 <strong>13</strong> 点生命。", heal: 13, speed: "迟缓" },
@@ -168,14 +168,8 @@ function buildDeckRecipe(deckConfig) {
 }
 
 const els = {
-  game: $("#game"), hand: $("#hand"), timeline: $("#timeline"), currentNode: $("#currentNode"),
-  enemyHp: $("#enemyHp"), enemyHpLag: $("#enemyHpLag"), enemyHpText: $("#enemyHpText"),
-  enemyHpSegments: $("#enemyHpSegments"), frontlineHud: $("#frontlineHud"), groupDebug: $("#groupDebug"), battleStage: $("#battleStage"),
-  playerHp: $("#playerHp"), playerHpText: $("#playerHpText"), playerHpTrack: $("#playerHpTrack"), enemyStatuses: $("#enemyStatuses"),
-  playerStatuses: $("#playerStatuses"), intentPanel: $("#intentPanel"), intentName: $("#intentName"),
-  intentDamage: $("#intentDamage"), intentMetricLabel: $("#intentMetricLabel"), intentDesc: $("#intentDesc"), intentCountdown: $("#intentCountdown"),
-  interruptMeter: $("#interruptMeter"), interruptLabel: $("#interruptLabel"),
-  interruptProgress: $("#interruptProgress"), interruptThreshold: $("#interruptThreshold"), interruptFill: $("#interruptFill"),
+  game: $("#game"), hand: $("#hand"), timeline: $("#timeline"),
+  battleStage: $("#battleStage"),
   timelineHint: $("#timelineHint"), combatLog: $("#combatLog"), deckCount: $("#deckCount"),
   discardCount: $("#discardCount"), actionBanner: $("#actionBanner"), damageFlash: $("#damageFlash"),
   enemyFlash: $("#enemyFlash"), introOverlay: $("#introOverlay"), endOverlay: $("#endOverlay"),
@@ -184,7 +178,7 @@ const els = {
   restartButton: $("#restartButton"), enemyPose: $("#enemyPose"), enemyTarget: $("#enemyTarget"),
   playerDropZone: $("#playerDropZone"), dragHint: $("#dragHint"), refillButton: $("#refillButton"),
   vfxLayer: $("#vfxLayer"), mapScreen: $("#mapScreen"), mapHint: $("#mapHint"),
-  enemyName: $("#enemyName"), enemyRole: $("#enemyRole"), escapeBattleButton: $("#escapeBattleButton"),
+  escapeBattleButton: $("#escapeBattleButton"),
   innateButton: $("#innateButton"), innateIcon: $("#innateIcon"), innateName: $("#innateName"), innateCooldown: $("#innateCooldown"),
 };
 
@@ -196,7 +190,6 @@ let audioContext;
 let dragState = null;
 let enemyPoseTimer = null;
 let battleStage = null;
-let lastRenderedThreat = null;
 
 const ENEMY_POSE_SOURCES = Object.freeze({
   idle: "assets/bell_idle.png",
@@ -416,12 +409,11 @@ function resetState() {
       state.hand[state.hand.length - 1] = sweep;
     }
   }
-  lastRenderedThreat = null;
   els.game.classList.toggle("group-battle", Boolean(group));
   els.game.classList.remove("enemy-dead", "shake");
   els.endOverlay.classList.remove("visible");
-  els.enemyName.textContent = activeBattle.config.displayName;
-  els.enemyRole.textContent = activeBattle.config.role;
+  state.inspectedId = null;
+  $("#battleLocation").textContent = activeBattle.locationLabel;
   renderAll();
   addLog(activeBattle.config.intro, "");
   if (!group && activeBattle.openingDamage) addLog(`你抢先刺中敌人，造成 ${activeBattle.config.stats.maxHp - state.enemy.hp} 点先制伤害。`, "good");
@@ -442,195 +434,198 @@ function drawCards(amount) {
 
 function renderAll() {
   renderVitals();
-  renderIntent();
-  renderTimeline();
+  renderBattleActions();
   renderHand();
   renderLogs();
   renderInnateButton();
-  renderBattleActions();
 }
 
 function renderVitals() {
   if (isGroupBattle()) state.enemy.hp = window.GroupCombat.getGroupCurrentHP(state.enemy.group);
-  const enemyPct = Math.max(0, state.enemy.hp / state.enemy.maxHp * 100);
-  const playerPct = Math.max(0, state.player.hp / state.player.maxHp * 100);
-  els.enemyHp.style.width = `${enemyPct}%`;
-  els.enemyHpLag.style.width = `${enemyPct}%`;
-  els.enemyHpText.textContent = `${Math.max(0, state.enemy.hp)} / ${state.enemy.maxHp}`;
-  if (isGroupBattle()) {
-    els.enemyHpSegments.innerHTML = state.enemy.group.units.map((unit) =>
-      `<span class="enemy-hp-segment${unit.alive ? "" : " dead"}" title="粪怪 ${unit.id + 1}：${unit.hp}/${unit.maxHp}"><i style="width:${unit.hp / unit.maxHp * 100}%"></i></span>`
-    ).join("");
-    const group = state.enemy.group;
-    els.groupDebug.classList.remove("hidden");
-    const bands = window.GroupCombat.getBandCounts(group);
-    els.frontlineHud.innerHTML = ["贴身", "近距", "远距"].map((label, index) =>
-      `<span class="frontline-band band-${index}">${label} <b>${bands[index]}</b></span>`
-    ).join('<i aria-hidden="true">←</i>');
-    els.groupDebug.textContent = `时刻 ${state.node} · 下次 ${getLeadEnemyEntry()?.countdown ?? "—"} · 存活 ${window.GroupCombat.getAliveCount(group)} · 阵线 ${bands.join("/")} · HP [${group.units.map((unit) => unit.hp).join(",")}] · 连杀 ${group.recentKillCount}`;
-  } else {
-    els.enemyHpSegments.innerHTML = "";
-    els.frontlineHud.innerHTML = "";
-    els.groupDebug.classList.add("hidden");
-  }
-  els.playerHp.style.width = `${playerPct}%`;
-  els.playerHpText.textContent = `${Math.max(0, state.player.hp)} / ${state.player.maxHp}`;
-  els.currentNode.textContent = String(state.node).padStart(2, "0");
   els.deckCount.textContent = state.deck.length;
   els.discardCount.textContent = state.discard.length;
   els.game.classList.toggle("enemy-broken", isEnemyBroken());
-
-  const playerStatuses = [];
-  if (state.player.block > 0) playerStatuses.push(`<span class="status-chip">护甲 <b>${state.player.block}</b></span>`);
-  if (state.player.evade) playerStatuses.push(`<span class="status-chip">鸦步 <b>待命</b></span>`);
-  if (state.player.parry) playerStatuses.push(`<span class="status-chip">招架 <b>待命</b></span>`);
-  if (state.player.focus) playerStatuses.push(`<span class="status-chip">窥隙 <b>+${formatPercent(state.player.focus)}</b></span>`);
-  els.playerStatuses.innerHTML = playerStatuses.join("");
-
-  const enemyStatuses = [];
-  if (isGroupBattle()) enemyStatuses.push(`<span class="status-chip">存活 <b>${window.GroupCombat.getAliveCount(state.enemy.group)} / ${state.enemy.group.units.length}</b></span>`);
-  if (state.enemy.bleedTicks) enemyStatuses.push(`<span class="status-chip">刻血 <b>${state.enemy.bleedTicks}</b></span>`);
-  if (!isGroupBattle()) enemyStatuses.push(`<span class="status-chip stagger-chip">韧性 <b>${state.enemy.poise}/${getEnemyMaxPoise()}</b></span>`);
-  if (isEnemyBroken()) enemyStatuses.push(`<span class="status-chip break-chip">BREAK <b>${state.enemy.breakRemaining}</b></span>`);
-  els.enemyStatuses.innerHTML = enemyStatuses.join("");
 }
 
-function renderIntent() {
-  if (!getLeadEnemyEntry() || state.enemy.hp <= 0) {
-    els.intentName.textContent = "暂无攻击意图";
-    els.intentDesc.textContent = state.enemy.pacified ? "粪怪正在原地进食。" : "";
-    els.intentDamage.textContent = "—";
-    els.intentCountdown.textContent = "—";
-    els.interruptMeter.style.display = "none";
-    els.intentPanel.classList.remove("danger", "break");
-    return;
-  }
-  if (isGroupBattle()) {
-    const leadEntry = getLeadEnemyEntry();
-    const intent = getBattleIntents()[leadEntry.intentIndex];
-    const damage = getIntentDamage(intent);
-    const action = intent.groupAction;
-    const bands = window.GroupCombat.getBandCounts(state.enemy.group);
-    els.intentName.textContent = intent.name;
-    els.intentDamage.textContent = action === "surge" ? "→" : damage;
-    els.intentMetricLabel.textContent = action === "surge" ? "推进" : "伤害";
-    if (lastRenderedThreat !== null && damage !== lastRenderedThreat) {
-      els.intentDamage.classList.remove("threat-pop");
-      void els.intentDamage.offsetWidth;
-      els.intentDamage.classList.add("threat-pop");
-    }
-    lastRenderedThreat = damage;
-    els.intentDesc.textContent = action === "bite"
-      ? `贴身 ${bands[0]} 只 · 最前 2 只各造成 2 点伤害`
-      : action === "surge"
-        ? `全群向前推进一层 · 当前阵线 ${bands.join(" / ")}`
-        : `${window.GroupCombat.getAliveCount(state.enemy.group)} 只存活 · ${damage ? "全群扑袭" : "不足 4 只，包围落空"}`;
-    els.intentCountdown.textContent = leadEntry.countdown;
-    els.interruptMeter.style.display = "none";
-    els.intentPanel.classList.toggle("danger", leadEntry.countdown <= 2);
-    els.intentPanel.classList.remove("break");
-    return;
-  }
-  els.interruptMeter.style.display = "";
-  els.intentMetricLabel.textContent = "伤害";
-  if (isEnemyBroken()) {
-    els.intentName.textContent = "BREAK";
-    els.intentDamage.textContent = "0";
-    els.intentDamage.classList.remove("threat-pop");
-    void els.intentDamage.offsetWidth;
-    els.intentDamage.classList.add("threat-pop");
-    els.intentDesc.textContent = "守卫失衡，敌方攻击暂时停摆";
-    els.intentCountdown.textContent = state.enemy.breakRemaining;
-    els.interruptMeter.classList.add("free-refill");
-    els.interruptLabel.textContent = "补牌特权";
-    els.interruptProgress.textContent = "无";
-    els.interruptThreshold.textContent = "CD";
-    els.interruptFill.style.width = "100%";
-    els.interruptMeter.setAttribute("aria-label", "敌人失衡期间，补充手牌不会产生冷却");
-    els.intentPanel.classList.remove("danger");
-    els.intentPanel.classList.add("break");
-    return;
-  }
+const STANCE_LABELS = { self: "自身", friendly: "友好", neutral: "中立", hostile: "敌对" };
 
-  const leadEntry = getLeadEnemyEntry();
-  const intent = getBattleIntents()[leadEntry.intentIndex];
-  els.intentName.textContent = intent.name;
-  els.intentDamage.textContent = getIntentDamage(intent);
-  els.intentDamage.classList.remove("threat-pop");
-  void els.intentDamage.offsetWidth;
-  els.intentDamage.classList.add("threat-pop");
-  els.intentDesc.textContent = intent.description + " · 目标：" + (actorById(state.enemy.targetId)?.name || "—");
-  els.intentCountdown.textContent = leadEntry.countdown;
-  const interruptDamage = Math.min(intent.damage, leadEntry.interruptDamage ?? 0);
-  els.interruptMeter.classList.remove("free-refill");
-  els.interruptLabel.textContent = "抢攻打断";
-  els.interruptProgress.textContent = interruptDamage;
-  els.interruptThreshold.textContent = intent.damage;
-  els.interruptFill.style.width = `${interruptDamage / intent.damage * 100}%`;
-  els.interruptMeter.setAttribute("aria-label", `抢攻打断进度 ${interruptDamage} / ${intent.damage}`);
-  els.intentPanel.classList.toggle("danger", leadEntry.countdown <= 2);
-  els.intentPanel.classList.remove("break");
+function stanceOf(actor) {
+  return actor === state.player ? "self" : actor.stance || "neutral";
+}
+
+function intentOf(actor, entry) {
+  return actor === state.enemy ? getBattleIntents()[entry.intentIndex] : entry;
+}
+
+function appendText(parent, tag, value, className = "") {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  node.className = className;
+  parent.append(node);
+  return node;
+}
+
+function actorStatus(actor) {
+  const parts = [];
+  if (actor.group) {
+    const bands = GroupCombat.getBandCounts(actor.group);
+    parts.push("存活 " + GroupCombat.getAliveCount(actor.group), ...["贴身", "近距", "远距"].map((label, i) => label + " " + bands[i]));
+  } else if (actor === state.enemy) parts.push(isEnemyBroken() ? "失衡 " + actor.breakRemaining + " 刻" : "韧性 " + actor.poise + "/" + getEnemyMaxPoise());
+  if (actor.bleedTicks) parts.push("刻血 " + actor.bleedTicks);
+  if (actor.evade) parts.push("鸦步待命");
+  if (actor.parry) parts.push("招架待命");
+  if (actor.focus) parts.push("窥隙 +" + formatPercent(actor.focus));
+  return parts.join(" · ");
+}
+
+// The stage and the ruler read the same queued entry. Only the primary
+// combatant uses indexed skills and the single-opponent interrupt mechanic.
+function describeIntent(actor, entry) {
+  const action = intentOf(actor, entry);
+  const damage = actor === state.enemy ? getIntentDamage(action, entry) : action.damage || 0;
+  const fleeing = action.action === "flee";
+  const advancing = action.groupAction === "surge";
+  const target = entry === actor.intents[0] && !fleeing && !advancing && actorById(actor.targetId);
+  const icon = fleeing ? "flee" : advancing ? "surge" : "attack";
+  const text = action.name + (target ? " → " + target.name : "");
+  const interrupt = entry === actor.intents[0] && actor === state.enemy && !actor.group && damage > 0
+    ? { current: entry.interruptDamage ?? 0, threshold: damage } : null;
+  return { icon, name: action.name, text, damage, target, interrupt };
+}
+
+function timelineActorName(actor) {
+  if (actor === state.player) return "你";
+  if (actor.id === "dungling") return "粪怪";
+  if (actor.id === "dung_swarm") return "怪群";
+  return actor.name.split("（")[0];
+}
+
+function describeCardPreview(card, target, offset, slots) {
+  if (!target || card.immediate) return null;
+  if (slots.slice(0, offset).some((events) => events.some((event) =>
+    event.icon !== "flee" || event.actor === target || state.actors.some((actor) => actor.targetId === event.actor.id)))) return null;
+  if (state.actors.some((actor) => actor.bleedTicks)) return null;
+  const attacks = offset > 0 ? slots[offset]?.filter((event) => event.icon === "attack" && event.damage > 0) || [] : [];
+  const matching = attacks.find((event) => event.actor === target && event.target === state.player);
+  if (matching && isAttackCard(card) && !card.spreadDamage) {
+    const damage = getPreviewCardDamage(card, state.node + offset, target, true);
+    const difference = damage - matching.damage;
+    const outcome = difference > 0 ? "余势 " + difference : difference < 0 ? "承受余势 " + -difference : "互相弹开";
+    const poise = target === state.enemy && !target.group ? (target.poise === 1 ? " · 韧性归零，失衡" : " · 韧性 " + target.poise + " → " + (target.poise - 1)) : "";
+    return { kind: "clash", event: matching, text: "拼刀 " + damage + " 对 " + matching.damage + " · " + outcome + poise };
+  }
+  const incoming = card.block && attacks.find((event) => event.target === target);
+  if (incoming) {
+    return { kind: "guard", event: incoming, text: "同刻格挡 · 受击前生效" };
+  }
+  const lead = getLeadEnemyEntry();
+  if (target !== state.enemy || target.group || isEnemyBroken() || !card.damage || !lead || offset >= lead.countdown) return null;
+  const intent = slots[lead.countdown]?.find((event) => event.entry === lead && event.actor === target);
+  if (!intent?.interrupt) return null;
+  const damage = getPreviewCardDamage(card, state.node + offset, target);
+  const contribution = getInterruptContribution(Math.max(0, damage - target.block));
+  const { current, threshold } = intent.interrupt;
+  const next = Math.min(current + contribution, threshold);
+  const cancels = next >= threshold;
+  return { kind: cancels ? "interrupt" : "progress", event: intent, next,
+    text: (cancels ? "抢先打断" : "打断进度") + " " + current + " → " + next + "/" + threshold };
 }
 
 function renderTimeline() {
-  const hover = state.hoveredCard ? getBattleCard(state.hoveredCard) : null;
-  const hoverCost = hover ? getEffectiveCardCost(hover, getHandCardCostDelta(state.hoveredHandIndex)) : null;
-  const leadCountdown = getLeadEnemyCountdown();
-  const hoverClashEntry = hover ? getEnemyEntryAt(hoverCost) : null;
-  els.timeline.innerHTML = "";
-  for (let i = 1; i <= 8; i++) {
-    const node = document.createElement("div");
-    const insightHere = state.insightWindows.has(state.node + i);
-    const enemyEntry = getEnemyEntryAt(i);
-    const enemyHere = Boolean(enemyEntry);
-    const enemyIntent = enemyEntry ? getBattleIntents()[enemyEntry.intentIndex] : null;
-    const enemyDamage = enemyIntent ? getIntentDamage(enemyIntent, enemyEntry) : 0;
-    const damageEvent = enemyHere && enemyDamage > 0;
-    const enemyOrder = enemyEntry ? state.enemy.intents.indexOf(enemyEntry) : -1;
-    const playerHere = hover && i === hoverCost;
-    node.className = `time-node${isEnemyBroken() ? " break-window" : ""}${enemyHere ? " enemy-node" : ""}${enemyOrder > 0 ? " queued-enemy-node" : ""}${playerHere ? " player-node" : ""}${damageEvent && playerHere && state.enemy.targetId === "player" && isAttackCard(hover) ? " clash" : ""}${insightHere ? " insight-node" : ""}`;
-    let marker = "";
-    if (damageEvent && playerHere && state.enemy.targetId === "player" && isAttackCard(hover)) marker = "⚔";
-    else if (enemyHere) marker = enemyOrder === 0 ? "◆" : "◇";
-    else if (playerHere) marker = "○";
-    node.innerHTML = `${marker ? `<span class="marker">${marker}</span>` : ""}${enemyHere && isGroupBattle() ? `<b class="enemy-damage-preview" title="${enemyIntent.name}">${enemyIntent.groupAction === "surge" ? "→" : enemyDamage || "×"}</b>` : ""}${insightHere ? '<span class="insight-mark">眼</span>' : ""}<small>${state.node + i}</small>`;
-    const actions = state.actors.slice(2).flatMap((actor) => {
-      if (actor.joinAt === state.node + i) return [actor.name + "入场"];
-      if (!BattleField.present(actor)) return [];
-      return actor.intents.filter((entry) => entry.countdown === i).map((entry) => actor.name + " · " + entry.name);
-    });
-    if (actions.length) {
-      const label = document.createElement("small");
-      label.textContent = actions.join(" / ");
-      node.append(label);
+  const selected = state.selection?.card;
+  const hovered = state.hoveredCard && getBattleCard(state.hoveredCard);
+  const card = selected || hovered;
+  const index = selected ? state.hand.indexOf(selected.instance) : state.hoveredHandIndex;
+  const cost = card && getEffectiveCardCost(card, getHandCardCostDelta(index));
+  const slots = Array.from({ length: 9 }, () => []);
+  for (const actor of state.actors.slice(1)) {
+    if (!BattleField.present(actor)) {
+      const arrival = actor.joinAt - state.node;
+      if (actor.joinAt && actor.hp > 0 && !actor.departed && slots[arrival]) slots[arrival].push({ actor, icon: "arrival", name: "入场", text: "入场" });
+      continue;
     }
-    els.timeline.appendChild(node);
+    for (const entry of actor.intents) {
+      const slot = slots[Math.max(0, entry.countdown) + (actor.breakRemaining || 0)];
+      if (slot) slot.push({ actor, entry, ...describeIntent(actor, entry) });
+    }
   }
-  if (hover && activeBattle.encounter.participants) {
-    els.timelineHint.textContent = hover.name + " · " + hoverCost + " 刻后结算";
-  } else if (!hover) {
-    els.timelineHint.textContent = isEnemyBroken() ? `BREAK 窗口剩余 ${state.enemy.breakRemaining} 节点` : "悬停卡牌以预演结算位置";
-  } else if (hover.fatigued) {
-    els.timelineHint.textContent = "疲劳：消耗 1 刻，消除一层疲劳；没有原卡效果。";
-  } else if (isEnemyBroken()) {
-    els.timelineHint.textContent = `${hover.name} 在 BREAK 中仅消耗 ${hoverCost} 节点`;
-  } else if (isGroupBattle() && hoverCost < leadCountdown) {
-    els.timelineHint.textContent = `${hover.name} 将抢先结算 · 击杀前排可减轻扑咬，击杀总数可削弱包围`;
-  } else if (getLeadEnemyEntry() && hoverCost < leadCountdown) {
-    const intent = getBattleIntents()[getLeadEnemyEntry().intentIndex];
-    const remainingInterruptDamage = Math.max(0, intent.damage - (getLeadEnemyEntry().interruptDamage ?? 0));
-    const previewContribution = getInterruptContribution(getPreviewCardDamage(hover, state.node + hoverCost));
-    els.timelineHint.textContent = previewContribution >= remainingInterruptDamage
-      ? `${hover.name} 将抢先打断「${intent.name}」`
-      : `${hover.name} 将抢先结算 · 还差 ${remainingInterruptDamage - previewContribution} 打断值`;
-  } else if (!hover.immediate && isAttackCard(hover) && !hover.spreadDamage && hoverClashEntry && getIntentDamage(getBattleIntents()[hoverClashEntry.intentIndex], hoverClashEntry) > 0) {
-    els.timelineHint.textContent = `${hover.name} 将与敌方攻击拼刀`;
-  } else if (!hover.immediate && hover.block && hoverClashEntry && getIntentDamage(getBattleIntents()[hoverClashEntry.intentIndex], hoverClashEntry) > 0) {
-    els.timelineHint.textContent = `${hover.name} 将在敌方攻击时生效`;
-  } else if (hover.immediate) {
-    els.timelineHint.textContent = `${hover.name} 即时生效，可接住攻击`;
-  } else {
-    els.timelineHint.textContent = `警告：敌方会在结算前攻击`;
+  const legal = card ? BattleField.cardTargets(state.actors, card) : [];
+  const target = actorById(dragState?.targetId || state.selection?.previewTargetId) || (legal.length === 1 ? legal[0] : null);
+  const timing = card && (card.immediate ? "即时生效，推进 " + cost + " 刻" : "第 " + (state.node + cost) + " 刻结算");
+  const forecast = card && !processingActions ? describeCardPreview(card, target, cost, slots) : null;
+  let hint = state.playingCard ? state.playingCard.name + " · 结算中" : "指向手牌查看生效刻与出牌预演";
+  if (card) hint = [card.name + (target ? " → " + timelineActorName(target) : legal.length > 1 ? " · 选择目标" : ""),
+    processingActions ? "等待当前行动结算" : timing, forecast?.text].filter(Boolean).join(" · ");
+  const action = state.playingCard;
+  const preview = card && !processingActions;
+  const end = preview ? cost : action ? action.end - state.node : -1;
+  const landing = preview ? (card.immediate ? 0 : cost) : action ? action.landing - state.node : -1;
+  const planName = preview ? card.name : action?.name;
+
+  els.timeline.replaceChildren();
+  els.timelineHint.textContent = hint;
+  for (const [offset, events] of slots.entries()) {
+    const tick = state.node + offset;
+    const cell = appendText(els.timeline, "div", "", "turn-cell");
+    cell.classList.toggle("current", offset === 0);
+    cell.classList.toggle("preview-turn", offset === landing);
+    const number = appendText(cell, "span", String(tick).padStart(2, "0"), "turn-number");
+    if (!offset) number.setAttribute("aria-label", "当前刻度 " + tick);
+    if (state.insightWindows.has(tick)) appendText(number, "small", "眼");
+    const intents = appendText(cell, "div", "", "turn-intents");
+    if (offset > 0 && offset <= state.enemy.breakRemaining) {
+      intents.classList.add("turn-paused");
+      if (offset === 1) appendText(intents, "small", "失衡 " + state.enemy.breakRemaining + " 刻", "turn-break");
+    }
+    for (const event of events.slice(0, 2)) {
+      const chip = appendText(intents, "span", "", "turn-event");
+      chip.dataset.stance = stanceOf(event.actor);
+      if (forecast?.event === event) chip.dataset.forecast = forecast.kind;
+      const line = appendText(chip, "span", "", "turn-event-name");
+      appendHudIcon(line, event.icon);
+      appendText(line, "span", event.name);
+      if (event.icon === "attack") appendText(line, "b", event.damage);
+      const source = appendText(chip, "small", "", "turn-source");
+      appendText(source, "span", timelineActorName(event.actor));
+      if (event.target) {
+        const destination = appendText(source, "span", " → " + timelineActorName(event.target), "turn-target");
+        destination.dataset.stance = stanceOf(event.target);
+      }
+      if (event.interrupt && events.length === 1) {
+        const predicted = forecast?.event === event && forecast.next !== undefined ? " → " + forecast.next : "";
+        appendText(chip, "small", "打断 " + event.interrupt.current + predicted + "/" + event.interrupt.threshold, "turn-interrupt");
+      }
+    }
+    if (events.length > 2) appendText(intents, "small", "+" + (events.length - 2), "turn-overflow");
+    const plan = appendText(cell, "div", "", "turn-plan");
+    plan.classList.toggle("plan-in", offset > 0 && offset <= end);
+    plan.classList.toggle("plan-out", offset < end);
+    plan.classList.toggle("committed", Boolean(action));
+    if (offset === landing || (landing !== end && offset === end && preview)) {
+      const chip = appendText(plan, "span", "", "turn-cast");
+      appendHudIcon(chip, offset === landing ? "preview" : "clock");
+      appendText(chip, "span", offset === landing ? planName : "推进结束");
+      if (forecast?.kind === "clash" || forecast?.kind === "guard") {
+        appendText(intents, "span", forecast.kind === "clash" ? "拼刀" : "格挡", "turn-coupling");
+      }
+    }
+    const details = events.map((event) => [event.actor.name, event.text, event.icon === "attack" ? "伤害 " + event.damage : "",
+      event.interrupt ? "打断 " + event.interrupt.current + "/" + event.interrupt.threshold : ""].filter(Boolean).join(" · "));
+    if (offset === landing) details.push(planName + (preview ? "（预演）" : "（已打出）"));
+    if (!details.length) continue;
+    const detail = "第 " + tick + " 刻 · " + details.join(" / ");
+    cell.tabIndex = 0;
+    cell.setAttribute("aria-label", detail);
+    const show = () => { els.timelineHint.textContent = detail; };
+    cell.onfocus = cell.onmouseenter = cell.onclick = show;
+    cell.onmouseleave = () => { if (document.activeElement !== cell) els.timelineHint.textContent = hint; };
+    cell.onblur = () => { els.timelineHint.textContent = hint; };
+    cell.onkeydown = (event) => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.stopPropagation();
+      event.preventDefault();
+      show();
+    };
   }
 }
 
@@ -655,30 +650,31 @@ function renderHand() {
     const effectiveCost = getEffectiveHandCardCost(index);
     const ritualLocked = isRitualCardLocked(card);
     const targetCount = BattleField.cardTargets(state.actors, card).length;
-    let targetLabel = targetsEnemy(card) ? "对手" : "自身";
-    if (targetCount > 1 && activeBattle.encounter.participants) targetLabel = "选择目标";
+    let targetLabel = targetsEnemy(card) ? "单位" : "自身";
+    if (targetCount > 1) targetLabel = "指定单位";
     const button = document.createElement("button");
     const matchingEntry = getEnemyEntryAt(effectiveCost);
     const damageAtCard = matchingEntry ? getIntentDamage(getBattleIntents()[matchingEntry.intentIndex], matchingEntry) : 0;
-    const clashReady = state.enemy.targetId === "player" && !card.immediate && isAttackCard(card) && !card.spreadDamage && damageAtCard > 0;
-    const guardReady = !card.immediate && card.block && damageAtCard > 0;
-    const interruptReady = canCardInterruptLeadIntent(card, effectiveCost);
-    const incomingBeforeCard = isGroupBattle()
+    const clashReady = targetCount === 1 && state.enemy.targetId === "player" && !card.immediate && isAttackCard(card) && !card.spreadDamage && damageAtCard > 0;
+    const guardReady = targetCount === 1 && state.enemy.targetId === "player" && !card.immediate && card.block && damageAtCard > 0;
+    const interruptReady = targetCount === 1 && canCardInterruptLeadIntent(card, effectiveCost);
+    const incomingBeforeCard = state.enemy.targetId === "player" && (isGroupBattle()
       ? state.enemy.intents.some((entry) => entry.countdown <= effectiveCost && getIntentDamage(getBattleIntents()[entry.intentIndex], entry) > 0)
-      : effectiveCost >= getLeadEnemyCountdown();
+      : effectiveCost >= getLeadEnemyCountdown());
     const risky = !card.immediate && incomingBeforeCard && !clashReady && !guardReady;
     const selectable = !handChoice || handChoice.filter(card, index);
     button.className = `card ${card.type}${risky ? " risky" : ""}${clashReady ? " clash-ready" : ""}${interruptReady ? " interrupt-ready" : ""}${ritualLocked ? " ritual-locked" : ""}${handChoice && selectable ? " choice-selectable" : ""}${handChoice && !selectable ? " choice-blocked" : ""}`;
+    button.dataset.cardArt = card.id;
     button.disabled = !state.active || ritualLocked || (handChoice && !selectable);
     button.setAttribute("aria-label", ritualLocked ? `${card.name}，需要献祭心脏才能使用` : `${card.name}，消耗 ${effectiveCost} 个时间节点`);
     button.innerHTML = `
       <span class="card-time"><span>${effectiveCost}</span></span>
       <p class="card-type">${card.label}</p>
-      <div class="card-art"><span>${card.icon}</span></div>
+      <span class="card-art" aria-hidden="true"></span>
       <h3>${card.name}</h3>
-      ${cardEffectsMarkup(card)}
-      <span class="card-key">${index + 1}</span>
-      <span class="card-speed">${ritualLocked ? "心脏仍在 · 无法使用" : interruptReady ? "可打断" : clashReady ? "拼刀" : guardReady ? "格挡" : risky ? "危险" : card.speed} · ${targetLabel}</span>`;
+      <p class="battle-card-description">${card.text || ""}</p>
+      <span class="battle-card-footer"><span class="card-key">${index + 1}</span>
+      <span class="card-speed">${ritualLocked ? "心脏仍在 · 无法使用" : interruptReady ? "可打断" : clashReady ? "拼刀" : guardReady ? "格挡" : risky ? "危险" : card.speed} · ${targetLabel}</span></span>`;
     button.addEventListener("mouseenter", () => previewCard(cardId, index));
     button.addEventListener("focus", () => previewCard(cardId, index));
     button.addEventListener("mouseleave", clearPreview);
@@ -702,15 +698,16 @@ function renderDeckChoiceCards() {
     const card = getBattleCard(cardId);
     const button = document.createElement("button");
     button.className = `card ${card.type} choice-selectable`;
+    button.dataset.cardArt = card.id;
     button.setAttribute("aria-label", `选择 ${card.name}`);
     button.innerHTML = `
       <span class="card-time"><span>${getEffectiveCardCost(card)}</span></span>
       <p class="card-type">${card.label}</p>
-      <div class="card-art"><span>${card.icon}</span></div>
+      <span class="card-art" aria-hidden="true"></span>
       <h3>${card.name}</h3>
-      ${cardEffectsMarkup(card)}
-      <span class="card-key">${index + 1}</span>
-      <span class="card-speed">预读 · 入手</span>`;
+      <p class="battle-card-description">${card.text || ""}</p>
+      <span class="battle-card-footer"><span class="card-key">${index + 1}</span>
+      <span class="card-speed">预读 · 入手</span></span>`;
     button.addEventListener("mouseenter", () => previewCard(cardId, null));
     button.addEventListener("focus", () => previewCard(cardId, null));
     button.addEventListener("mouseleave", clearPreview);
@@ -830,12 +827,13 @@ function isAttackCard(card) {
   return card?.type === "attack" && Boolean(card.damage || card.spreadDamage);
 }
 
-function getPreviewCardDamage(card, targetNode = state.node, target = state.enemy) {
+function getPreviewCardDamage(card, targetNode = state.node, target = state.enemy, clash = false) {
   if (!card?.damage && !card?.spreadDamage) return 0;
   let damage = card.damage || card.spreadDamage;
   if (isAttackCard(card) && !card.spreadDamage) damage += getCombatModifiers().attackBonus ?? 0;
   if (isAttackCard(card) && state.player.focus) damage = Math.ceil(damage * (1 + state.player.focus));
   if (isAttackCard(card) && state.insightWindows.has(targetNode)) damage *= 2;
+  if (clash && getCombatModifiers().doubleClashDamage) damage *= 2;
   const targetDamage = target === state.enemy ? knowledgeDamage(damage) : damage;
   return targetDamage * (card.spreadDamage && isGroupBattle() ? Math.min(card.spreadTargets, window.GroupCombat.getAliveCount(state.enemy.group)) : 1);
 }
@@ -880,6 +878,7 @@ function beginCardDrag(event, handIndex, source) {
     card,
     source,
     ghost,
+    pressX: event.clientX, pressY: event.clientY,
     startX: rect.left + rect.width / 2,
     startY: rect.top + rect.height / 2,
     x: event.clientX,
@@ -911,6 +910,7 @@ function updateDrag(event) {
   const dx = event.clientX - dragState.startX;
   const dy = event.clientY - dragState.startY;
   const distance = Math.hypot(dx, dy);
+  if (Math.hypot(event.clientX - dragState.pressX, event.clientY - dragState.pressY) >= 7) dragState.moved = true;
   const tilt = Math.max(-10, Math.min(10, dx / 18));
   dragState.ghost.style.left = `${event.clientX}px`;
   dragState.ghost.style.top = `${event.clientY}px`;
@@ -920,18 +920,23 @@ function updateDrag(event) {
   const ny = (event.clientY / window.innerHeight - .5) * 2;
   setParallax(nx, ny);
 
-  const targetButton = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-battle-actor]");
+  const surface = document.elementFromPoint(event.clientX, event.clientY);
+  const onField = els.battleStage.contains(surface);
+  const targetButton = surface?.closest("[data-battle-actor]");
   const legal = BattleField.cardTargets(state.actors, dragState.card);
-  const hitId = targetButton?.dataset.battleActor || battleStage?.pickActor(event.clientX, event.clientY);
+  const hitId = targetButton?.dataset.battleActor || (onField && battleStage?.pickActor(event.clientX, event.clientY));
   const actor = legal.find((unit) => unit.id === hitId);
-  dragState.targetId = actor?.id;
+  if (dragState.targetId !== actor?.id) {
+    dragState.targetId = actor?.id;
+    renderTimeline();
+  }
   for (const button of $("#battleActors").children) {
     button.classList.toggle("eligible", legal.some((unit) => unit.id === button.dataset.battleActor));
     button.classList.toggle("drop-active", actor?.id === button.dataset.battleActor);
   }
   const target = els.playerDropZone;
   const targetRect = target.getBoundingClientRect();
-  const useReleaseZone = !targetButton && (legal.length === 1 || !activeBattle.encounter.participants);
+  const useReleaseZone = onField && !hitId && legal.length === 1;
   dragState.valid = distance > 45 && (Boolean(actor) || (useReleaseZone && event.clientX >= targetRect.left && event.clientX <= targetRect.right &&
     event.clientY >= targetRect.top && event.clientY <= targetRect.bottom));
 
@@ -950,14 +955,15 @@ function finishCardDrag(event) {
   event.preventDefault?.();
   const { valid, card, ghost, startX, startY, handIndex, targetId } = dragState;
 
-  if (!valid) {
+  const tapped = !dragState.moved && Math.hypot(event.clientX - dragState.pressX, event.clientY - dragState.pressY) < 7;
+  if (!valid && !tapped) {
     ghost.classList.add("returning");
     ghost.style.left = `${startX}px`;
     ghost.style.top = `${startY}px`;
   }
 
-  cleanupDrag(valid);
-  if (valid) {
+  cleanupDrag(valid || tapped);
+  if (valid || tapped) {
     playCard(handIndex, targetId);
   }
 }
@@ -966,7 +972,10 @@ function cleanupDrag(committed = false) {
   if (!dragState) return;
   const { ghost, source } = dragState;
   source?.classList.remove("drag-source");
-  for (const button of $("#battleActors").children) button.classList.remove("eligible", "drop-active");
+  for (const button of $("#battleActors").children) {
+    button.classList.remove("drop-active");
+    button.classList.toggle("eligible", Boolean(state.selection?.legal.some((actor) => actor.id === button.dataset.battleActor)));
+  }
   els.playerDropZone.classList.remove("drop-active");
   els.game.classList.remove("dragging");
   window.removeEventListener("pointermove", updateDrag);
@@ -1056,8 +1065,13 @@ function getVfxPoint(element, x = .5, y = .5) {
   };
 }
 
+function stageImpactPoint(point) {
+  const origin = getVfxPoint(els.battleStage, 0, 0);
+  return { x: origin.x + point.x, y: origin.y + point.y };
+}
+
 function getEnemyImpactPoint() {
-  if (battleStage) return battleStage.getEnemyScreenPoint();
+  if (battleStage) return stageImpactPoint(battleStage.getEnemyScreenPoint());
   return getVfxPoint(els.enemyTarget, .5, .28);
 }
 
@@ -1065,22 +1079,22 @@ function actorImpactPoint(actor) {
   if (!actor || actor === state.enemy) return getEnemyImpactPoint();
   if (actor === state.player) return getPlayerImpactPoint();
   const stagePoint = battleStage?.participantPoint(actor);
-  if (stagePoint) return stagePoint;
+  if (stagePoint) return stageImpactPoint(stagePoint);
   const marker = [...$("#battleActors").children].find((button) => button.dataset.battleActor === actor.id);
   return marker ? getVfxPoint(marker) : getEnemyImpactPoint();
 }
 
 function getPlayerImpactPoint() {
-  if (battleStage) return { x: els.game.clientWidth / 2, y: els.game.clientHeight * .76 };
+  if (battleStage) return getVfxPoint(els.battleStage, .5, .9);
   return getVfxPoint(els.playerDropZone, .5, .48);
 }
 
 function getPlayerDamageNumberPoint() {
-  return getVfxPoint(els.playerHpTrack, .5, .5);
+  return getVfxPoint($('[data-battle-actor="player"] .unit-hp') || els.playerDropZone);
 }
 
 function getEnemyDamageNumberPoint() {
-  if (battleStage) return battleStage.getEnemyScreenPoint();
+  if (battleStage) return stageImpactPoint(battleStage.getEnemyScreenPoint());
   return getVfxPoint(els.enemyTarget, .5, .31);
 }
 
@@ -1205,11 +1219,10 @@ function requestCardTarget(card, targetId, select) {
     return defaultCardTarget(card);
   }
   if (legal.length === 1) return legal[0];
-  if (!activeBattle.encounter.participants) return defaultCardTarget(card);
-  state.selection = { legal, select };
+  state.selection = { legal, select, label: card.name, card };
   state.itemMenu = false;
   renderBattleActions();
-  $("#battleActors .eligible")?.focus();
+  $("#battleActors .eligible .unit-status, #battleActors .player-marker.eligible")?.focus();
   return null;
 }
 
@@ -1225,31 +1238,140 @@ function renderBattleActions() {
   const canFeed = state.actors.some((actor) => BattleField.present(actor) && actor.acceptsFlesh && !actor.pacified);
   $("#battleFlesh").textContent = `投出鲜肉 · 持有 ${amount} 份 · 消耗 1 时刻`;
   $("#battleFlesh").disabled = amount < 1 || !canFeed || processingActions;
-  $("#battleActionHint").textContent = state.selection ? "选择目标 · Esc 取消" : "";
-  const root = $("#battleActors");
-  root.classList.toggle("duel-targets", !activeBattle.encounter.participants);
-  root.replaceChildren();
-  for (const actor of state.actors.filter(BattleField.present)) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.battleActor = actor.id;
-    button.dataset.stance = actor.stance || "";
-    const stance = { friendly: "友好", neutral: "中立", hostile: "敌对" }[actor.stance];
-    const next = actor.intents[0];
-    const intent = next?.name || (actor === state.enemy && next ? getBattleIntents()[next.intentIndex].name : "");
-    const target = actorById(actor.targetId);
-    button.textContent = [actor.name + (stance ? " · " + stance : ""), actor.hp + "/" + actor.maxHp + " HP" + (actor.block ? " · 格挡 " + actor.block : ""),
-      intent ? intent + (target ? " → " + target.name : "") + " · " + next.countdown + " 刻" : ""].filter(Boolean).join("\n");
-    button.classList.toggle("eligible", Boolean(state.selection?.legal.includes(actor)));
-    button.onclick = () => {
-      const selection = state.selection;
-      if (!selection?.legal.includes(actor) || !BattleField.present(actor)) return;
-      state.selection = null;
-      selection.select(actor.id);
-      renderBattleActions();
-    };
-    root.append(button);
+  $("#battleActionHint").textContent = state.selection ? state.selection.label + " · 选择目标" : "";
+  $(".target-selection").hidden = !state.selection;
+  renderUnitMarkers();
+  renderTimeline();
+}
+
+function activateUnit(actor) {
+  if (!state.active || !BattleField.present(actor)) return;
+  if (state.selection) {
+    if (!state.selection.legal.includes(actor)) return;
+    const selection = state.selection;
+    state.selection = null;
+    selection.select(actor.id);
+    renderBattleActions();
+  } else {
+    state.inspectedId = state.inspectedId === actor.id ? null : actor.id;
+    renderUnitMarkers();
   }
+}
+
+function appendHudIcon(parent, id) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "#hud-" + id);
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  parent.append(svg);
+}
+
+function renderIntentCard(marker, icon, category, damage, countdown, interrupt) {
+  const card = appendText(marker, "button", "", "overhead-intent");
+  card.type = "button";
+  card.dataset.kind = icon;
+  card.title = [category, damage == null ? "" : "伤害 " + damage, countdown + " 刻后",
+    interrupt ? "打断 " + interrupt.current + "/" + interrupt.threshold : ""].filter(Boolean).join(" · ");
+  card.setAttribute("aria-label", card.title + " · 查看时间轴");
+  card.onclick = (event) => {
+    event.stopPropagation();
+    const cell = els.timeline.children[countdown];
+    if (cell?.tabIndex === 0) cell.focus({ preventScroll: true });
+    if (cell) {
+      cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+      cell.click();
+    } else els.timelineHint.textContent = card.title;
+  };
+  const main = appendText(card, "span", "", "intent-primary");
+  if (damage == null) appendHudIcon(main, icon);
+  else appendText(main, "b", damage, "intent-damage");
+  const facts = appendText(card, "span", "", "intent-facts");
+  if (damage != null) appendHudIcon(appendText(facts, "span", "", "intent-symbol"), icon);
+  const clock = appendText(facts, "span", "", "intent-countdown");
+  appendHudIcon(clock, "clock");
+  appendText(clock, "b", countdown + " 刻");
+
+  if (!interrupt) return;
+  const footer = appendText(facts, "span", "", "intent-footer");
+  const { current, threshold } = interrupt;
+  footer.title = "打断进度 " + current + "/" + threshold;
+  appendHudIcon(footer, "break");
+  const bar = appendText(footer, "progress", "", "intent-progress");
+  bar.max = threshold;
+  bar.value = current;
+  bar.setAttribute("aria-label", "打断进度");
+  appendText(footer, "span", current + "/" + threshold);
+}
+
+function renderUnitMarkers() {
+  const root = $("#battleActors");
+  const actors = state.actors.filter(BattleField.present);
+  root.classList.toggle("targeting", Boolean(state.selection));
+  const markers = new Map([...root.children].map((button) => [button.dataset.battleActor, button]));
+  const detail = $("#unitDetail");
+  detail.textContent = "";
+  for (const [id, button] of markers) {
+    if (!actors.some((actor) => actor.id === id)) button.remove();
+  }
+  for (const actor of actors) {
+    const player = actor === state.player;
+    let button = markers.get(actor.id);
+    if (!button) {
+      button = document.createElement(player ? "button" : "div");
+      if (player) button.type = "button";
+      button.dataset.battleActor = actor.id;
+      button.className = player ? "player-marker" : "field-label";
+      root.append(button);
+    }
+    button.replaceChildren();
+    button.dataset.stance = stanceOf(actor);
+    button.classList.toggle("eligible", Boolean(state.selection?.legal.includes(actor)));
+    button.onclick = () => activateUnit(actor);
+    const previewTarget = (id) => {
+      if (!state.selection?.card || !state.selection.legal.includes(actor) || state.selection.previewTargetId === id) return;
+      state.selection.previewTargetId = id;
+      renderTimeline();
+    };
+    button.onmouseenter = button.onfocusin = () => previewTarget(actor.id);
+    button.onmouseleave = () => previewTarget(null);
+    const next = actor.intents[0];
+    let plan = "";
+    if (actor.breakRemaining > 0) {
+      plan = "失衡 · " + actor.breakRemaining + " 刻，补牌免冷却";
+    } else if (next) {
+      const intent = describeIntent(actor, next);
+      const attacking = intent.icon === "attack";
+      const interrupt = intent.interrupt;
+      renderIntentCard(button, intent.icon, intent.text, attacking ? intent.damage : null, next.countdown, interrupt);
+      plan = intent.text + " · " + next.countdown + " 刻";
+      if (attacking) plan += " · 伤害 " + intent.damage;
+      if (interrupt) plan += " · 打断 " + interrupt.current + "/" + interrupt.threshold;
+    }
+    const statusButton = player ? button : appendText(button, "button", "", "unit-status");
+    statusButton.type = "button";
+    const label = player ? "失名猎人" : actor.name;
+    appendText(statusButton, "strong", label, "unit-name");
+    const vitals = appendText(statusButton, "span", "", "unit-vitals");
+    const bar = appendText(vitals, "span", "", "unit-hp");
+    for (const unit of actor.group?.units || [actor]) {
+      const track = appendText(bar, "i", "");
+      track.title = unit.hp + "/" + unit.maxHp + " HP";
+      appendText(track, "b", "").style.width = 100 * Math.max(0, unit.hp) / unit.maxHp + "%";
+    }
+    const hp = actor.hp + "/" + actor.maxHp + " HP" + (actor.block ? " · 格挡 " + actor.block : "");
+    appendText(vitals, "span", hp, "unit-health");
+    const status = actorStatus(actor);
+    const visibleStatus = actor.pacified ? "正在进食" : status || (player && BattleField.hostiles(state.actors).length ? "敌对中 · 无法脱战" : "");
+    if (visibleStatus) appendText(actor.group || player ? statusButton : vitals, "span", visibleStatus, "unit-state");
+    const description = [label, STANCE_LABELS[stanceOf(actor)], plan, visibleStatus].filter(Boolean).join(" · ");
+    statusButton.title = [label, hp, visibleStatus].filter(Boolean).join(" · ");
+    statusButton.setAttribute("aria-label", description + " · " + hp);
+    statusButton.setAttribute("aria-pressed", String(actor.id === state.inspectedId));
+    if (actor.id === state.inspectedId && !state.selection) detail.textContent = description;
+  }
+  battleStage?.setLabels([...root.querySelectorAll(".field-label")]);
 }
 
 function useBattleItem(itemId, targetId) {
@@ -1332,7 +1454,11 @@ async function processActionQueue() {
   try {
     while (actionQueue.length) {
       const action = actionQueue.shift();
-      await action();
+      try {
+        await action();
+      } finally {
+        state.playingCard = null;
+      }
       if (!state.active) { actionQueue.length = 0; break; }
     }
   } finally {
@@ -1347,6 +1473,7 @@ async function performCardPlay(cardId, costDelta = 0, targetId) {
   const card = getBattleCard(cardId);
   const target = targetId ? actorById(targetId) : defaultCardTarget(card);
   const effectiveCost = getEffectiveCardCost(card, costDelta);
+  state.playingCard = { name: card.name, landing: state.node + (card.immediate ? 0 : effectiveCost), end: state.node + effectiveCost };
   const previousCardId = state.lastPlayedCardId;
   if (isGroupBattle()) state.cardKillCount = 0;
   state.cardsPlayed++;
@@ -1676,11 +1803,8 @@ async function advanceNode(resolvingCard = null, cardTarget = null, itemEffect =
     if (checkBattleEnd()) return result;
   }
 
-  els.intentPanel.classList.remove("ticking");
-  void els.intentPanel.offsetWidth;
-  els.intentPanel.classList.add("ticking");
   renderVitals();
-  renderIntent();
+  renderUnitMarkers();
   renderTimeline();
 
   // Resolve every due actor on this tick. A block or a clash spends the card effect once.
@@ -1836,10 +1960,6 @@ function registerPreemptiveDamage(amount) {
   shakeScreen();
   pulseTone(230, .18, .055);
   addLog(`抢攻累计 ${entry.interruptDamage} 点打断值，「${intent.name}」被打断！`, "good");
-  els.intentPanel.classList.remove("interrupted");
-  void els.intentPanel.offsetWidth;
-  els.intentPanel.classList.add("interrupted");
-  setTimeout(() => els.intentPanel.classList.remove("interrupted"), 620);
   return true;
 }
 
@@ -1859,7 +1979,7 @@ function commitGroupDamage(result, dramatic = true, fromCard = false) {
     addLog(`${result.killed.length} 只粪怪倒下，包围威胁现为 ${window.GroupCombat.getGroupEventDamage(state.enemy.group, "encircle")} 点；贴身扑咬 ${window.GroupCombat.getGroupEventDamage(state.enemy.group, "bite")} 点。`, "good");
   }
   renderVitals();
-  renderIntent();
+  renderUnitMarkers();
   renderTimeline();
   return result;
 }
@@ -2017,7 +2137,7 @@ async function beginWorldBattle(enemyId, options = {}) {
     const config = await window.BattleData.getCombatant(enemyId);
     if (!config.combatEnabled) throw new Error(`战斗角色 ${enemyId} 当前未启用战斗。`);
     activeBattle = {
-      enemyId, config,
+      enemyId, config, locationLabel: options.locationLabel || "遭遇战",
       encounter: structuredClone(options.encounter || {}),
       items: { freshFlesh: options.items?.freshFlesh || 0 },
       itemsUsed: {},
@@ -2036,7 +2156,7 @@ async function beginWorldBattle(enemyId, options = {}) {
     resetState();
     try {
       const { createBattleStage } = await import("./battle-stage.js");
-      battleStage = createBattleStage(els.battleStage, config, state.enemy.group, state.actors.slice(2));
+      battleStage = await createBattleStage(els.battleStage, config, state.enemy.group, state.actors.slice(2));
     } catch (error) {
       throw new Error("3D 战斗舞台无法初始化，请确认浏览器支持 WebGL。", { cause: error });
     }
@@ -2077,6 +2197,14 @@ window.BattleBridge = Object.freeze({
   getCardCatalog: () => CARD_LIBRARY,
   getDefaultDeck: () => [...PLAYER_DECK_RECIPE],
 });
+$("#cancelTarget").addEventListener("click", () => {
+  state.selection = null;
+  renderBattleActions();
+});
+els.battleStage.addEventListener("click", (event) => {
+  const id = battleStage?.pickActor(event.clientX, event.clientY);
+  if (id) activateUnit(actorById(id));
+});
 els.startButton.addEventListener("click", startGame);
 els.refillButton.addEventListener("click", replenishHand);
 els.innateButton.addEventListener("click", () => useInnateSkill());
@@ -2090,10 +2218,10 @@ $("#battleItems").addEventListener("click", () => {
 });
 $("#battleFlesh").addEventListener("click", () => {
   const legal = state.actors.filter((actor) => BattleField.present(actor) && actor.acceptsFlesh && !actor.pacified);
-  state.selection = { legal, select: (id) => useBattleItem("freshFlesh", id) };
+  state.selection = { legal, label: "投出鲜肉", select: (id) => useBattleItem("freshFlesh", id) };
   state.itemMenu = false;
   renderBattleActions();
-  $("#battleActors .eligible")?.focus();
+  $("#battleActors .eligible .unit-status, #battleActors .player-marker.eligible")?.focus();
 });
 els.restartButton.addEventListener("click", () => {
   els.restartButton.blur();
@@ -2111,7 +2239,8 @@ document.addEventListener("keydown", (event) => {
     renderBattleActions();
     return;
   }
-  if (event.key >= "1" && event.key <= "5") playCard(Number(event.key) - 1);
+  if (event.key === " " && event.target.closest("[data-battle-actor], .battle-commands, .battle-header, #cancelTarget")) return;
+  if (/^[1-9]$/.test(event.key)) playCard(Number(event.key) - 1);
   if ((event.key === "Enter" || event.key === " ") && els.introOverlay.classList.contains("visible")) startGame();
   else if (event.key === " " && !els.endOverlay.classList.contains("visible")) {
     event.preventDefault();

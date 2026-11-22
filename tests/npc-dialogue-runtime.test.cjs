@@ -7,7 +7,7 @@ const dialogueDirectory = join(__dirname, "..", "npc-dialogues");
 const manifest = JSON.parse(readFileSync(join(dialogueDirectory, "manifest.json"), "utf8"));
 assert.equal(manifest.schemaVersion, 1);
 const dialogues = Object.fromEntries(readdirSync(dialogueDirectory)
-  .filter((name) => name.endsWith(".json") && name !== "manifest.json")
+  .filter((name) => name.endsWith(".json") && !["manifest.json", "flag-mappings.json"].includes(name))
   .map((name) => {
     const dialogue = JSON.parse(readFileSync(join(dialogueDirectory, name), "utf8"));
     assert.deepEqual(Runtime.validateDialogue(dialogue).errors, [], `${name} must pass schema validation`);
@@ -46,7 +46,7 @@ assert.equal(Runtime.resolveNode(dialogues.chris, "root", chrisState.context).op
 
 const eddieState = createState({ day: 2, flags: {}, inventory: { freshFlesh: 1 }, sacrificed: {} });
 const eddieNode = Runtime.resolveNode(dialogues.eddie, "root", eddieState.context);
-assert.equal(eddieNode.options.find((option) => option.id === "attack").action, "fight_eddie");
+assert.ok(eddieNode.options.some((option) => option.next && dialogues.eddie.nodes[option.next]));
 assert.equal(Runtime.resolveStart(dialogues.eddie, eddieState.context), "root");
 assert.equal(Runtime.applyEffects(eddieNode.effects, eddieState.context), true);
 assert.deepEqual(eddieState.state.inventory, { freshFlesh: 1 });

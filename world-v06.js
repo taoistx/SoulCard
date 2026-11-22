@@ -1,7 +1,7 @@
 "use strict";
 
 // 沿沉积山抵达教堂。沿用既有具名接入接口；故事不依赖路径锁。
-const V06_NODE_IDS = new Set(["start", "eddie", "slice_mudbank", "node", "slice_emperor_yard", "node3", "slice_fungus_edge", "slice_climbcourt", "slice_pipe_seam", "slice_drybench", "slice_church_approach", "slice_church_nave"]);
+const V06_NODE_IDS = new Set(["start", "slice_mudbank", "node", "slice_emperor_yard", "node3", "slice_fungus_edge", "slice_climbcourt", "slice_pipe_seam", "slice_drybench", "slice_church_approach", "slice_church_nave"]);
 const V06_EVENT_IDS = new Set(["sliceMudbank", "sliceFungus", "sliceClimbcourt", "slicePipe"]);
 const V06_SITE_EVENTS = { slice_mudbank: "sliceMudbank", slice_fungus_edge: "sliceFungus", slice_climbcourt: "sliceClimbcourt", slice_pipe_seam: "slicePipe" };
 const V06_UPPER_NODES = new Set(["slice_drybench", "slice_church_approach", "slice_church_nave"]);
@@ -146,7 +146,7 @@ function showV06Site(node, arrivalPaid = false) {
     progress.prepaid = Boolean(progress.prepaid || arrivalPaid);
     return enterCrossroadsBattle(progress, progress.prepaid);
   }
-  if (arrivalPaid && ["eddie", "node3"].includes(id)) world.flags.npcBattlePrepaidNode = id;
+  if (arrivalPaid && id === "node3") world.flags.npcBattlePrepaidNode = id;
   showWorldDialogue(`site_${id}`, null, { location: node, arrivalPaid });
 }
 

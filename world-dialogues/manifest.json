@@ -2,7 +2,6 @@
   "schemaVersion": 1,
   "dialogues": {
     "site_start": "site_start.json",
-    "site_eddie": "site_eddie.json",
     "site_slice_mudbank": "site_slice_mudbank.json",
     "site_node": "site_node.json",
     "site_slice_emperor_yard": "site_slice_emperor_yard.json",
