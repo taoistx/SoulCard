@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
     <link rel="stylesheet" href="styles.css?v=point-crawl-20260920-1" />
-    <link rel="stylesheet" href="battle-ui.css" />
+    <link rel="stylesheet" href="battle-ui.css?v=timeline-details" />
   </head>
   <body>
     <main id="game" class="game" aria-label="余烬刻度战斗界面">
@@ -31,8 +31,7 @@
           <symbol id="hud-break" viewBox="0 0 24 24"><path d="M10 3 3 6v5c0 4 3 7 8 10m4-18 6 3v5c0 3-2 6-5 8m-3-16-3 8 5-2-3 12"/></symbol>
           <symbol id="hud-flee" viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m5 11 4-4 5 1 3 5 4-1M12 9l-3 6 5 2-1 5M9 15l-4 5H2"/></symbol>
           <symbol id="hud-surge" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></symbol>
-          <symbol id="hud-arrival" viewBox="0 0 24 24"><path d="M12 2v14m-6-6 6 6 6-6M4 17v4h16v-4"/></symbol>
-          <symbol id="hud-preview" viewBox="0 0 24 24"><rect x="6" y="3" width="13" height="18" rx="2"/><path d="m10 13 5-5m-7 3 4 4"/></symbol>
+          <symbol id="hud-insight" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
         </svg>
         <div class="battle-view">
           <div id="battleStage" class="battle-stage" aria-label="战斗现场"></div>
@@ -48,17 +47,12 @@
           <output id="unitDetail" aria-live="polite"></output>
           <section id="combatLog" class="field-log" aria-label="近期战况" aria-live="polite"></section>
         </div>
-        <section class="battle-timeline" aria-labelledby="timelineTitle">
-          <div class="timeline-heading"><h2 id="timelineTitle">行动时间轴</h2><span>已知意图 <i></i> 出牌预演</span></div>
-          <div class="timeline-scroll" tabindex="0" aria-label="当前刻度及未来八刻行动">
-            <div class="timeline-grid">
-              <div class="timeline-lanes" aria-hidden="true"><span>刻度</span><span>现场意图</span><span>你的行动</span></div>
-              <div id="timeline" class="turn-strip"></div>
-            </div>
-          </div>
+        <section class="battle-timeline" aria-label="行动时间轴，当前刻度及未来八刻">
+          <div id="timeline" class="turn-strip"></div>
+          <div id="timelineTooltip" class="timeline-tooltip" role="tooltip" hidden></div>
+          <output id="timelineHint" class="timeline-hint" aria-live="polite"></output>
         </section>
         <section class="battle-hand" aria-label="手牌区域">
-          <output id="timelineHint" class="timeline-hint" aria-live="polite"></output>
           <div id="hand" class="hand"></div>
         </section>
         <section class="battle-commands" aria-label="牌组行动">
@@ -81,7 +75,7 @@
           <p class="eyebrow">五日生存 · 轻量 CRPG 切片</p>
           <h2>你被马桶冲进了<br />一个认真吃人的世界。</h2>
           <p class="intro-copy">
-            深度感染只留给你五天。你从岸台营地出发，可以与艾迪交谈，或前往断堤路口迎战。
+            深度感染只留给你五天。你在初始泥滩醒来。前往岸台营地找到艾迪，便可发现通往腐叶路口的路。
             新鲜血肉可以疗伤，无法延长期限；只有<strong>长休</strong>恢复生命与体力，并推进一天。
           </p>
           <div class="rules">
@@ -89,7 +83,7 @@
             <div><span>02</span><p><strong>体力限制关键动作</strong>：探索、献祭、搜索、开路和战斗都会消耗体力。</p></div>
             <div><span>03</span><p><strong>身体就是角色卡</strong>：保留完整身体或永久献祭器官，都是 Build。</p></div>
           </div>
-          <button id="startButton" class="primary-button">从岸台营地开始 <span>↗</span></button>
+          <button id="startButton" class="primary-button">从初始泥滩开始 <span>↗</span></button>
           <small>拖动地图查看 · 点击节点移动 · E 调查 · I 查看身体与背包 · 战斗中空格补牌</small>
         </div>
       </section>
@@ -219,7 +213,7 @@
     <script src="world-dialogue-loader.js"></script>
     <script src="action-events.js"></script>
     <script src="action-event-panel.js"></script>
-    <script src="game.js?v=bell-pose-20260909-2"></script>
+    <script src="game.js?v=timeline-details"></script>
     <script>document.write(`<script src="world-events.js?v=${Date.now()}"><\/script><script src="world-map.js?v=${Date.now()}"><\/script>`);</script>
     <script src="world-v06.js"></script>
     <script src="world-dialogue-bridge.js"></script>

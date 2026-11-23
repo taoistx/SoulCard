@@ -29,8 +29,8 @@ const assert = require("node:assert/strict");
   }
   try {
     await fresh();
-    assert.equal((await snapshot()).currentNodeId, "eddie");
-    assert.deepEqual(await page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId)), ["eddie", "node", "swarm_test"]);
+    assert.equal((await snapshot()).currentNodeId, "start");
+    assert.deepEqual(await page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId)), ["start", "eddie"]);
     await move("eddie");
     assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
     assert.deepEqual(await dialogueOptions(), [
@@ -47,7 +47,7 @@ const assert = require("node:assert/strict");
     await button("交易").click();
     assert.equal(await page.locator("#shopPanel").isVisible(), true);
     await page.click("#closeShopButton");
-    // Only fix the draw order. Cards, HP, inventory and encounter outcomes come from the game.
+    // Fix draws and skill rolls; .999 selects the slow chime, allowing the survivor to flee.
     await page.evaluate(() => {
       Math.random = () => .999;
       const order = ["thrust", "heavy", "adjust", "guard", "focus"];
@@ -64,10 +64,19 @@ const assert = require("node:assert/strict");
     assert.equal(await escape.isEnabled(), true);
     const initial = await roster();
     assert.equal(initial.target, "thomas");
+    const plan = await page.evaluate(() => ({
+      fixedCycle: Boolean(activeBattle.encounter.attackCycle),
+      lead: getBattleIntents()[state.enemy.intents[0].intentIndex].id,
+      countdowns: state.enemy.intents.map((entry) => entry.countdown),
+      windup: getBattleIntents()[state.enemy.intents[0].intentIndex].windup,
+    }));
+    assert.equal(plan.fixedCycle, false);
+    assert.equal(plan.lead, "dungling_funeral_chime");
+    assert.deepEqual(plan.countdowns, plan.countdowns.map((_, i) => (i + 1) * plan.windup));
     await play("灰钢架势", "thomas");
     assert.match(await actor("thomas").innerText(), /格挡 14/);
     await play("观察");
-    assert.match(await actor("thomas").innerText(), /16\/16 HP · 格挡 6/);
+    assert.match(await actor("thomas").innerText(), /16\/16 HP · 格挡 14/);
     assert.equal((await roster()).player, initial.player);
     await play("调整");
     if ((await roster()).tick === 3) { await page.click("#refillButton"); await idle(); }
@@ -93,6 +102,8 @@ const assert = require("node:assert/strict");
     assert.equal(escaped.flags.thomasWound, "none");
     assert.equal(escaped.battlesWon, 0);
     assert.equal(escaped.inventory.freshFlesh || 0, fed.meat);
+    // Recover before returning to finish the monster now that its full skill pool is active.
+    await rest();
     await page.locator('[data-node-id="node"]').click();
     await page.waitForFunction(() => state.active);
     assert.equal((await roster()).monster, wounded.monster);
@@ -141,9 +152,13 @@ const assert = require("node:assert/strict");
     assert.equal(await escape.isEnabled(), true);
     await escape.click(); await returnToMap();
     assert.equal((await snapshot()).flags.thomasWound, "minor");
+    await page.evaluate(() => {
+      const i = world.deck.findIndex((card) => card.cardId === "thrust" && !card.fatigue);
+      world.deck.push(...world.deck.splice(i, 1));
+    });
     await page.locator('[data-node-id="node"]').click(); await page.waitForFunction(() => state.active);
     assert.match(await actor("thomas").locator(".overhead-intent").getAttribute("aria-label"), /逃离断堤 · 3 刻/);
-    await play("短促刺击", "thomas");
+    await play("穿甲突刺", "thomas");
     assert.equal(await actor("thomas").count(), 0);
     assert.equal(await escape.isDisabled(), true);
     await page.click("#battleItems"); await page.click("#battleFlesh"); await actor("dungling").click(); await idle();

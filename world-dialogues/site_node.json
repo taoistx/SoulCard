@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "world",
   "id": "site_node",
-  "name": "断堤路口",
+  "name": "腐叶路口",
   "start": {
     "default": "root",
     "rules": [
@@ -212,7 +212,7 @@
         }
       ],
       "kicker": "地点 · 沉积山",
-      "title": "断堤路口"
+      "title": "腐叶路口"
     },
     "unresolved": {
       "body": "托马斯还在断堤边挣扎。",

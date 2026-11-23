@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "world",
   "id": "event_thomasCrossroads",
-  "name": "断堤路口",
+  "name": "腐叶路口",
   "start": {
     "default": "result_opening_kill_and_strike",
     "rules": []

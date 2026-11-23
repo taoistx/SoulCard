@@ -74,7 +74,7 @@ function crossroadsEncounter(progress) {
   const saved = scene?.opponent;
   const survivor = structuredClone(scene?.participants.find((unit) => unit.id === "thomas")) || {
     id: "thomas", name: "露西（托马斯）", hp: getFlag("thomasWound") === "minor" ? 8 : 16, maxHp: 16,
-    stance: "neutral", supportBuildsTrust: true, intents: [{ action: "flee", name: "逃离断堤", countdown: 4 }],
+    stance: "neutral", supportBuildsTrust: true, intents: [{ action: "flee", name: "逃离断堤", countdown: 8 }],
   };
   if (getFlag("thomasKilled")) survivor.hp = 0;
   const absent = survivor.departed || survivor.hp <= 0 || getFlag("thomasRescue") !== "unresolved";
@@ -86,7 +86,6 @@ function crossroadsEncounter(progress) {
   return {
     node: scene?.node || 0, opponent,
     participants: [{ ...survivor, departed: Boolean(absent), block: 0, bleedTicks: 0 }],
-    attackCycle: { skillId: "dungling_iron_stomp", first: 2, interval: 3 },
   };
 }
 
@@ -129,7 +128,7 @@ async function enterCrossroadsBattle(progress, prepaid, openingAction = null) {
     if (result.result === "Escape") {
       const survivor = result.scene.participants.find((actor) => actor.id === "thomas");
       const news = survivor.hp <= 0 ? "露西倒在断堤上。" : survivor.departed ? "露西已脱险。" : "露西仍在断堤边。";
-      showWorldModal({ title: "离开断堤路口", bodyText: news + "粪怪仍在原地，再次进入会遇到它。" });
+      showWorldModal({ title: "离开腐叶路口", bodyText: news + "粪怪仍在原地，再次进入会遇到它。" });
     } else if (getFlag("thomasStayed") && getFlag("thomasLocation") === "node") showNpcDialogue("thomas");
     else showV06Site(getCurrentNode());
     return result;

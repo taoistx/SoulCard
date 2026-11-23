@@ -50,6 +50,8 @@
     requireNonEmptyString(skill.name, `${field}.name`);
     requireNonEmptyString(skill.description, `${field}.description`);
     requireInteger(skill.damage, `${field}.damage`, 0);
+    if (skill.interruptThreshold === undefined) skill.interruptThreshold = skill.damage;
+    requireInteger(skill.interruptThreshold, `${field}.interruptThreshold`, 0);
     requireInteger(skill.windup, `${field}.windup`, 1);
   }
 

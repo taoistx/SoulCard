@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const dungling = require("../battle-data/combatants/dungling.json");
+const stomp = dungling.skills.find(({ id }) => id === "dungling_iron_stomp");
 
 (async () => {
   const { browser, page, errors, fresh } = await require("./sediment-browser.cjs")();
@@ -7,7 +9,7 @@ const assert = require("node:assert/strict");
     await fresh();
     await page.evaluate(() => {
       window.hudBattle = BattleBridge.startBattle("dungling", {
-        locationLabel: "断堤路口", cardInstances: ["quick", "guard", "focus"], items: { freshFlesh: 1 },
+        locationLabel: "腐叶路口", cardInstances: ["quick", "guard", "focus", "thrust"], items: { freshFlesh: 1 },
         encounter: {
           opponent: { stance: "neutral", targetId: "guide", acceptsFlesh: true },
           participants: [{ id: "guide", name: "引路人", hp: 18, maxHp: 18, stance: "friendly",
@@ -17,9 +19,9 @@ const assert = require("node:assert/strict");
       });
     });
     await page.waitForFunction(() => state.active);
-    assert.equal(await page.locator("#battleLocation").innerText(), "断堤路口");
+    assert.equal(await page.locator("#battleLocation").innerText(), "腐叶路口");
     assert.equal(await unit("guide").getAttribute("data-stance"), "friendly");
-    assert.match(await unit("dungling").locator(".unit-status").getAttribute("aria-label"), /铁靴践踏 → 引路人/);
+    assert.ok((await unit("dungling").locator(".unit-status").getAttribute("aria-label")).includes(stomp.name + " → 引路人"));
     assert.equal(await unit("dungling").locator(".unit-name").evaluate((name) => getComputedStyle(name).color), "rgb(255, 255, 255)");
     const attack = unit("dungling").locator(".overhead-intent");
     const flee = unit("guide").locator(".overhead-intent");
@@ -37,9 +39,27 @@ const assert = require("node:assert/strict");
     assert.equal(await attack.locator(".intent-footer").innerText(), "3/8");
     assert.equal(await attack.locator("progress").evaluate((bar) => bar.position), 3 / 8);
     const sameTick = page.locator(".turn-cell").nth(2);
-    assert.deepEqual(await sameTick.locator(".turn-event-name > span").allTextContents(), ["铁靴践踏", "离开路口"]);
+    assert.deepEqual(await sameTick.locator(".turn-actors > span").allTextContents(), ["粪怪", "引路人"]);
+    assert.equal(await sameTick.locator('.turn-mark[data-stance="neutral"]').count(), 1);
+    assert.equal(await sameTick.locator('.turn-mark[data-stance="friendly"]').count(), 1);
+    assert.equal(await sameTick.locator(".turn-number").evaluate((number) => getComputedStyle(number).fontSize), "10px");
+    const tooltip = page.locator("#timelineTooltip");
+    await sameTick.locator(".turn-mark").first().hover();
+    assert.equal(await tooltip.isVisible(), true);
+    const actions = tooltip.locator(".timeline-tooltip-action");
+    assert.equal(await actions.count(), 2);
+    assert.equal(await actions.first().locator("strong").innerText(), stomp.name);
+    assert.deepEqual(await actions.first().locator(".timeline-tooltip-facts > span").allTextContents(),
+      ["目标：引路人", "伤害：8"]);
+    assert.deepEqual(await actions.last().locator(".timeline-tooltip-facts > span").allTextContents(),
+      ["目标：无", "伤害：—"]);
+    await page.mouse.move(4, 4);
+    assert.equal(await tooltip.isVisible(), false);
     await attack.click();
-    assert.match(await page.locator("#timelineHint").innerText(), /铁靴践踏.*引路人.*离开路口/);
+    assert.equal(await tooltip.isVisible(), true);
+    assert.match(await page.locator("#timelineHint").innerText(), /第 2 刻.*粪怪.*引路人/);
+    await page.keyboard.press("Escape");
+    assert.equal(await tooltip.isVisible(), false);
     await unit("guide").locator(".unit-status").click();
     assert.match(await page.locator("#unitDetail").innerText(), /友好.*离开路口/);
     assert.equal(await unit("guide").locator(".unit-status").getAttribute("aria-pressed"), "true");
@@ -62,11 +82,41 @@ const assert = require("node:assert/strict");
           return description.offsetTop + description.offsetHeight <= footer.offsetTop + 1;
         }));
       assert.ok(fits, "layout and battle text fit at width " + width);
+      await page.locator(".turn-cell").last().locator(".turn-mark").hover();
+      assert.match(await tooltip.innerText(), /目标：引路人（暂定）/);
+      const bounds = await tooltip.boundingBox();
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, "timeline tooltip fits at width " + width);
     }
     await page.getByRole("button", { name: "观察，消耗 1 个时间节点" }).hover();
-    assert.equal(await page.locator(".turn-cell.current .turn-cast").innerText(), "观察");
+    assert.equal(await page.locator(".turn-cell.current .turn-mark[data-stance=self]").count(), 0);
+    const observationEnd = page.locator(".turn-cell").nth(1);
+    assert.equal(await observationEnd.locator(".turn-number").innerText(), "01");
+    assert.equal(await observationEnd.locator(".turn-mark[data-stance=self]").count(), 1);
     assert.match(await page.locator("#timelineHint").innerText(), /即时生效，推进 1 刻/);
-    assert.equal(await page.locator("#hand .card-art").count(), 3);
+    assert.equal(await page.locator("#hand .card-art").count(), 4);
+
+    const thrust = page.getByRole("button", { name: "穿甲突刺，消耗 2 个时间节点" });
+    await thrust.click();
+    await unit("dungling").locator(".unit-status").hover();
+    assert.equal(await sameTick.locator(".turn-clash").count(), 0);
+    assert.equal(await sameTick.locator(".turn-mark").count(), 3);
+    await page.click("#cancelTarget");
+    await page.evaluate(() => { state.enemy.targetId = "player"; renderAll(); });
+    await thrust.click();
+    await unit("dungling").locator(".unit-status").hover();
+    assert.equal(await sameTick.locator(".turn-clash").count(), 1);
+    assert.equal(await sameTick.locator(".turn-mark").count(), 0);
+    assert.doesNotMatch(await sameTick.innerText(), /拼刀|穿甲突刺|伤害|打断/);
+    await sameTick.focus();
+    assert.equal(await actions.count(), 3);
+    assert.equal(await actions.last().locator("strong").innerText(), "穿甲突刺");
+    assert.match(await actions.last().innerText(), /预计伤害：\d+/);
+    await unit("guide").locator(".unit-status").hover();
+    assert.equal(await sameTick.locator(".turn-clash").count(), 0);
+    assert.equal(await sameTick.locator('.turn-mark[data-stance="self"]').count(), 1);
+    await page.click("#cancelTarget");
+    await page.evaluate(() => { state.enemy.targetId = "guide"; renderAll(); });
+
     const guard = page.locator("#hand .card.defense");
     await guard.click();
     assert.match(await page.locator("#battleActionHint").innerText(), /灰钢架势/);
@@ -88,6 +138,32 @@ const assert = require("node:assert/strict");
     await page.click("#escapeBattleButton");
     await page.click("#endOverlay.visible #restartButton");
     assert.equal((await page.evaluate(() => window.hudBattle)).result, "Escape");
+    await page.route("**/battle-data/combatants/dungling.json", (route) => route.fulfill({
+      json: { ...dungling, skills: dungling.skills.map((skill) =>
+        skill.id === stomp.id ? { ...skill, interruptThreshold: 4 } : skill) },
+    }));
+    await fresh();
+    await page.evaluate(() => {
+      void BattleBridge.startBattle("dungling", {
+        cardInstances: ["quick"],
+        encounter: { attackCycle: { skillId: "dungling_iron_stomp", first: 3, interval: 3 } },
+      });
+    });
+    await page.waitForFunction(() => state.active);
+    assert.equal(await attack.locator(".intent-damage").innerText(), "8");
+    assert.equal(await attack.locator(".intent-footer").innerText(), "0/4");
+    await page.evaluate(() => {
+      registerPreemptiveDamage(state.enemy.poise + 1);
+      renderAll();
+    });
+    assert.equal(await attack.locator(".intent-footer").innerText(), "1/4");
+    const quick = page.locator("#hand .card.interrupt-ready");
+    await quick.click();
+    await unit("dungling").locator(".unit-status").click();
+    await page.waitForFunction(() => !processingActions);
+    assert.equal(await attack.locator(".intent-countdown").innerText(), "5 刻");
+    assert.equal(await attack.locator(".intent-footer").innerText(), "0/4");
+
     assert.deepEqual(errors, []);
     console.log("PASS: unit inspection, simultaneous intents, responsive cards and labels, tap targeting, cancellation and departure");
   } finally { await browser.close(); }

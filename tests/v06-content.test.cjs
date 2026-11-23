@@ -12,17 +12,20 @@ for (const file of ["world-map.js", "world-events.js"]) vm.runInContext(fs.readF
 const map = context.window.WORLD_MAP_BUNDLE.map;
 const sets = context.window.WORLD_EVENT_SET_BUNDLE.eventSets;
 
-test("test map starts at Eddie and reveals both battle nodes through directed edges", () => {
-  assert.equal(map.startNodeId, "eddie");
-  assert.deepEqual(Array.from(map.nodes, (node) => node.id), ["eddie", "node", "swarm_test"]);
-  assert.deepEqual(Array.from(map.edges, ({ from, to }) => [from, to]), [["eddie", "node"], ["eddie", "swarm_test"]]);
-  const [camp, crossroads] = map.nodes;
+test("the starting mudflat reveals Eddie's camp, which reveals both battle nodes", () => {
+  assert.equal(map.startNodeId, "start");
+  assert.deepEqual(Array.from(map.nodes, (node) => node.id), ["start", "eddie", "node", "swarm_test"]);
+  assert.deepEqual(Array.from(map.edges, ({ from, to }) => [from, to]),
+    [["start", "eddie"], ["eddie", "node"], ["eddie", "swarm_test"]]);
+  const [start, camp, crossroads, swarmNode] = map.nodes;
+  assert.equal(start.label, "初始泥滩");
+  assert.equal(sets[start.eventSetId].entries[0].dialogueId, "site_start");
   const [eddie] = sets[camp.eventSetId].entries;
   assert.equal(sets[camp.eventSetId].entries.length, 1);
   assert.equal(eddie.kind, "npc");
   assert.equal(eddie.npcId, "eddie");
   assert.equal(sets[crossroads.eventSetId].entries[0].dialogueId, "site_node");
-  const swarm = sets[map.nodes[2].eventSetId].entries[0];
+  const swarm = sets[swarmNode.eventSetId].entries[0];
   assert.equal(swarm.kind, "battle");
   assert.equal(swarm.enemyId, "dung_swarm");
   assert.equal(swarm.battleSourceId, "swarmTest");

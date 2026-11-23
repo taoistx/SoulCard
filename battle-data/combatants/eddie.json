@@ -15,6 +15,7 @@
       "name": "哀钟横扫",
       "description": "沉重的钟摆将扫过战场",
       "damage": 24,
+      "interruptThreshold": 24,
       "windup": 3
     },
     {
@@ -22,6 +23,7 @@
       "name": "铁靴践踏",
       "description": "一次短促而凶狠的进逼",
       "damage": 8,
+      "interruptThreshold": 8,
       "windup": 1
     },
     {
@@ -29,6 +31,7 @@
       "name": "葬礼鸣响",
       "description": "裂钟中积蓄着致命回声",
       "damage": 36,
+      "interruptThreshold": 36,
       "windup": 5
     },
     {
@@ -36,6 +39,7 @@
       "name": "锈刃裁断",
       "description": "狭刃正寻找护甲的缝隙",
       "damage": 28,
+      "interruptThreshold": 28,
       "windup": 4
     }
    

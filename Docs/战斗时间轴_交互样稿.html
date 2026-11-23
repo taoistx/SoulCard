@@ -302,7 +302,7 @@ dialog{background:#181210;border-color:#886b42}#detailBody p{color:#cbbba1}#deta
 <main>
   <section class="field" aria-label="战场与目标选择">
     <header>
-      <div class="location"><span class="mark" aria-hidden="true"></span><div><span class="smalltitle">余烬刻度</span><h1 id="location">断堤路口</h1></div></div>
+      <div class="location"><span class="mark" aria-hidden="true"></span><div><span class="smalltitle">余烬刻度</span><h1 id="location">腐叶路口</h1></div></div>
       <div class="samples"><label for="caseChoice">切换战例</label><select id="caseChoice" aria-label="切换战例"><option value="duel">交锋与抢攻</option><option value="rescue">掩护露西</option><option value="break">击破韧性</option><option value="group">六只群怪</option><option value="overlap">同刻多单位</option></select><button class="help" id="help" title="战例说明" aria-label="战例说明">?</button></div>
     </header>
     <div id="fieldActors"></div>
@@ -480,7 +480,7 @@ function plate(a,c){
 }
 function renderField(c){
  const s=c.shown, me=s.actors[0],p=s.actors[1],lucy=actor(s,'thomas');
- $('#location').textContent=p.bands?'粪怪群':'断堤路口';
+ $('#location').textContent=p.bands?'粪怪群':'腐叶路口';
  let markup='';
  if(lucy?.here)markup+=`<div class="figure lucy"><div class="art"></div>${plate(lucy,c)}</div>`;
  if(p.bands){

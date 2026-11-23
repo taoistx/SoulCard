@@ -6,10 +6,18 @@ window.WORLD_MAP_BUNDLE = {
   "map": {
     "meta": {
       "eyebrow": "沉积山 · 五日期限",
-      "title": "岸台营地 · 战斗测试"
+      "title": "初始泥滩 · 战斗测试"
     },
-    "startNodeId": "eddie",
+    "startNodeId": "start",
     "nodes": [
+      {
+        "id": "start",
+        "icon": "◇",
+        "label": "初始泥滩",
+        "x": 140,
+        "y": 95,
+        "eventSetId": "v06_start"
+      },
       {
         "id": "eddie",
         "icon": "⌂",
@@ -21,7 +29,7 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "id": "node",
-        "label": "断堤路口",
+        "label": "腐叶路口",
         "icon": "◇",
         "x": 420,
         "y": 390,
@@ -40,6 +48,10 @@ window.WORLD_MAP_BUNDLE = {
       }
     ],
     "edges": [
+      {
+        "from": "start",
+        "to": "eddie"
+      },
       {
         "to": "node",
         "from": "eddie"

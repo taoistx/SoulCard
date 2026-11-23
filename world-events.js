@@ -300,7 +300,7 @@ window.WORLD_EVENT_SET_BUNDLE = {
       ]
     },
     "v06_start": {
-      "name": "坠落浅滩",
+      "name": "初始泥滩",
       "entries": [
         {
           "id": "site",
@@ -311,7 +311,7 @@ window.WORLD_EVENT_SET_BUNDLE = {
       ]
     },
     "v06_node": {
-      "name": "断堤路口",
+      "name": "腐叶路口",
       "entries": [
         {
           "id": "site",

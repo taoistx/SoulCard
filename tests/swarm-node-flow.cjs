@@ -1,11 +1,25 @@
 const assert = require("node:assert/strict");
 
 (async () => {
-  const { browser, page, errors, fresh, move, snapshot, finishBattle } = await require("./sediment-browser.cjs")();
+  const { browser, page, errors, fresh, move, snapshot, inspect, finishBattle } = await require("./sediment-browser.cjs")();
   try {
     await fresh();
-    assert.equal(await page.locator('[data-node-id="swarm_test"]').count(), 1);
+    const spawn = await snapshot();
+    assert.equal(spawn.currentNodeId, "start");
+    const visibleNodes = () => page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId));
+    assert.deepEqual(await visibleNodes(), ["start", "eddie"]);
+    await inspect();
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "初始泥滩");
+    await page.keyboard.press("Escape");
+
+    await move("eddie");
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
+    assert.equal((await snapshot()).stamina, spawn.stamina - 1);
+    assert.deepEqual(await visibleNodes(), ["start", "eddie", "node", "swarm_test"]);
+    await page.keyboard.press("Escape");
+    await move("start");
     const before = await snapshot();
+    assert.equal(before.stamina, spawn.stamina - 1);
     await move("swarm_test");
     await page.waitForFunction(() => state.active);
     assert.equal(await page.locator("#battleLocation").innerText(), "粪怪群 · 群战测试");
@@ -34,6 +48,6 @@ const assert = require("node:assert/strict");
     assert.equal(after.battlesWon, before.battlesWon + 1);
     assert.equal(after.day, before.day);
     assert.deepEqual(errors, []);
-    console.log("PASS: camp reveals swarm node, direct six-unit battle, card targeting and World result handoff");
+    console.log("PASS: mudflat spawn, Eddie dialogue, directed reveals, direct six-unit battle and World result handoff");
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "thomasCrossroads",
-  "name": "断堤路口",
+  "name": "腐叶路口",
   "enemyId": "dung_swarm",
   "lureNodeId": "node7",
   "start": "opening",

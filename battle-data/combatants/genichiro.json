@@ -15,6 +15,7 @@
       "name": "斜斩",
       "description": "斜斩正逼近你的呼吸缝",
       "damage": 12,
+      "interruptThreshold": 12,
       "windup": 3
     },
     {
@@ -22,6 +23,7 @@
       "name": "短促进逼",
       "description": "短促进逼正逼近你的呼吸缝",
       "damage": 6,
+      "interruptThreshold": 6,
       "windup": 1
     },
     {
@@ -29,6 +31,7 @@
       "name": "压刀",
       "description": "压刀正逼近你的呼吸缝",
       "damage": 18,
+      "interruptThreshold": 18,
       "windup": 5
     }
   ]

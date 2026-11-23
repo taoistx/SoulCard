@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "world",
   "id": "site_start",
-  "name": "坠落浅滩",
+  "name": "初始泥滩",
   "start": {
     "default": "root",
     "rules": []
@@ -19,7 +19,7 @@
         }
       ],
       "kicker": "地点 · 沉积山",
-      "title": "坠落浅滩"
+      "title": "初始泥滩"
     },
     "whiteFluff": {
       "body": "白絮已经扎进甲缝深处。你能感觉到身体正在变得迟钝，必须尽快找到离开的办法。",

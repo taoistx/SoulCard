@@ -170,7 +170,8 @@ function buildDeckRecipe(deckConfig) {
 const els = {
   game: $("#game"), hand: $("#hand"), timeline: $("#timeline"),
   battleStage: $("#battleStage"),
-  timelineHint: $("#timelineHint"), combatLog: $("#combatLog"), deckCount: $("#deckCount"),
+  timelineHint: $("#timelineHint"), timelineTooltip: $("#timelineTooltip"),
+  combatLog: $("#combatLog"), deckCount: $("#deckCount"),
   discardCount: $("#discardCount"), actionBanner: $("#actionBanner"), damageFlash: $("#damageFlash"),
   enemyFlash: $("#enemyFlash"), introOverlay: $("#introOverlay"), endOverlay: $("#endOverlay"),
   endEyebrow: $("#endEyebrow"), endTitle: $("#endTitle"), endCopy: $("#endCopy"),
@@ -478,8 +479,6 @@ function actorStatus(actor) {
   return parts.join(" · ");
 }
 
-// The stage and the ruler read the same queued entry. Only the primary
-// combatant uses indexed skills and the single-opponent interrupt mechanic.
 function describeIntent(actor, entry) {
   const action = intentOf(actor, entry);
   const damage = actor === state.enemy ? getIntentDamage(action, entry) : action.damage || 0;
@@ -488,9 +487,9 @@ function describeIntent(actor, entry) {
   const target = entry === actor.intents[0] && !fleeing && !advancing && actorById(actor.targetId);
   const icon = fleeing ? "flee" : advancing ? "surge" : "attack";
   const text = action.name + (target ? " → " + target.name : "");
-  const interrupt = entry === actor.intents[0] && actor === state.enemy && !actor.group && damage > 0
-    ? { current: entry.interruptDamage ?? 0, threshold: damage } : null;
-  return { icon, name: action.name, text, damage, target, interrupt };
+  const interrupt = entry === actor.intents[0] && actor === state.enemy && !actor.group && action.interruptThreshold > 0
+    ? { current: entry.interruptDamage ?? 0, threshold: action.interruptThreshold } : null;
+  return { name: action.name, icon, text, damage, target, interrupt };
 }
 
 function timelineActorName(actor) {
@@ -500,126 +499,147 @@ function timelineActorName(actor) {
   return actor.name.split("（")[0];
 }
 
-function describeCardPreview(card, target, offset, slots) {
-  if (!target || card.immediate) return null;
-  if (slots.slice(0, offset).some((events) => events.some((event) =>
-    event.icon !== "flee" || event.actor === target || state.actors.some((actor) => actor.targetId === event.actor.id)))) return null;
-  if (state.actors.some((actor) => actor.bleedTicks)) return null;
-  const attacks = offset > 0 ? slots[offset]?.filter((event) => event.icon === "attack" && event.damage > 0) || [] : [];
-  const matching = attacks.find((event) => event.actor === target && event.target === state.player);
-  if (matching && isAttackCard(card) && !card.spreadDamage) {
-    const damage = getPreviewCardDamage(card, state.node + offset, target, true);
-    const difference = damage - matching.damage;
-    const outcome = difference > 0 ? "余势 " + difference : difference < 0 ? "承受余势 " + -difference : "互相弹开";
-    const poise = target === state.enemy && !target.group ? (target.poise === 1 ? " · 韧性归零，失衡" : " · 韧性 " + target.poise + " → " + (target.poise - 1)) : "";
-    return { kind: "clash", event: matching, text: "拼刀 " + damage + " 对 " + matching.damage + " · " + outcome + poise };
+function timelineClash(card, target, landing) {
+  if (!isAttackCard(card) || card.immediate || card.spreadDamage || !BattleField.present(target)) return false;
+  const entry = target.intents[0];
+  if (!entry || target.targetId !== state.player.id ||
+      Math.max(0, entry.countdown) + (target.breakRemaining || 0) !== landing) return false;
+  const intent = describeIntent(target, entry);
+  return intent.icon === "attack" && intent.damage > 0;
+}
+
+let timelineTooltipCell = null;
+
+function hideTimelineTooltip(cell = timelineTooltipCell) {
+  if (!cell || cell !== timelineTooltipCell) return;
+  cell.removeAttribute("aria-describedby");
+  els.timelineTooltip.hidden = true;
+  els.timelineTooltip.onmouseleave = null;
+  timelineTooltipCell = null;
+}
+
+function positionTimelineTooltip(cell) {
+  const tooltip = els.timelineTooltip;
+  const bounds = cell.getBoundingClientRect();
+  const width = tooltip.offsetWidth;
+  const center = (bounds.left + bounds.right) / 2;
+  const left = Math.max(8, Math.min(center - width / 2, document.documentElement.clientWidth - width - 8));
+  tooltip.style.left = left + "px";
+  tooltip.style.top = Math.max(8, bounds.top - tooltip.offsetHeight) + "px";
+}
+
+function showTimelineTooltip(cell, tick, actions, collision) {
+  if (!actions.length || dragState || timelineTooltipCell === cell) return;
+  hideTimelineTooltip();
+  const tooltip = els.timelineTooltip;
+  tooltip.replaceChildren();
+  appendText(tooltip, "strong", "第 " + tick + " 刻", "timeline-tooltip-tick");
+  for (const { actor, entry, card, target } of actions) {
+    const row = appendText(tooltip, "div", "", "timeline-tooltip-action");
+    const intent = entry && describeIntent(actor, entry);
+    const name = card?.name || intent?.name || "入场";
+    let targetName = "无";
+    let damage = "—";
+    if (intent?.icon === "attack") {
+      const currentTarget = intent.target || actorById(actor.targetId);
+      targetName = BattleField.present(currentTarget)
+        ? currentTarget.name + (intent.target ? "" : "（暂定）") : "待定";
+      damage = String(intent.damage ?? 0);
+    } else if (card) {
+      targetName = target?.name || "待选择";
+      if (card.damage || card.spreadDamage) {
+        damage = String(getPreviewCardDamage(card, tick, target ?? null, collision));
+      }
+    }
+    appendText(row, "span", timelineActorName(actor), "timeline-tooltip-actor").dataset.stance = stanceOf(actor);
+    appendText(row, "strong", name);
+    const facts = appendText(row, "div", "", "timeline-tooltip-facts");
+    appendText(facts, "span", "目标：" + targetName);
+    appendText(facts, "span", (card && damage !== "—" ? "预计伤害：" : "伤害：") + damage);
   }
-  const incoming = card.block && attacks.find((event) => event.target === target);
-  if (incoming) {
-    return { kind: "guard", event: incoming, text: "同刻格挡 · 受击前生效" };
-  }
-  const lead = getLeadEnemyEntry();
-  if (target !== state.enemy || target.group || isEnemyBroken() || !card.damage || !lead || offset >= lead.countdown) return null;
-  const intent = slots[lead.countdown]?.find((event) => event.entry === lead && event.actor === target);
-  if (!intent?.interrupt) return null;
-  const damage = getPreviewCardDamage(card, state.node + offset, target);
-  const contribution = getInterruptContribution(Math.max(0, damage - target.block));
-  const { current, threshold } = intent.interrupt;
-  const next = Math.min(current + contribution, threshold);
-  const cancels = next >= threshold;
-  return { kind: cancels ? "interrupt" : "progress", event: intent, next,
-    text: (cancels ? "抢先打断" : "打断进度") + " " + current + " → " + next + "/" + threshold };
+  tooltip.hidden = false;
+  positionTimelineTooltip(cell);
+  timelineTooltipCell = cell;
+  cell.setAttribute("aria-describedby", tooltip.id);
 }
 
 function renderTimeline() {
   const selected = state.selection?.card;
   const hovered = state.hoveredCard && getBattleCard(state.hoveredCard);
-  const card = selected || hovered;
+  const preview = !processingActions && (selected || hovered);
+  const action = state.playingCard;
   const index = selected ? state.hand.indexOf(selected.instance) : state.hoveredHandIndex;
-  const cost = card && getEffectiveCardCost(card, getHandCardCostDelta(index));
+  const end = preview ? getEffectiveCardCost(preview, getHandCardCostDelta(index)) : action ? action.end - state.node : -1;
+  const legal = preview ? BattleField.cardTargets(state.actors, preview) : [];
+  const previewTargetId = dragState?.targetId || state.selection?.previewTargetId;
+  const target = preview ? legal.find((actor) => actor.id === previewTargetId) || (legal.length === 1 ? legal[0] : null) : action?.target;
+  const card = preview || action?.card;
+  const clash = (action || end > 0) && timelineClash(card, target, end);
   const slots = Array.from({ length: 9 }, () => []);
   for (const actor of state.actors.slice(1)) {
     if (!BattleField.present(actor)) {
       const arrival = actor.joinAt - state.node;
-      if (actor.joinAt && actor.hp > 0 && !actor.departed && slots[arrival]) slots[arrival].push({ actor, icon: "arrival", name: "入场", text: "入场" });
+      if (actor.joinAt && actor.hp > 0 && !actor.departed) slots[arrival]?.push({ actor });
       continue;
     }
     for (const entry of actor.intents) {
-      const slot = slots[Math.max(0, entry.countdown) + (actor.breakRemaining || 0)];
-      if (slot) slot.push({ actor, entry, ...describeIntent(actor, entry) });
+      slots[Math.max(0, entry.countdown) + (actor.breakRemaining || 0)]?.push({ actor, entry });
     }
   }
-  const legal = card ? BattleField.cardTargets(state.actors, card) : [];
-  const target = actorById(dragState?.targetId || state.selection?.previewTargetId) || (legal.length === 1 ? legal[0] : null);
-  const timing = card && (card.immediate ? "即时生效，推进 " + cost + " 刻" : "第 " + (state.node + cost) + " 刻结算");
-  const forecast = card && !processingActions ? describeCardPreview(card, target, cost, slots) : null;
-  let hint = state.playingCard ? state.playingCard.name + " · 结算中" : "指向手牌查看生效刻与出牌预演";
-  if (card) hint = [card.name + (target ? " → " + timelineActorName(target) : legal.length > 1 ? " · 选择目标" : ""),
-    processingActions ? "等待当前行动结算" : timing, forecast?.text].filter(Boolean).join(" · ");
-  const action = state.playingCard;
-  const preview = card && !processingActions;
-  const end = preview ? cost : action ? action.end - state.node : -1;
-  const landing = preview ? (card.immediate ? 0 : cost) : action ? action.landing - state.node : -1;
-  const planName = preview ? card.name : action?.name;
+  slots[end]?.push({ actor: state.player, card, target });
 
+  const hint = preview
+    ? (preview.immediate ? "即时生效，推进 " + end + " 刻" : "第 " + (state.node + end) + " 刻出手") + (clash ? " · 拼刀" : "")
+    : action ? "行动结算中" : "";
+  hideTimelineTooltip();
   els.timeline.replaceChildren();
+  els.timeline.style.setProperty("--turn-progress", Math.max(0, Math.min(end, slots.length - 1)) / slots.length * 100 + "%");
   els.timelineHint.textContent = hint;
-  for (const [offset, events] of slots.entries()) {
+  for (const [offset, actions] of slots.entries()) {
+    const actors = new Set(actions.map(({ actor }) => actor));
     const tick = state.node + offset;
+    const current = offset === 0;
+    const collision = offset === end && clash;
     const cell = appendText(els.timeline, "div", "", "turn-cell");
-    cell.classList.toggle("current", offset === 0);
-    cell.classList.toggle("preview-turn", offset === landing);
+    cell.classList.toggle("current", current);
+    cell.classList.toggle("preview-turn", offset === end);
+    const names = appendText(cell, "span", "", "turn-actors");
+    const marks = appendText(cell, "span", "", "turn-marks");
+    marks.setAttribute("aria-hidden", "true");
+    if (collision) appendText(marks, "i", "", "turn-clash");
+    for (const actor of actors) {
+      const stance = stanceOf(actor);
+      appendText(names, "span", timelineActorName(actor)).dataset.stance = stance;
+      if (!collision) appendText(marks, "i", "", "turn-mark").dataset.stance = stance;
+    }
     const number = appendText(cell, "span", String(tick).padStart(2, "0"), "turn-number");
-    if (!offset) number.setAttribute("aria-label", "当前刻度 " + tick);
-    if (state.insightWindows.has(tick)) appendText(number, "small", "眼");
-    const intents = appendText(cell, "div", "", "turn-intents");
-    if (offset > 0 && offset <= state.enemy.breakRemaining) {
-      intents.classList.add("turn-paused");
-      if (offset === 1) appendText(intents, "small", "失衡 " + state.enemy.breakRemaining + " 刻", "turn-break");
-    }
-    for (const event of events.slice(0, 2)) {
-      const chip = appendText(intents, "span", "", "turn-event");
-      chip.dataset.stance = stanceOf(event.actor);
-      if (forecast?.event === event) chip.dataset.forecast = forecast.kind;
-      const line = appendText(chip, "span", "", "turn-event-name");
-      appendHudIcon(line, event.icon);
-      appendText(line, "span", event.name);
-      if (event.icon === "attack") appendText(line, "b", event.damage);
-      const source = appendText(chip, "small", "", "turn-source");
-      appendText(source, "span", timelineActorName(event.actor));
-      if (event.target) {
-        const destination = appendText(source, "span", " → " + timelineActorName(event.target), "turn-target");
-        destination.dataset.stance = stanceOf(event.target);
-      }
-      if (event.interrupt && events.length === 1) {
-        const predicted = forecast?.event === event && forecast.next !== undefined ? " → " + forecast.next : "";
-        appendText(chip, "small", "打断 " + event.interrupt.current + predicted + "/" + event.interrupt.threshold, "turn-interrupt");
-      }
-    }
-    if (events.length > 2) appendText(intents, "small", "+" + (events.length - 2), "turn-overflow");
-    const plan = appendText(cell, "div", "", "turn-plan");
-    plan.classList.toggle("plan-in", offset > 0 && offset <= end);
-    plan.classList.toggle("plan-out", offset < end);
-    plan.classList.toggle("committed", Boolean(action));
-    if (offset === landing || (landing !== end && offset === end && preview)) {
-      const chip = appendText(plan, "span", "", "turn-cast");
-      appendHudIcon(chip, offset === landing ? "preview" : "clock");
-      appendText(chip, "span", offset === landing ? planName : "推进结束");
-      if (forecast?.kind === "clash" || forecast?.kind === "guard") {
-        appendText(intents, "span", forecast.kind === "clash" ? "拼刀" : "格挡", "turn-coupling");
-      }
-    }
-    const details = events.map((event) => [event.actor.name, event.text, event.icon === "attack" ? "伤害 " + event.damage : "",
-      event.interrupt ? "打断 " + event.interrupt.current + "/" + event.interrupt.threshold : ""].filter(Boolean).join(" · "));
-    if (offset === landing) details.push(planName + (preview ? "（预演）" : "（已打出）"));
-    if (!details.length) continue;
-    const detail = "第 " + tick + " 刻 · " + details.join(" / ");
+    if (current) appendText(cell, "small", "当前", "turn-current-label");
+    const insight = state.insightWindows.has(tick);
+    if (insight) appendHudIcon(appendText(number, "span", "", "turn-insight"), "insight");
+    if (!current && !actors.size && !insight) continue;
+    const detail = ["第 " + tick + " 刻", current && "当前", ...Array.from(actors, timelineActorName),
+      insight && "窥隙", collision && "拼刀"].filter(Boolean).join(" · ");
     cell.tabIndex = 0;
+    cell.setAttribute("role", "group");
     cell.setAttribute("aria-label", detail);
-    const show = () => { els.timelineHint.textContent = detail; };
+    const dismiss = () => {
+      hideTimelineTooltip(cell);
+      els.timelineHint.textContent = hint;
+    };
+    const show = () => {
+      els.timelineHint.textContent = detail;
+      showTimelineTooltip(cell, tick, actions, collision);
+      if (timelineTooltipCell === cell) {
+        els.timelineTooltip.onmouseleave = (event) => {
+          if (!cell.contains(event.relatedTarget) && document.activeElement !== cell) dismiss();
+        };
+      }
+    };
     cell.onfocus = cell.onmouseenter = cell.onclick = show;
-    cell.onmouseleave = () => { if (document.activeElement !== cell) els.timelineHint.textContent = hint; };
-    cell.onblur = () => { els.timelineHint.textContent = hint; };
+    cell.onmouseleave = (event) => {
+      if (!els.timelineTooltip.contains(event.relatedTarget) && document.activeElement !== cell) dismiss();
+    };
+    cell.onblur = dismiss;
     cell.onkeydown = (event) => {
       if (event.key !== " " && event.key !== "Enter") return;
       event.stopPropagation();
@@ -846,9 +866,10 @@ function canCardInterruptLeadIntent(card, effectiveCost) {
   if (isGroupBattle() || !getLeadEnemyEntry()) return false;
   if (isEnemyBroken() || !card?.damage || effectiveCost >= getLeadEnemyCountdown()) return false;
   const entry = getLeadEnemyEntry();
-  const intent = getBattleIntents()[entry.intentIndex];
+  const { interruptThreshold } = getBattleIntents()[entry.intentIndex];
+  if (interruptThreshold === 0) return false;
   const contribution = getInterruptContribution(getPreviewCardDamage(card, state.node + effectiveCost));
-  return contribution >= Math.max(0, intent.damage - (entry.interruptDamage ?? 0));
+  return contribution >= interruptThreshold - (entry.interruptDamage ?? 0);
 }
 
 function formatPercent(value) {
@@ -1473,7 +1494,7 @@ async function performCardPlay(cardId, costDelta = 0, targetId) {
   const card = getBattleCard(cardId);
   const target = targetId ? actorById(targetId) : defaultCardTarget(card);
   const effectiveCost = getEffectiveCardCost(card, costDelta);
-  state.playingCard = { name: card.name, landing: state.node + (card.immediate ? 0 : effectiveCost), end: state.node + effectiveCost };
+  state.playingCard = { card, target, end: state.node + effectiveCost };
   const previousCardId = state.lastPlayedCardId;
   if (isGroupBattle()) state.cardKillCount = 0;
   state.cardsPlayed++;
@@ -1948,10 +1969,11 @@ function registerPreemptiveDamage(amount) {
   const entry = getLeadEnemyEntry();
   if (!entry || isEnemyBroken() || entry.countdown <= 0 || state.enemy.hp <= 0) return false;
   const intent = getBattleIntents()[entry.intentIndex];
+  if (intent.interruptThreshold === 0) return false;
   const contribution = getInterruptContribution(amount);
   if (contribution <= 0) return false;
   entry.interruptDamage = (entry.interruptDamage ?? 0) + contribution;
-  if (entry.interruptDamage < intent.damage) return false;
+  if (entry.interruptDamage < intent.interruptThreshold) return false;
 
   state.enemy.intents.shift();
   ensureEnemyIntentQueue();
@@ -2228,7 +2250,12 @@ els.restartButton.addEventListener("click", () => {
   returnBattleResult();
 });
 
+window.addEventListener("resize", () => {
+  if (timelineTooltipCell) positionTimelineTooltip(timelineTooltipCell);
+});
+
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") hideTimelineTooltip();
   if (isMapActive()) {
     if ((event.key === "Enter" || event.key === " ") && els.introOverlay.classList.contains("visible")) startGame();
     return;
