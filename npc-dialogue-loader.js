@@ -20,14 +20,14 @@
 
   async function loadRegistry() {
     manifest = await fetchJson(MANIFEST_URL);
-    if (!manifest || manifest.schemaVersion !== 1 || !manifest.dialogues || Array.isArray(manifest.dialogues)) throw new Error("NPC 剧情 manifest 格式无效。");
+    if (manifest?.schemaVersion !== 1 || !manifest.dialogues || typeof manifest.dialogues !== "object" || Array.isArray(manifest.dialogues)) throw new Error("NPC 剧情 manifest 格式无效。");
     const entries = Object.entries(manifest.dialogues);
-    if (!entries.length) throw new Error("NPC 剧情 manifest 没有登记角色。");
-    const loaded = {};
+    const loaded = Object.create(null);
     await Promise.all(entries.map(async ([id, path]) => {
       if (typeof path !== "string" || !path) throw new Error(`NPC ${id} 的文件路径无效。`);
       const dialogue = await fetchJson(new URL(path, MANIFEST_URL));
       if (dialogue.id !== id) throw new Error(`NPC manifest id ${id} 与文件 id ${dialogue.id || "(空)"} 不一致。`);
+      if (dialogue.kind !== undefined && dialogue.kind !== "npc") throw new Error(`NPC ${id} 的 kind 必须为 npc。`);
       const result = global.NPCDialogueRuntime.validateDialogue(dialogue);
       if (result.errors.length) throw new Error(`NPC ${id} 配置错误：${result.errors.join("；")}`);
       result.warnings.forEach((warning) => console.warn(`NPC ${id}：${warning}`));

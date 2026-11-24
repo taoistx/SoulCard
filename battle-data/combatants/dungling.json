@@ -13,18 +13,27 @@
     {
       "id": "dungling_iron_stomp",
       "name": "扑击",
-      "description": "一次短促而凶狠的进逼",
-      "damage": 8,
-      "interruptThreshold": 8,
+      "description": "扑倒并压制目标，随后反复发动腐殖寄生",
+      "effect": "suppress",
+      "interruptThreshold": 12,
       "windup": 4
     },
     {
       "id": "dungling_funeral_chime",
       "name": "胡乱挥击",
       "description": "裂钟中积蓄着致命回声",
-      "damage": 3,
-      "interruptThreshold": 8,
+      "damage": 4,
+      "interruptThreshold": 6,
       "windup": 2
+    },
+    {
+      "id": "dungling_parasite",
+      "name": "腐殖寄生",
+      "description": "伤害被压制的目标，并将腐殖孢子注入其牌组",
+      "effect": "parasite",
+      "damage": 10,
+      "interruptThreshold": 0,
+      "windup": 4
     }
   ]
 }

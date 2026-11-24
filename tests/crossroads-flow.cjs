@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const { nodes: crossroadsDialogue } = require("../world-dialogues/site_node.json");
+const pounceWindup = require("../battle-data/combatants/dungling.json").skills.find((skill) => skill.effect === "suppress").windup;
 
 (async () => {
   const { page, browser, errors, fresh, dismiss, move, rest, button, snapshot } = await require("./sediment-browser.cjs")();
@@ -28,6 +30,7 @@ const assert = require("node:assert/strict");
     await dismiss();
   }
   try {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await fresh();
     assert.equal((await snapshot()).currentNodeId, "start");
     assert.deepEqual(await page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId)), ["start", "eddie"]);
@@ -47,7 +50,7 @@ const assert = require("node:assert/strict");
     await button("交易").click();
     assert.equal(await page.locator("#shopPanel").isVisible(), true);
     await page.click("#closeShopButton");
-    // Fix draws and skill rolls; .999 selects the slow chime, allowing the survivor to flee.
+    // Fix draws and skill rolls after the guaranteed opening pounce.
     await page.evaluate(() => {
       Math.random = () => .999;
       const order = ["thrust", "heavy", "adjust", "guard", "focus"];
@@ -58,7 +61,13 @@ const assert = require("node:assert/strict");
     });
     const staminaBeforeArrival = (await snapshot()).stamina;
     await move("node");
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "腐叶路口");
+    assert.equal(await page.locator("#worldModalBody").textContent(), crossroadsDialogue.battle_intro.body);
+    assert.equal(await page.evaluate(() => state.active), false);
+    assert.deepEqual(await dialogueOptions(), ["进入战斗"]);
+    await button("进入战斗").click();
     await page.waitForFunction(() => state.active);
+    assert.equal(await page.locator("#worldModal").isVisible(), false);
     assert.equal(await page.locator("#actionEventPanel").isVisible(), false);
     assert.equal((await snapshot()).stamina, staminaBeforeArrival - 1);
     assert.equal(await escape.isEnabled(), true);
@@ -69,31 +78,43 @@ const assert = require("node:assert/strict");
       lead: getBattleIntents()[state.enemy.intents[0].intentIndex].id,
       countdowns: state.enemy.intents.map((entry) => entry.countdown),
       windup: getBattleIntents()[state.enemy.intents[0].intentIndex].windup,
+      openingWindup: activeBattle.encounter.openingIntent.windup,
     }));
     assert.equal(plan.fixedCycle, false);
-    assert.equal(plan.lead, "dungling_funeral_chime");
-    assert.deepEqual(plan.countdowns, plan.countdowns.map((_, i) => (i + 1) * plan.windup));
+    assert.equal(plan.lead, "dungling_iron_stomp");
+    assert.equal(plan.windup, pounceWindup);
+    assert.equal(plan.countdowns[0], plan.openingWindup);
     await play("灰钢架势", "thomas");
     assert.match(await actor("thomas").innerText(), /格挡 14/);
     await play("观察");
     assert.match(await actor("thomas").innerText(), /16\/16 HP · 格挡 14/);
     assert.equal((await roster()).player, initial.player);
     await play("调整");
-    if ((await roster()).tick === 3) { await page.click("#refillButton"); await idle(); }
-    assert.equal(await actor("thomas").count(), 0);
-    assert.equal((await roster()).target, "player");
-    assert.equal(await escape.isDisabled(), true);
-    const attack = page.locator("#hand .card.attack").first();
-    await play(await attack.locator("h3").innerText(), "dungling");
+    assert.match(await actor("thomas").innerText(), /压制/);
+    assert.equal((await roster()).target, "thomas");
+    await play("葬仪重斩", "dungling");
     const wounded = await roster();
     assert.ok(wounded.monster > 0 && wounded.monster < initial.monster);
+    assert.equal(wounded.target, "player");
+    assert.equal(await escape.isDisabled(), true);
+    await page.evaluate(async () => {
+      while (state.node < 8) await advanceNode();
+      renderAll();
+    });
+    const beforeFeeding = await roster();
     await page.click("#battleItems"); await page.click("#battleFlesh"); await actor("dungling").click(); await idle();
     const fed = await roster();
-    assert.equal(fed.tick, wounded.tick + 1);
-    assert.equal(fed.meat, wounded.meat - 1);
-    assert.deepEqual(fed.hand, wounded.hand);
-    assert.equal(fed.cards, wounded.cards);
+    assert.equal(fed.tick, beforeFeeding.tick + 1);
+    assert.equal(fed.meat, beforeFeeding.meat - 1);
+    assert.deepEqual(fed.hand, beforeFeeding.hand);
+    assert.equal(fed.cards, beforeFeeding.cards);
     assert.equal(fed.target, null);
+    await page.evaluate(async () => {
+      const remaining = actorById("thomas").intents[0].countdown;
+      for (let tick = 0; tick < remaining; tick++) await advanceNode();
+      renderAll();
+    });
+    assert.equal(await actor("thomas").count(), 0);
     assert.equal(await escape.isEnabled(), true);
     await escape.click(); await returnToMap();
     const escaped = await snapshot();
@@ -135,29 +156,22 @@ const assert = require("node:assert/strict");
     assert.equal(await page.locator("#worldModal").isVisible(), false);
     console.log("PASS: same-node kill persisted after re-entry");
 
-    // Wounding the neutral survivor, leaving and re-entering must preserve her
-    // own HP and countdown separately from the monster's allegiance.
+    // Wounding the survivor makes her independently hostile and prevents escape.
     await fresh();
     await page.evaluate(() => {
       Math.random = () => .999;
-      for (const copy of world.deck.filter((card) => card.cardId === "quick")) {
+      for (const copy of world.deck.filter((card) => ["quick", "thrust"].includes(card.cardId))) {
         world.deck.splice(world.deck.indexOf(copy), 1);
         world.deck.push(copy);
       }
     });
     await move("eddie"); await leaveEddie(); await move("node");
+    await button("进入战斗").click();
     await page.waitForFunction(() => state.active);
     await play("短促刺击", "thomas");
     assert.match(await actor("thomas").innerText(), /9\/16 HP/);
-    assert.equal(await escape.isEnabled(), true);
-    await escape.click(); await returnToMap();
-    assert.equal((await snapshot()).flags.thomasWound, "minor");
-    await page.evaluate(() => {
-      const i = world.deck.findIndex((card) => card.cardId === "thrust" && !card.fatigue);
-      world.deck.push(...world.deck.splice(i, 1));
-    });
-    await page.locator('[data-node-id="node"]').click(); await page.waitForFunction(() => state.active);
-    assert.match(await actor("thomas").locator(".overhead-intent").getAttribute("aria-label"), /逃离断堤 · 3 刻/);
+    assert.equal(await actor("thomas").getAttribute("data-stance"), "hostile");
+    assert.equal(await escape.isDisabled(), true);
     await play("穿甲突刺", "thomas");
     assert.equal(await actor("thomas").count(), 0);
     assert.equal(await escape.isDisabled(), true);
@@ -168,7 +182,7 @@ const assert = require("node:assert/strict");
     assert.equal(death.flags.thomasRescue, "dead");
     assert.equal(death.flags.thomasLocation, null);
     assert.equal(death.eventStates.thomasCrossroads.scene.opponent.hp, initial.monster);
-    console.log("PASS: same attack targets Lucy, wound persists on re-entry, death interrupts escape and reaches World");
+    console.log("PASS: wounding Lucy makes her hostile independently, and her death reaches World");
 
     // A second encounter starts through the public bridge. A hostile newcomer joins on
     // the very tick spent feeding the primary opponent; neither action resets the board.
@@ -181,7 +195,7 @@ const assert = require("node:assert/strict");
           opponent: { stance: "hostile", targetId: "player", acceptsFlesh: true, hostileWhenHit: true },
           participants: [{ id: "visitor", name: "路人", hp: 8, maxHp: 16, joinAt: 1,
             stance: "hostile", targetId: "player", intents: [{ name: "挥击", damage: 7, countdown: 1 }] }],
-          attackCycle: { skillId: "dungling_iron_stomp", first: 1, interval: 3 },
+          attackCycle: { skillId: "dungling_funeral_chime", first: 1, interval: 3 },
         },
       });
     });
@@ -224,7 +238,7 @@ const assert = require("node:assert/strict");
           opponent: { stance: "neutral", targetId: "thomas" },
           participants: [{ id: "thomas", name: "露西", hp: 30, maxHp: 30, stance: "neutral",
             intents: [{ action: "flee", name: "逃离", countdown: 6 }] }],
-          attackCycle: { skillId: "dungling_iron_stomp", first: 8, interval: 3 },
+          attackCycle: { skillId: "dungling_funeral_chime", first: 8, interval: 3 },
         },
       });
     });

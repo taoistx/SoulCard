@@ -9,7 +9,9 @@ const BattleField = (() => {
 
   function initialize(player, enemy, config, encounter = {}) {
     Object.assign(player, { id: "player", name: "玩家", intents: [], bleedTicks: 0 });
-    Object.assign(enemy, { id: config.id, name: config.displayName, stance: "hostile", targetId: "player", block: 0 }, encounter.opponent);
+    const lurable = config.id === "dungling";
+    Object.assign(enemy, { id: config.id, name: config.displayName, stance: "hostile", targetId: "player",
+      block: 0, acceptsFlesh: lurable, hostileWhenHit: lurable }, encounter.opponent);
     const actors = [player, enemy];
     for (const spec of encounter.participants || []) {
       if (actors.some((actor) => actor.id === spec.id)) throw new Error("重复的战场单位 ID");
@@ -45,23 +47,35 @@ const BattleField = (() => {
     return joined;
   }
 
-  function feed(actor) {
+  function feed(actor, baitId = null) {
     if (!present(actor) || !actor.acceptsFlesh || actor.pacified) return false;
     actor.stance = "neutral";
     actor.pacified = true;
-    actor.targetId = null;
+    actor.targetId = baitId;
     actor.intents.length = 0;
     return true;
   }
 
-  function hit(actor, damage) {
+  function clearBufferedDamage(actor) {
+    actor.bufferedDamage = 0;
+  }
+
+  function hit(actor, damage, { bypassTolerance = false } = {}) {
     const blocked = Math.min(actor.block, damage);
     actor.block -= blocked;
-    const dealt = Math.min(actor.hp, damage - blocked);
+    let incoming = damage - blocked;
+    if (!bypassTolerance && actor.tolerance > 0 && incoming > 0) {
+      actor.bufferedDamage = (actor.bufferedDamage || 0) + incoming;
+      actor.tolerance = Math.max(0, actor.tolerance - incoming);
+      if (actor.tolerance > 0) return 0;
+      incoming = actor.bufferedDamage;
+      clearBufferedDamage(actor);
+    }
+    const dealt = Math.min(actor.hp, incoming);
     actor.hp -= dealt;
     return dealt;
   }
 
-  return Object.freeze({ initialize, present, hostiles, cardTargets, tick, feed, hit });
+  return Object.freeze({ initialize, present, hostiles, cardTargets, tick, feed, hit, clearBufferedDamage });
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = BattleField;

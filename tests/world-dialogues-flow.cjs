@@ -8,6 +8,12 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = []; page.on("pageerror", (error) => errors.push(error.message));
   try {
+    // Mount the legacy branch only in this test, which edits and replays that tree.
+    await page.route(/\/world-events\.js(?:\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const source = await response.text();
+      await route.fulfill({ response, body: source + '\nwindow.WORLD_EVENT_SET_BUNDLE.eventSets.v06_start.entries[0].dialogueId = "site_start";' });
+    });
     await page.goto(`${base}/npc-editor/index.html?source=project&kind=world&id=site_start`);
     await page.waitForSelector("#editorApp:not(.is-loading)");
     assert.equal(await page.locator("#npcSelect").inputValue(), "world:site_start");
@@ -40,6 +46,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     // A world document can share an NPC's ID. Import, rename and undo must not alter the NPC.
     const collision = { ...exported, id: "eddie", name: "同 ID 世界对话" };
     await page.locator("#importFile").setInputFiles({ name: "eddie.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(collision)) });
+    await page.waitForFunction(() => document.querySelector("#npcSelect").value === "world:eddie");
     assert.equal(await page.locator("#npcSelect").inputValue(), "world:eddie");
     await page.getByLabel("稳定 ID", { exact: true }).fill("world_eddie_copy");
     await page.getByLabel("稳定 ID", { exact: true }).blur();
@@ -89,9 +96,9 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.equal(await page.evaluate(() => JSON.stringify(world.inventory)), inventory);
     // Direct drowning recipes must offer restart as well as the two-strike death branch.
     await page.evaluate(async () => {
-      world.currentNodeId = "node4";
-      world.eventStates.livingHand = { nodeId: "node4", stage: "trapped", resolved: false };
-      openActionEvent("livingHand", NODE_BY_ID.get("node4"));
+      const node = getCurrentNode();
+      world.eventStates.livingHand = { nodeId: node.id, stage: "trapped", resolved: false };
+      openActionEvent("livingHand", node);
       const focus = eventResources().find((resource) => resource.cardId === "focus");
       await submitSliceEventAction("livingHand", { hand: focus.key });
     });

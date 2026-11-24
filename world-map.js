@@ -1,6 +1,6 @@
 "use strict";
 
-// 地图与事件编辑器共享的数据。
+// 由 node-editor 导出。坐标原点位于地图左下角，X 向右、Y 向上。
 window.WORLD_MAP_BUNDLE = {
   "schemaVersion": 3,
   "map": {
@@ -13,10 +13,10 @@ window.WORLD_MAP_BUNDLE = {
       {
         "id": "start",
         "icon": "◇",
-        "label": "初始泥滩",
+        "label": "坠落处",
         "x": 140,
         "y": 95,
-        "eventSetId": "v06_start"
+        "eventSetId": "startArrival"
       },
       {
         "id": "eddie",
@@ -25,7 +25,9 @@ window.WORLD_MAP_BUNDLE = {
         "x": 260,
         "y": 230,
         "eventSetId": "eddieMeeting",
-        "siteNpcIds": ["eddie"]
+        "siteNpcIds": [
+          "eddie"
+        ]
       },
       {
         "id": "node",
@@ -34,7 +36,9 @@ window.WORLD_MAP_BUNDLE = {
         "x": 420,
         "y": 390,
         "eventSetId": "v06_node",
-        "siteNpcIds": ["thomas"],
+        "siteNpcIds": [
+          "thomas"
+        ],
         "description": "岸路在这里爬上硬堤。左侧断口下是松泥，托马斯背贴着断边；一只粪怪正沿堤脊向她逼近。你站在仍完整的堤面上，侧下方的残骸坡能容它落脚。"
       },
       {

@@ -49,9 +49,13 @@
     knownSkillIds.add(skill.id);
     requireNonEmptyString(skill.name, `${field}.name`);
     requireNonEmptyString(skill.description, `${field}.description`);
-    requireInteger(skill.damage, `${field}.damage`, 0);
-    if (skill.interruptThreshold === undefined) skill.interruptThreshold = skill.damage;
+    if (skill.effect !== undefined && !["suppress", "parasite"].includes(skill.effect)) fail(`${field}.effect 无效`);
+    if (skill.effect === "suppress") {
+      if (skill.damage !== undefined) fail(`${field}.damage 在压制技能中必须省略`);
+    } else requireInteger(skill.damage, `${field}.damage`, 0);
+    if (skill.interruptThreshold === undefined) skill.interruptThreshold = skill.damage ?? 0;
     requireInteger(skill.interruptThreshold, `${field}.interruptThreshold`, 0);
+    if (skill.effect === "parasite" && skill.interruptThreshold !== 0) fail(`${field}.interruptThreshold 在寄生技能中必须为 0`);
     requireInteger(skill.windup, `${field}.windup`, 1);
   }
 
@@ -86,6 +90,11 @@
     }
     if (!config.skills.length) fail(`${expectedId}.skills 至少需要一个技能`);
     config.skills.forEach((skill, index) => validateSkill(skill, expectedId, index, knownSkillIds));
+    const suppresses = config.skills.some((skill) => skill.effect === "suppress");
+    const parasites = config.skills.filter((skill) => skill.effect === "parasite");
+    if (parasites.length !== Number(suppresses) || (suppresses && config.group)) {
+      fail(`${expectedId}.skills 的压制技能需要在单体战斗中搭配一个寄生技能`);
+    }
   }
 
   function deepFreeze(value) {
@@ -124,10 +133,6 @@
       loaded[id] = deepFreeze(config);
     });
 
-    const dialogues = await window.NpcDialogueData.ready;
-    Object.keys(dialogues).forEach((npcId) => {
-      if (!loaded[npcId]) fail(`NPC ${npcId} 缺少对应战斗角色配置`);
-    });
     return Object.freeze(loaded);
   }
 

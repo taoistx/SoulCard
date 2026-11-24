@@ -48,3 +48,29 @@ test("cards address living units and scenery, with per-target HP, block and timi
   assert.equal(player.hp, 66);
   assert.equal(lucy.hp, 16);
 });
+
+test("tolerance buffers post-block damage and pays the full total on depletion", () => {
+  const [, monster] = roster();
+  monster.tolerance = 5;
+  monster.block = 2;
+  assert.equal(Field.hit(monster, 6), 0);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage, monster.block], [78, 1, 4, 0]);
+  assert.equal(Field.hit(monster, 4), 8);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage], [70, 0, 0]);
+  monster.tolerance = 5;
+  assert.equal(Field.hit(monster, 4), 0);
+  Field.clearBufferedDamage(monster);
+  assert.equal(monster.tolerance, 1);
+  assert.equal(Field.hit(monster, 4), 4);
+});
+
+test("a hit can bypass tolerance without consuming it or changing cached damage", () => {
+  const [, monster] = roster();
+  monster.tolerance = 8;
+  monster.bufferedDamage = 3;
+  monster.block = 2;
+  assert.equal(Field.hit(monster, 13, { bypassTolerance: true }), 11);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage, monster.block], [67, 8, 3, 0]);
+  assert.equal(Field.hit(monster, 7), 0);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage], [67, 1, 10]);
+});

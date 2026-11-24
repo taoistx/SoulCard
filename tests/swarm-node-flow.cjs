@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const beginPoint = require("../npc-dialogues/beginPoint.json");
 
 (async () => {
   const { browser, page, errors, fresh, move, snapshot, inspect, finishBattle } = await require("./sediment-browser.cjs")();
@@ -10,6 +11,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(await visibleNodes(), ["start", "eddie"]);
     await inspect();
     assert.equal(await page.locator("#worldModalTitle").innerText(), "初始泥滩");
+    assert.equal(await page.locator("#worldModalBody").textContent(), beginPoint.nodes.root.body);
     await page.keyboard.press("Escape");
 
     await move("eddie");

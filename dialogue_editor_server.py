@@ -1,7 +1,7 @@
 """Local dialogue authoring endpoints shared by the demo and editor launchers."""
 from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 import hashlib
 import json
 import os
@@ -14,6 +14,12 @@ SETTINGS = ROOT / ".npc-editor-settings.json"
 ACTION_SETTINGS = ROOT / ".action-event-editor-settings.json"
 LOCK = threading.RLock()
 FLAG_ALIASES_FILE = "flag-mappings.json"
+DIALOGUE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+PROJECT_DIALOGUE_INDEXES = {
+    "/npc-dialogues/manifest.json": "npc",
+    "/world-dialogues/manifest.json": "world",
+}
+PROJECT_DIALOGUE_FOLDERS = {"npc-dialogues", "world-dialogues"}
 
 
 def digest(data):
@@ -57,6 +63,48 @@ def write_json(target, value):
     return digest(raw)
 
 
+def scan_dialogue_documents(folder):
+    if not folder.is_dir():
+        raise ValueError(f"对话文件夹不存在：{folder}。请在设置中更换文件夹。")
+    files, skipped = [], []
+    for path in sorted(folder.iterdir()):
+        if path.name.casefold() in {FLAG_ALIASES_FILE, "manifest.json"} or path.suffix.lower() != ".json" or path.is_symlink() or not path.is_file():
+            continue
+        try:
+            raw = path.read_bytes()
+            data = json.loads(raw.decode("utf-8-sig"))
+            if isinstance(data, dict) and isinstance(data.get("nodes"), dict) and data.get("id"):
+                files.append({"file": path.name, "revision": digest(raw), "dialogue": data})
+        except (ValueError, OSError) as error:
+            skipped.append(f"{path.name}：{error}")
+    return files, skipped
+
+
+def refresh_project_dialogue_index(root, kind):
+    npc_folder = root / "npc-dialogues"
+    index_folder = root / ("world-dialogues" if kind == "world" else "npc-dialogues")
+    folders = [npc_folder, index_folder] if kind == "world" else [npc_folder]
+    dialogues = {}
+    for folder in folders:
+        files, _ = scan_dialogue_documents(folder)
+        for entry in files:
+            dialogue = entry["dialogue"]
+            dialogue_id = dialogue["id"]
+            if dialogue.get("kind", "npc") == kind and isinstance(dialogue_id, str) and DIALOGUE_ID.fullmatch(dialogue_id):
+                prefix = "" if folder == index_folder else "../npc-dialogues/"
+                dialogues.setdefault(dialogue_id, prefix + quote(entry["file"]))
+
+    index = {"schemaVersion": 1, "dialogues": dialogues}
+    snapshot = index_folder / "manifest.json"
+    try:
+        previous = json.loads(snapshot.read_bytes())
+    except (ValueError, FileNotFoundError):
+        previous = None
+    if previous != index:
+        write_json(snapshot, index)
+    return index
+
+
 def action_event_kind(data):
     if not isinstance(data, dict):
         return None
@@ -78,7 +126,10 @@ class DialogueEditorHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def folder(self):
+    def folder(self, request):
+        project_folder = parse_qs(request.query).get("projectFolder", [""])[0]
+        if project_folder in PROJECT_DIALOGUE_FOLDERS:
+            return ROOT / project_folder
         if self.settings_file.exists():
             return Path(json.loads(self.settings_file.read_text(encoding="utf-8"))["directory"]).resolve()
         return ROOT / "npc-editor" / "examples"
@@ -158,31 +209,25 @@ class DialogueEditorHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         request = urlparse(self.path)
         route = request.path
+        if route in PROJECT_DIALOGUE_INDEXES:
+            try:
+                with LOCK:
+                    index = refresh_project_dialogue_index(ROOT, PROJECT_DIALOGUE_INDEXES[route])
+                return self.reply_json(index)
+            except (ValueError, OSError) as error:
+                return self.reply_json({"error": str(error)}, 400)
         if route.startswith("/__action_event_editor/"):
             return self.action_request(request)
         if not route.startswith("/__dialogue_editor/"):
             return super().do_GET()
         try:
             with LOCK:
-                folder = self.folder()
+                folder = self.folder(request)
                 if route == "/__dialogue_editor/settings":
                     return self.reply_json({"directory": str(folder)})
                 if route != "/__dialogue_editor/documents":
                     return self.reply_json({"error": "Unknown endpoint"}, 404)
-                if not folder.is_dir():
-                    raise ValueError(f"对话文件夹不存在：{folder}。请在设置中更换文件夹。")
-                files, skipped = [], []
-                for path in sorted(folder.iterdir()):
-                    if path.name.casefold() == FLAG_ALIASES_FILE or path.suffix.lower() != ".json" or not path.is_file() or path.is_symlink():
-                        continue
-                    try:
-                        raw = path.read_bytes()
-                        data = json.loads(raw.decode("utf-8-sig"))
-                        if not isinstance(data, dict) or not isinstance(data.get("nodes"), dict) or not data.get("id"):
-                            continue
-                        files.append({"file": path.name, "revision": digest(raw), "dialogue": data})
-                    except (ValueError, OSError) as error:
-                        skipped.append(f"{path.name}：{error}")
+                files, skipped = scan_dialogue_documents(folder)
                 return self.reply_json({"directory": str(folder), "files": files, "skipped": skipped, "flagMappings": read_aliases(folder)})
         except Exception as error:
             self.reply_json({"error": str(error)}, 400)
@@ -219,7 +264,7 @@ class DialogueEditorHandler(SimpleHTTPRequestHandler):
                     return self.reply_json({"directory": str(folder)})
                 if route not in ("/__dialogue_editor/save", "/__dialogue_editor/flag-mappings"):
                     return self.reply_json({"error": "Unknown endpoint"}, 404)
-                folder = self.folder()
+                folder = self.folder(request)
                 if payload.get("directory") != str(folder):
                     return self.reply_json({"error": "文件夹设置已变化，请刷新编辑器后重试"}, 409)
                 if route == "/__dialogue_editor/flag-mappings":
@@ -232,9 +277,9 @@ class DialogueEditorHandler(SimpleHTTPRequestHandler):
                         revision = write_json(folder / FLAG_ALIASES_FILE, aliases)
                     return self.reply_json({"aliases": aliases, "revision": revision})
                 name, dialogue = payload.get("file"), payload.get("dialogue")
-                if not isinstance(name, str) or name.casefold() == FLAG_ALIASES_FILE or Path(name).name != name or any(c in name for c in '/\\<>:"|?*') or not name.lower().endswith(".json") or name.startswith("."):
+                if not isinstance(name, str) or name.casefold() in {FLAG_ALIASES_FILE, "manifest.json"} or Path(name).name != name or any(c in name for c in '/\\<>:"|?*') or not name.lower().endswith(".json") or name.startswith("."):
                     raise ValueError("无效的 JSON 文件名")
-                if not isinstance(dialogue, dict) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", dialogue.get("id", "")) or not isinstance(dialogue.get("nodes"), dict) or not dialogue["nodes"]:
+                if not isinstance(dialogue, dict) or not DIALOGUE_ID.fullmatch(dialogue.get("id", "")) or not isinstance(dialogue.get("nodes"), dict) or not dialogue["nodes"]:
                     raise ValueError("无效的对话 JSON")
                 editor = dialogue.get("editor")
                 authoring = editor.get("textAuthoring") if isinstance(editor, dict) else None
@@ -248,6 +293,14 @@ class DialogueEditorHandler(SimpleHTTPRequestHandler):
                 revision = digest(target.read_bytes()) if target.exists() else None
                 if payload.get("revision") != revision:
                     return self.reply_json({"error": "文件已被其他编辑器修改或同名文件已存在。请先保留草稿，再重新读取文件夹。"}, 409)
-                return self.reply_json({"file": name, "revision": write_json(target, dialogue)})
+                revision = write_json(target, dialogue)
+                if folder.parent == ROOT and folder.name in PROJECT_DIALOGUE_FOLDERS:
+                    kinds = ("npc", "world") if folder.name == "npc-dialogues" else ("world",)
+                    for kind in kinds:
+                        try:
+                            refresh_project_dialogue_index(ROOT, kind)
+                        except (ValueError, OSError) as error:
+                            self.log_error("Could not refresh %s dialogue index after saving %s: %s", kind, name, error)
+                return self.reply_json({"file": name, "revision": revision})
         except Exception as error:
             self.reply_json({"error": str(error)}, 400)

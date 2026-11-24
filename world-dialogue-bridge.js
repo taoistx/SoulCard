@@ -66,6 +66,12 @@ async function runWorldDialogueAction(action, context) {
     case "enter_church": showV06Ending(); break;
     case "escape_plane": setFlag("escapedPlane", true); showWorldDialogue("ending_escape"); break;
     case "gate_fight": return Boolean(await runBattle("guard", "gate"));
+    case "crossroads_battle": {
+      const progress = world.eventStates.thomasCrossroads;
+      if (!progress || world.currentNodeId !== "node" || !crossroadsMonsterPresent()) return false;
+      await enterCrossroadsBattle(progress, progress.prepaid);
+      break;
+    }
     case "gate_key": case "gate_path":
       if (!spendStamina()) return false;
       setFlag("bridgeOpened", true); showWorldDialogue("gate"); break;

@@ -19,7 +19,7 @@ test("the starting mudflat reveals Eddie's camp, which reveals both battle nodes
     [["start", "eddie"], ["eddie", "node"], ["eddie", "swarm_test"]]);
   const [start, camp, crossroads, swarmNode] = map.nodes;
   assert.equal(start.label, "初始泥滩");
-  assert.equal(sets[start.eventSetId].entries[0].dialogueId, "site_start");
+  assert.equal(sets[start.eventSetId].entries[0].dialogueId, "beginPoint");
   const [eddie] = sets[camp.eventSetId].entries;
   assert.equal(sets[camp.eventSetId].entries.length, 1);
   assert.equal(eddie.kind, "npc");
@@ -41,7 +41,7 @@ test("all action and NPC files validate, including the explicit new actions", ()
     assert.deepEqual(Runtime.validate(event), [], id);
   }
   for (const file of Object.values(json("npc-dialogues/manifest.json").dialogues)) {
-    const script = json(`npc-dialogues/${file}`);
+    const script = json(`npc-dialogues/${decodeURIComponent(file)}`);
     const checked = Npcs.validateDialogue(script);
     assert.deepEqual(checked.errors, [], file);
     assert.ok(!checked.warnings.some((s) => /未登记|未知物品/.test(s)), file);
@@ -62,7 +62,7 @@ test("Eddie's dialogue opens the shop after asking about his work", () => {
 });
 
 test("potion removed from runtime, registries, editor and all NPC content", () => {
-  const files = ["world.js", "world-v06.js", "npc-dialogues.js", "npc-editor/editor.js", ...Object.values(json("npc-dialogues/manifest.json").dialogues).map((p) => `npc-dialogues/${p}`)];
+  const files = ["world.js", "world-v06.js", "npc-dialogues.js", "npc-editor/editor.js", ...Object.values(json("npc-dialogues/manifest.json").dialogues).map((p) => `npc-dialogues/${decodeURIComponent(p)}`)];
   for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(root, file), "utf8"), /healingPotion|止血瓶|止血剂/, file);
 });
 

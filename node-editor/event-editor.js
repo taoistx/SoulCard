@@ -99,8 +99,14 @@ function renderEntryInspector() {
   fields.append(makeInput("元素 ID", entry.id, (value) => mutate(() => { if (!ID_PATTERN.test(value) || currentSet().entries.some((item, index) => index !== selectedEntryIndex && item.id === value)) return showFeedback("元素 ID 无效或重复", true); entry.id = value; })), makeInput("权重", entry.weight, (value) => mutate(() => { entry.weight = Math.max(1, value || 1); }), { type: "number" }));
   fields.appendChild(makeSelect("类型", entry.kind, Object.entries(KIND_NAMES), (value) => mutate(() => changeEntryKind(entry, value)), { wide: true }));
   if (entry.kind === "npc") fields.appendChild(makeSelect("NPC", entry.npcId, npcIds.map((id) => [id, id]), (value) => mutate(() => { entry.npcId = value; }), { wide: true }));
-  if (entry.kind === "dialogue") { const link = h("a", "", "在对话编辑器中打开"); link.href = `../npc-editor/index.html?kind=world&id=${encodeURIComponent(entry.dialogueId)}`; fields.appendChild(link); }
-  if (entry.kind === "dialogue") fields.appendChild(makeSelect("世界对话", entry.dialogueId, Object.entries(DIALOGUES).map(([id, name]) => [id, `${name} · ${id}`]), (value) => mutate(() => { entry.dialogueId = value; }), { wide: true }));
+  if (entry.kind === "dialogue") {
+    const link = h("a", "", "在对话编辑器中打开");
+    const file = window.WorldDialogueData.getManifest().dialogues[entry.dialogueId];
+    const folder = typeof file === "string" && file.startsWith("../npc-dialogues/") ? "npc-dialogues" : "world-dialogues";
+    link.href = `../npc-editor/index.html?kind=world&id=${encodeURIComponent(entry.dialogueId)}&projectFolder=${folder}`;
+    fields.appendChild(link);
+    fields.appendChild(makeSelect("世界对话", entry.dialogueId, Object.entries(DIALOGUES).map(([id, name]) => [id, `${name} · ${id}`]), (value) => mutate(() => { entry.dialogueId = value; }), { wide: true }));
+  }
   if (entry.kind === "action") fields.appendChild(makeSelect("行动事件 JSON", entry.actionEventId, window.ActionEventData.list().map((event) => [event.id, `${event.name} · ${event.id}`]), (value) => mutate(() => { entry.actionEventId = value; }), { wide: true }));
   if (entry.kind === "battle") {
     fields.appendChild(makeSelect("敌人", entry.enemyId, enemyIds.map((id) => [id, id]), (value) => mutate(() => { entry.enemyId = value; })));
@@ -140,7 +146,7 @@ function validationResult() {
       if (!KIND_NAMES[entry.kind]) errors.push(`${path}.kind 无效`);
       if (!Number.isFinite(entry.weight) || entry.weight <= 0) errors.push(`${path}.weight 必须大于 0`);
       if (entry.kind === "npc" && !npcIds.includes(entry.npcId)) errors.push(`${path} 引用了未知 NPC：${entry.npcId}`);
-      if (entry.kind === "dialogue" && !DIALOGUES[entry.dialogueId]) errors.push(`${path} 引用了未知世界对话：${entry.dialogueId}`);
+      if (entry.kind === "dialogue" && !Object.hasOwn(DIALOGUES, entry.dialogueId)) errors.push(`${path} 引用了未知世界对话：${entry.dialogueId}`);
       if (entry.kind === "battle" && !enemyIds.includes(entry.enemyId)) errors.push(`${path} 引用了未知敌人：${entry.enemyId}`);
       if (entry.kind === "action" && !window.ActionEventData.get(entry.actionEventId)) errors.push(`${path} 引用了未知行动事件`);
       if (entry.when && (!["all", "any"].includes(entry.when.mode) || !Array.isArray(entry.when.clauses))) errors.push(`${path}.when 格式无效`);
@@ -161,9 +167,10 @@ async function save() {
 
 async function initialize() {
   try {
-    await Promise.all([window.ActionEventData.ready, window.WorldDialogueData.ready]);
+    await Promise.all([window.ActionEventData.ready, window.WorldDialogueData.ready, window.NpcDialogueData.ready]);
     DIALOGUES = Object.fromEntries(Object.values(window.WorldDialogueData.getAll()).map((dialogue) => [dialogue.id, dialogue.name]));
-    const [npc, battle] = await Promise.all([fetch("../npc-dialogues/manifest.json", { cache: "no-store" }).then((r) => r.json()), fetch("../battle-data/manifest.json", { cache: "no-store" }).then((r) => r.json())]);
+    const npc = window.NpcDialogueData.getManifest();
+    const battle = await fetch("../battle-data/manifest.json", { cache: "no-store" }).then((r) => r.json());
     npcIds = Object.keys(npc.dialogues || {}); enemyIds = Object.keys(battle.combatants || {});
     const saved = sessionStorage.getItem("event-set-editor-draft"); let source = window.WORLD_EVENT_SET_BUNDLE;
     if (saved) { try { const parsed = JSON.parse(saved); if (parsed?.schemaVersion === 1) source = parsed; } catch {} }

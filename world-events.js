@@ -1,6 +1,6 @@
 "use strict";
 
-// 地图与事件编辑器共享的数据。
+// 由事件集编辑器导出。事件集可被任意数量的地图节点复用。
 window.WORLD_EVENT_SET_BUNDLE = {
   "schemaVersion": 1,
   "eventSets": {
@@ -33,8 +33,8 @@ window.WORLD_EVENT_SET_BUNDLE = {
         {
           "id": "start",
           "kind": "dialogue",
-          "dialogueId": "start",
-          "weight": 1
+          "weight": 1,
+          "dialogueId": "beginPoint"
         }
       ]
     },
@@ -305,7 +305,7 @@ window.WORLD_EVENT_SET_BUNDLE = {
         {
           "id": "site",
           "kind": "dialogue",
-          "dialogueId": "site_start",
+          "dialogueId": "beginPoint",
           "weight": 1
         }
       ]

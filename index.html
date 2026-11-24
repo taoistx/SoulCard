@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
     <link rel="stylesheet" href="styles.css?v=point-crawl-20260920-1" />
-    <link rel="stylesheet" href="battle-ui.css?v=timeline-details" />
+    <link rel="stylesheet" href="battle-ui.css?v=hand-overlap" />
   </head>
   <body>
     <main id="game" class="game" aria-label="余烬刻度战斗界面">
@@ -27,6 +27,7 @@
       <div class="battle-layout">
         <svg class="hud-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
           <symbol id="hud-attack" viewBox="0 0 24 24"><path d="m5 19 3-3m-4-3 7 7M7 14 17 4l4-1-1 5L10 18"/></symbol>
+          <symbol id="hud-control" viewBox="0 0 24 24"><path d="M8 4 3 7v10l5 3m8-16 5 3v10l-5 3M7 9l3 3-3 3m10-6-3 3 3 3"/></symbol>
           <symbol id="hud-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 5v7l4 2"/></symbol>
           <symbol id="hud-break" viewBox="0 0 24 24"><path d="M10 3 3 6v5c0 4 3 7 8 10m4-18 6 3v5c0 3-2 6-5 8m-3-16-3 8 5-2-3 12"/></symbol>
           <symbol id="hud-flee" viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="m5 11 4-4 5 1 3 5 4-1M12 9l-3 6 5 2-1 5M9 15l-4 5H2"/></symbol>
@@ -47,6 +48,9 @@
           <output id="unitDetail" aria-live="polite"></output>
           <section id="combatLog" class="field-log" aria-label="近期战况" aria-live="polite"></section>
         </div>
+        <section id="battleStory" class="battle-story" aria-label="战场剧情" hidden>
+          <div id="battleStoryText" role="status" tabindex="0"></div>
+        </section>
         <section class="battle-timeline" aria-label="行动时间轴，当前刻度及未来八刻">
           <div id="timeline" class="turn-strip"></div>
           <div id="timelineTooltip" class="timeline-tooltip" role="tooltip" hidden></div>
@@ -60,7 +64,9 @@
           <button id="refillButton" class="command-refill" type="button"><span aria-hidden="true">↻</span> 补牌 <small>1</small></button>
           <div class="battle-items">
             <button id="battleItems" type="button" aria-controls="battleItemMenu" aria-expanded="false">使用道具</button>
-            <div id="battleItemMenu" class="hidden"><button id="battleFlesh" type="button"></button></div>
+            <div id="battleItemMenu" class="battle-item-menu hidden" aria-label="战斗道具">
+              <span id="battleItemsEmpty" hidden>没有可用道具</span>
+            </div>
           </div>
           <div class="deck-counts">牌库 <b id="deckCount">0</b> · 弃牌 <b id="discardCount">0</b></div>
         </section>
@@ -213,7 +219,7 @@
     <script src="world-dialogue-loader.js"></script>
     <script src="action-events.js"></script>
     <script src="action-event-panel.js"></script>
-    <script src="game.js?v=timeline-details"></script>
+    <script src="game.js?v=hand-overlap"></script>
     <script>document.write(`<script src="world-events.js?v=${Date.now()}"><\/script><script src="world-map.js?v=${Date.now()}"><\/script>`);</script>
     <script src="world-v06.js"></script>
     <script src="world-dialogue-bridge.js"></script>

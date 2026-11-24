@@ -1,11 +1,12 @@
 const assert = require("node:assert/strict");
 const dungling = require("../battle-data/combatants/dungling.json");
-const stomp = dungling.skills.find(({ id }) => id === "dungling_iron_stomp");
+const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
 
 (async () => {
   const { browser, page, errors, fresh } = await require("./sediment-browser.cjs")();
   const unit = (id) => page.locator(`[data-battle-actor="${id}"]`);
   try {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await fresh();
     await page.evaluate(() => {
       window.hudBattle = BattleBridge.startBattle("dungling", {
@@ -14,20 +15,31 @@ const stomp = dungling.skills.find(({ id }) => id === "dungling_iron_stomp");
           opponent: { stance: "neutral", targetId: "guide", acceptsFlesh: true },
           participants: [{ id: "guide", name: "引路人", hp: 18, maxHp: 18, stance: "friendly",
             intents: [{ name: "离开路口", action: "flee", countdown: 2 }] }],
-          attackCycle: { skillId: "dungling_iron_stomp", first: 2, interval: 3 },
+          attackCycle: { skillId: "dungling_funeral_chime", first: 2, interval: 3 },
         },
       });
     });
     await page.waitForFunction(() => state.active);
+    assert.equal(await page.evaluate(() => {
+      const field = document.querySelector("#battleStage").getBoundingClientRect();
+      return [...document.querySelectorAll(".field-label")].every((label) => {
+        const id = label.dataset.battleActor;
+        const visual = id === state.enemy.id ? battleStage.getEnemyScreenPoint() : battleStage.participantPoint(actorById(id));
+        const intent = label.querySelector(".overhead-intent").getBoundingClientRect();
+        const status = label.querySelector(".unit-status").getBoundingClientRect();
+        const center = field.top + visual.y;
+        return intent.bottom < center && status.top > center && intent.left >= 0 && intent.right <= innerWidth;
+      });
+    }), true, "intent above and status below the figure in the 16:9 layout");
     assert.equal(await page.locator("#battleLocation").innerText(), "腐叶路口");
     assert.equal(await unit("guide").getAttribute("data-stance"), "friendly");
-    assert.ok((await unit("dungling").locator(".unit-status").getAttribute("aria-label")).includes(stomp.name + " → 引路人"));
+    assert.ok((await unit("dungling").locator(".unit-status").getAttribute("aria-label")).includes(swing.name + " → 引路人"));
     assert.equal(await unit("dungling").locator(".unit-name").evaluate((name) => getComputedStyle(name).color), "rgb(255, 255, 255)");
     const attack = unit("dungling").locator(".overhead-intent");
     const flee = unit("guide").locator(".overhead-intent");
-    assert.equal(await attack.locator(".intent-damage").innerText(), "8");
+    assert.equal(await attack.locator(".intent-damage").innerText(), String(swing.damage));
     assert.equal(await attack.locator(".intent-countdown").innerText(), "2 刻");
-    assert.equal(await attack.locator(".intent-footer").innerText(), "0/8");
+    assert.equal(await attack.locator(".intent-footer").innerText(), "0/" + swing.interruptThreshold);
     assert.equal(await flee.getAttribute("data-kind"), "flee");
     assert.equal(await flee.locator(".intent-countdown").innerText(), "2 刻");
     assert.equal(await flee.locator(".intent-footer").count(), 0);
@@ -36,8 +48,8 @@ const stomp = dungling.skills.find(({ id }) => id === "dungling_iron_stomp");
       registerPreemptiveDamage(state.enemy.poise + 3);
       renderAll();
     });
-    assert.equal(await attack.locator(".intent-footer").innerText(), "3/8");
-    assert.equal(await attack.locator("progress").evaluate((bar) => bar.position), 3 / 8);
+    assert.equal(await attack.locator(".intent-footer").innerText(), "3/" + swing.interruptThreshold);
+    assert.equal(await attack.locator("progress").evaluate((bar) => bar.position), 3 / swing.interruptThreshold);
     const sameTick = page.locator(".turn-cell").nth(2);
     assert.deepEqual(await sameTick.locator(".turn-actors > span").allTextContents(), ["粪怪", "引路人"]);
     assert.equal(await sameTick.locator('.turn-mark[data-stance="neutral"]').count(), 1);
@@ -48,9 +60,9 @@ const stomp = dungling.skills.find(({ id }) => id === "dungling_iron_stomp");
     assert.equal(await tooltip.isVisible(), true);
     const actions = tooltip.locator(".timeline-tooltip-action");
     assert.equal(await actions.count(), 2);
-    assert.equal(await actions.first().locator("strong").innerText(), stomp.name);
+    assert.equal(await actions.first().locator("strong").innerText(), swing.name);
     assert.deepEqual(await actions.first().locator(".timeline-tooltip-facts > span").allTextContents(),
-      ["目标：引路人", "伤害：8"]);
+      ["目标：引路人", "伤害：" + swing.damage]);
     assert.deepEqual(await actions.last().locator(".timeline-tooltip-facts > span").allTextContents(),
       ["目标：无", "伤害：—"]);
     await page.mouse.move(4, 4);
@@ -140,17 +152,17 @@ const stomp = dungling.skills.find(({ id }) => id === "dungling_iron_stomp");
     assert.equal((await page.evaluate(() => window.hudBattle)).result, "Escape");
     await page.route("**/battle-data/combatants/dungling.json", (route) => route.fulfill({
       json: { ...dungling, skills: dungling.skills.map((skill) =>
-        skill.id === stomp.id ? { ...skill, interruptThreshold: 4 } : skill) },
+        skill.id === swing.id ? { ...skill, interruptThreshold: 4 } : skill) },
     }));
     await fresh();
     await page.evaluate(() => {
       void BattleBridge.startBattle("dungling", {
         cardInstances: ["quick"],
-        encounter: { attackCycle: { skillId: "dungling_iron_stomp", first: 3, interval: 3 } },
+        encounter: { attackCycle: { skillId: "dungling_funeral_chime", first: 3, interval: 3 } },
       });
     });
     await page.waitForFunction(() => state.active);
-    assert.equal(await attack.locator(".intent-damage").innerText(), "8");
+    assert.equal(await attack.locator(".intent-damage").innerText(), String(swing.damage));
     assert.equal(await attack.locator(".intent-footer").innerText(), "0/4");
     await page.evaluate(() => {
       registerPreemptiveDamage(state.enemy.poise + 1);

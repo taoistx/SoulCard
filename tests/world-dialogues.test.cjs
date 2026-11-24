@@ -1,4 +1,5 @@
 const { test } = require("node:test");
+const { execFileSync } = require("node:child_process");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,11 +9,15 @@ const runtime = require("../npc-dialogues.js");
 const root = path.join(__dirname, "..");
 const json = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const manifest = json("world-dialogues/manifest.json");
-const documents = Object.fromEntries(Object.entries(manifest.dialogues).map(([id, file]) => [id, json(`world-dialogues/${file}`)]));
+const documents = Object.fromEntries(Object.entries(manifest.dialogues).map(([id, file]) => [id, json(decodeURIComponent(`world-dialogues/${file}`))]));
 const condition = (key, value) => ({ mode: "all", clauses: [{ source: "flag", key, operator: "eq", value }] });
 
 test("every world tree is registered, validates, and has resolvable actions and entries", () => {
-  assert.deepEqual(fs.readdirSync(path.join(root, "world-dialogues")).filter((f) => f.endsWith(".json") && f !== "manifest.json").sort(), Object.values(manifest.dialogues).sort());
+  const files = ["world-dialogues", "npc-dialogues"].flatMap((directory) =>
+    fs.readdirSync(path.join(root, directory))
+      .filter((file) => file.endsWith(".json") && json(`${directory}/${file}`).kind === "world")
+      .map((file) => directory === "world-dialogues" ? file : `../npc-dialogues/${file}`));
+  assert.deepEqual(files.sort(), Object.values(manifest.dialogues).map((file) => decodeURIComponent(file)).sort());
   assert.equal(new Set(Object.values(manifest.dialogues)).size, Object.keys(documents).length);
   for (const [id, document] of Object.entries(documents)) {
     assert.equal(document.id, id);
@@ -20,6 +25,38 @@ test("every world tree is registered, validates, and has resolvable actions and 
     assert.deepEqual(runtime.validateDialogue(document).errors, [], id);
     for (const node of Object.values(document.nodes)) for (const option of node.options || []) if (option.action) assert.ok(catalog.actions[option.action], `${id}: ${option.action}`);
   }
+});
+
+test("the local service rebuilds dialogue indexes from current files and prunes stale IDs", () => {
+  execFileSync(process.env.PYTHON || "python", ["-B", "-c", String.raw`
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from dialogue_editor_server import refresh_project_dialogue_index, write_json
+import json
+
+with TemporaryDirectory() as temporary:
+    root = Path(temporary)
+    npc_folder = root / "npc-dialogues"
+    world_folder = root / "world-dialogues"
+    npc_folder.mkdir()
+    world_folder.mkdir()
+    write_json(npc_folder / "manifest.json", {"schemaVersion": 1, "dialogues": {"missing": "gone.json"}})
+    write_json(npc_folder / "new actor.json", {"id": "actor", "nodes": {"root": {}}})
+    write_json(npc_folder / "scene.json", {"id": "place", "kind": "world", "nodes": {"root": {}}})
+    write_json(world_folder / "legacy.json", {"id": "legacy", "kind": "world", "nodes": {"root": {}}})
+    write_json(npc_folder / "flag-mappings.json", {"aliases": {}})
+
+    npc_index = refresh_project_dialogue_index(root, "npc")
+    assert npc_index["dialogues"] == {"actor": "new%20actor.json"}
+    assert json.loads((npc_folder / "manifest.json").read_bytes()) == npc_index
+    world_index = refresh_project_dialogue_index(root, "world")
+    assert world_index["dialogues"] == {"place": "../npc-dialogues/scene.json", "legacy": "legacy.json"}
+
+    (npc_folder / "new actor.json").unlink()
+    (npc_folder / "scene.json").rename(npc_folder / "renamed.json")
+    assert refresh_project_dialogue_index(root, "npc")["dialogues"] == {}
+    assert refresh_project_dialogue_index(root, "world")["dialogues"]["place"] == "../npc-dialogues/renamed.json"
+`], { cwd: root, stdio: "pipe" });
 });
 
 test("all map dialogue and action result references resolve without duplicated result text", () => {
@@ -61,7 +98,7 @@ test("world loader freezes data and rejects missing files, bad IDs, paths and in
   async function load(overrides = {}) {
     const fake = { console: { error() {} }, URL, document: { currentScript: { src: "http://local/world-dialogue-loader.js" } }, window: { NPCDialogueRuntime: runtime } };
     fake.fetch = async (url) => {
-      const name = url.pathname.slice(1);
+      const name = decodeURIComponent(url.pathname.slice(1));
       if (overrides[name] === "missing") return { ok: false, status: 404 };
       return { ok: true, json: async () => { if (overrides[name] === "invalid") throw new Error("JSON"); return overrides[name] || json(name); } };
     };

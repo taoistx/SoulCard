@@ -27,7 +27,9 @@
       persistDraft();
       await environment.request("settings", { directory: input.value });
       // Even a project-integration URL switches to the explicitly configured folder.
-      const url = new URL(location.href); url.searchParams.delete("source");
+      const url = new URL(location.href);
+      url.searchParams.delete("source");
+      url.searchParams.delete("projectFolder");
       window.DialogueEditorLeaving = true;
       location.replace(url);
     } catch (error) { status.textContent = error.message; apply.disabled = false; }

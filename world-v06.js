@@ -69,12 +69,34 @@ function crossroadsMonsterPresent() {
   return !getFlag("crossroadsMonsterKilled") && ["unresolved", "self_fled"].includes(getFlag("thomasRescue"));
 }
 
+const CROSSROADS_FLEE_WINDUP = 6;
+
+const CROSSROADS_BATTLE_STORY = {
+  actorId: "thomas",
+  barks: {
+    threatened: ["救救我……", "它还在看着我……"],
+    suppressed: ["救救我……", "我感觉呼吸困难……", "我动不了……"],
+    injured: ["我的腿……还能走。", "得快点离开……"],
+    recovering: ["我……我能站起来。", "我得离开这里……"],
+    hostile: ["别靠近我！", "我自己能走……"],
+  },
+  beats: {
+    pounced: "在你片刻的迟疑间，那东西猛地扑倒了少女。一声尖叫之后，只剩下挣扎与求救的声音",
+    aggro: "你的攻击让怪物感受到了压力。它扭过头，那张布满空洞的脸第一次朝向了你。\n\n少女跌坐在地上，慌乱地向后挪动。",
+    lucyHostile: "她茫然地看着自己的伤口，无法理解地看着你。\n\n“为什么……？”",
+    lucyKilled: "鲜血浸入到污黑泥泞里，少女动了动嘴唇，没能发出声音。\n\n手从湿泥上滑落，再也没有动静。",
+    lure: "粪怪的动作突然停了下来。它循着气味扑向那块血肉，全然不顾身旁的陌生人。\n\n少女愣了片刻，随即挣扎着爬起来。",
+    interrupted: "你帮少女挡住了怪人的第一次扑击，少女攥住了你的衣角。\n\n“求求你……救救我。”",
+    lucyFled: "少女终于挣扎着站了起来，踉跄着向后退去。\n\n她惊魂未定地望了你一眼，嘴唇微微颤动，似乎想说些什么，却又被恐惧咽了回去。\n\n随后，她转身跌跌撞撞地逃入菌丛，很快便不见了踪影。",
+  },
+};
+
 function crossroadsEncounter(progress) {
   const scene = progress.scene;
   const saved = scene?.opponent;
   const survivor = structuredClone(scene?.participants.find((unit) => unit.id === "thomas")) || {
     id: "thomas", name: "露西（托马斯）", hp: getFlag("thomasWound") === "minor" ? 8 : 16, maxHp: 16,
-    stance: "neutral", supportBuildsTrust: true, intents: [{ action: "flee", name: "逃离断堤", countdown: 8 }],
+    stance: "neutral", supportBuildsTrust: true, intents: [{ action: "flee", name: "逃离断堤", countdown: CROSSROADS_FLEE_WINDUP }],
   };
   if (getFlag("thomasKilled")) survivor.hp = 0;
   const absent = survivor.departed || survivor.hp <= 0 || getFlag("thomasRescue") !== "unresolved";
@@ -83,9 +105,21 @@ function crossroadsEncounter(progress) {
     acceptsFlesh: true, hostileWhenHit: true, hostileOnTargetLoss: true };
   if (saved && Number.isFinite(saved.hp)) opponent.hp = saved.hp;
   if (saved?.intents?.length && !saved.pacified) opponent.intents = saved.intents;
+  if (saved?.tolerance && !saved.pacified) {
+    opponent.tolerance = saved.tolerance;
+    opponent.bufferedDamage = saved.bufferedDamage;
+  }
+  if (saved?.suppression && !saved.pacified && (!absent || saved.suppression.targetId !== survivor.id)) {
+    opponent.suppression = saved.suppression;
+    opponent.targetId = saved.suppression.targetId;
+  } else if (saved?.suppression) {
+    delete opponent.intents;
+  }
   return {
-    node: scene?.node || 0, opponent,
-    participants: [{ ...survivor, departed: Boolean(absent), block: 0, bleedTicks: 0 }],
+    node: scene?.node || 0, opponent, story: CROSSROADS_BATTLE_STORY, storySeen: scene?.storySeen,
+    openingIntent: scene ? undefined : { skillId: "dungling_iron_stomp", windup: 2 },
+    participants: [{ ...survivor, departed: Boolean(absent), block: 0, bleedTicks: 0,
+      hostileOnPlayerDamage: true, canEatFlesh: true, fleeWindup: CROSSROADS_FLEE_WINDUP }],
   };
 }
 
@@ -116,12 +150,16 @@ async function enterCrossroadsBattle(progress, prepaid, openingAction = null) {
   try {
     const encounter = crossroadsEncounter(progress);
     const openingStrike = ["attack_dung", "kill_thomas_and_attack_dung"].includes(openingAction);
-    if (openingStrike) Object.assign(encounter.opponent, { stance: "hostile", targetId: "player" });
+    if (openingStrike) {
+      encounter.opponent.stance = "hostile";
+      if (encounter.opponent.suppression) encounter.opponent.suppression.pendingPlayerAggro = true;
+      else encounter.opponent.targetId = "player";
+    }
     if (openingAction === "protect_thomas") {
       Object.assign(encounter.participants[0], { stance: "friendly", block: 12 });
     }
     const result = await runBattle("dungling", "crossroadsMonster", {
-      prepaid, encounter, openingDelay: openingStrike ? 4 : 0,
+      prepaid, encounter,
       onResult: (battle) => settleCrossroads(progress, battle.scene),
     });
     if (!result || result.result === "Lose") return result;
@@ -143,6 +181,9 @@ function showV06Site(node, arrivalPaid = false) {
     if (!crossroadsMonsterPresent()) return showWorldDialogue("site_node", "root", { location: node });
     const progress = world.eventStates.thomasCrossroads ||= { nodeId: id, resolved: false };
     progress.prepaid = Boolean(progress.prepaid || arrivalPaid);
+    if (!progress.scene && getFlag("thomasRescue") === "unresolved" && !getFlag("thomasKilled")) {
+      return showWorldDialogue("site_node", "battle_intro", { location: node });
+    }
     return enterCrossroadsBattle(progress, progress.prepaid);
   }
   if (arrivalPaid && id === "node3") world.flags.npcBattlePrepaidNode = id;

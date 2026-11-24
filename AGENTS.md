@@ -4,7 +4,7 @@
 
 ## 当前项目状态
 
-- 当前测试地图有 4 个节点和 3 条有向揭示边。新局从初始泥滩开始，可按 E 调查开场地点。泥滩揭示岸台营地，初次到达营地进入 `npc-dialogues/eddie.json` 对话并揭示两个战斗节点。前往腐叶路口进入战斗，前往「粪怪群 · 群战测试」直接对战 6 只群体粪怪。路线以 `world-map.js`、`world-events.js` 和运行时加载的清单为准。
+- 当前测试地图有 4 个节点和 3 条有向揭示边。新局从初始泥滩开始，按 E 读取 `npc-dialogues/beginPoint.json`。泥滩揭示岸台营地，初次到达营地进入 `npc-dialogues/eddie.json` 对话并揭示两个战斗节点。前往腐叶路口进入战斗，前往「粪怪群 · 群战测试」直接对战 6 只群体粪怪。路线以 `world-map.js`、`world-events.js` 和运行时加载的清单为准。
 - 新局从第 1 天开始，完整身体最大 HP 为 66，每天 6 点体力。首次探索消耗 1 点体力，回访免除首次探索费用，部分地点另有通行伤害。只有长休换日，同时恢复 HP、体力，清空卡牌疲劳，并结算人物日程和临时状态。第 5 天再长休触发期限结局。世界状态保存在本局内存，重开会清空。
 - 测试新局随身携带 1 份新鲜血肉，可用于食用、艾迪商店交易或在腐叶路口投喂。旧切片的卡槽行动、人物和对话数据可供编辑，涉及完整路线的浏览器回归需要原地图配置。
 - 战斗由独立模块执行，包含单体与群体遭遇，并以本地 Three.js 呈现 3D 战斗场景。牌组中的卡牌按实体副本记录疲劳，战斗结束后按副本 ID 回写剩余疲劳。
@@ -53,11 +53,11 @@
 ## 内容接入约定
 
 - World 只能通过 `BattleBridge.startBattle(enemyId, context)` 请求战斗，并处理 `Win / Lose / Escape`。World 与 NPC 代码不得直接修改战斗内部对象。简单世界后果使用 `getFlag(key)` 和 `setFlag(key, value)`。
-- 修改 NPC 优先编辑其在 `npc-dialogues/` 下的独立 JSON。新增 NPC 时登记 `npc-dialogues/manifest.json`，并在 `battle-data/` 提供已登记的角色配置。非战斗角色使用 `combatEnabled: false`。
-- 地点、行动结果和结局的正文优先编辑 `world-dialogues/`，常用 ID 前缀为 `site_`、`event_`、`ending_`。新增世界对话须登记 `world-dialogues/manifest.json` 并接入事件集、行动配方或 World 调用点。
+- 修改 NPC 时编辑其在 `npc-dialogues/` 下的独立 JSON。项目服务依据目录中的对话文件生成清单，绑定引用使用文件内的 `id`。涉及战斗的角色须在 `battle-data/` 提供已登记的配置。
+- 地点、行动结果和结局使用 `kind: "world"`，项目服务会索引 `npc-dialogues/` 和 `world-dialogues/` 中的世界对话。常用 ID 前缀为 `site_`、`event_`、`ending_`。新增对话通过事件集、行动配方或 World 调用点接入。
 - 对话以 `start.default` 和 `start.rules` 选择入口，选项的 `next` 指向本树节点。旧配置在节点内声明 `options`，也可用顶层 `optionLists` 与节点的 `optionList` 引用共享选项组。每份 JSON 使用其中一种结构。Flag 与物品变化使用通用 `effects`，特殊行为引用明确登记的具名动作。
 - 行动事件的阶段说明、槽位和配方放在 `action-events/`。由世界对话展示的结果用 `resultDialogueId` 和 `resultNodeId` 引用正文。新增事件须登记清单，再由事件集或现有具名地点入口引用。
-- 剧情编辑器写回 JSON 后，接入游戏仍需同步清单及外部引用。目录级中文 Flag 映射见该目录的 `flag-mappings.json`。字段细则见 [对话树 JSON 结构说明](npc-editor/对话树JSON结构说明.md)。
+- 剧情编辑器写回项目目录后，刷新游戏或事件集编辑器会重建对话清单。修改对话 ID 或入口节点 ID 后，需同步更新外部引用。目录级中文 Flag 映射见该目录的 `flag-mappings.json`。字段细则见 [对话树 JSON 结构说明](npc-editor/对话树JSON结构说明.md)。
 
 ## 修改原则
 
@@ -83,3 +83,5 @@ git diff --check
 ```
 
 逻辑回归可运行 `node --test tests/*.test.cjs`。涉及 UI 或流程时，再通过本地服务验证地图移动、NPC 分支、长休、装备和战斗返回。现有浏览器回归见 `tests/*-flow.cjs`，例如 `sediment-flow.cjs`、`sediment-boundaries-flow.cjs`、`node-fog-flow.cjs`、`battle-card-instances-flow.cjs` 和 `dialogue-folder-flow.cjs`。可以用 `PLAYWRIGHT_MODULE` 指向环境已有的 Playwright。
+
+UI 布局默认只在一个 16:9 视口验收，例如 1280×720，确认改动涉及的界面显示正常即可。用户明确要求其他比例或分辨率时，再补做对应验证。

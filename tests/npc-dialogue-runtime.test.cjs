@@ -6,15 +6,16 @@ const Runtime = require("../npc-dialogues.js");
 const dialogueDirectory = join(__dirname, "..", "npc-dialogues");
 const manifest = JSON.parse(readFileSync(join(dialogueDirectory, "manifest.json"), "utf8"));
 assert.equal(manifest.schemaVersion, 1);
-const dialogues = Object.fromEntries(readdirSync(dialogueDirectory)
+const documents = readdirSync(dialogueDirectory)
   .filter((name) => name.endsWith(".json") && !["manifest.json", "flag-mappings.json"].includes(name))
   .map((name) => {
     const dialogue = JSON.parse(readFileSync(join(dialogueDirectory, name), "utf8"));
     assert.deepEqual(Runtime.validateDialogue(dialogue).errors, [], `${name} must pass schema validation`);
     return [dialogue.id, dialogue];
-  }));
+  });
+const dialogues = Object.fromEntries(documents.filter(([, dialogue]) => dialogue.kind !== "world"));
 assert.deepEqual(Object.keys(dialogues).sort(), Object.keys(manifest.dialogues).sort());
-Object.entries(manifest.dialogues).forEach(([id, file]) => assert.equal(JSON.parse(readFileSync(join(dialogueDirectory, file), "utf8")).id, id));
+Object.entries(manifest.dialogues).forEach(([id, file]) => assert.equal(JSON.parse(readFileSync(join(dialogueDirectory, decodeURIComponent(file)), "utf8")).id, id));
 assert.doesNotThrow(() => Runtime.validateDialogue({ schemaVersion: 1, id: "broken", name: "Broken", start: { default: "root", rules: {} }, nodes: { root: { body: "", options: {} } } }));
 assert.doesNotThrow(() => Runtime.validateDialogue({ schemaVersion: 1, id: "brokenEffects", name: "Broken", start: { default: "root", rules: [] }, nodes: { root: { body: "", options: [{ id: "bad", label: "Bad", effects: {} }] } } }));
 

@@ -3,11 +3,15 @@
 // Keep the default authoring session separate from the game's content and drafts.
 (function (global) {
   const baseUrl = document.currentScript.src;
-  const project = new URLSearchParams(location.search).get("source") === "project";
+  const params = new URLSearchParams(location.search);
+  const project = params.get("source") === "project";
+  const projectFolder = params.get("projectFolder");
   const environment = { sampleOnly: !project, storagePrefix: "", samplePath: "npc-editor/examples/dialogue_debug.json" };
   environment.files = {};
   environment.request = async (path, payload) => {
-    const response = await fetch(`/__dialogue_editor/${path}`, payload === undefined ? { cache: "no-store" } : {
+    const url = new URL(`/__dialogue_editor/${path}`, location.href);
+    if (projectFolder && !(path === "settings" && payload !== undefined)) url.searchParams.set("projectFolder", projectFolder);
+    const response = await fetch(url, payload === undefined ? { cache: "no-store" } : {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
     if (!response.ok) {
@@ -18,7 +22,7 @@
     return response.json();
   };
   environment.loadFolder = async () => {
-    const loaded = await environment.request("documents"), registries = { npc: {}, world: {} }, skipped = [...loaded.skipped];
+    const loaded = await environment.request("documents"), registries = { npc: Object.create(null), world: Object.create(null) }, skipped = [...loaded.skipped];
     environment.directory = loaded.directory;
     environment.flagMappings = loaded.flagMappings;
     environment.folderMode = true;
@@ -100,7 +104,7 @@
     if (location.protocol !== "file:") {
       // Fall back only when no authoring API exists. A configured but missing folder is an actionable startup error.
       let available = false;
-      try { const response = await fetch("/__dialogue_editor/settings", { cache: "no-store" }); available = response.ok; } catch { /* Offline/static entry. */ }
+      try { await environment.request("settings"); available = true; } catch { /* Offline/static entry. */ }
       if (available) { await environment.loadFolder(); return; }
     }
     if (location.protocol === "file:") throw new Error("直接打开 HTML 时，浏览器不能自动读取范例 JSON。请在下方选择 examples/dialogue_debug.json，或双击“启动剧情编辑器.cmd”通过本地服务打开。");

@@ -10,7 +10,7 @@
   const ready = (async () => {
     manifest = await fetchJson(manifestUrl);
     if (manifest?.schemaVersion !== 1 || !manifest.dialogues || typeof manifest.dialogues !== "object" || Array.isArray(manifest.dialogues)) throw new Error("世界对话清单格式无效");
-    const loaded = {}, paths = new Set();
+    const loaded = Object.create(null), paths = new Set();
     for (const [id, file] of Object.entries(manifest.dialogues)) {
       if (typeof file !== "string" || !file || paths.has(file)) throw new Error(`世界对话 ${id} 文件路径无效或重复`);
       paths.add(file);

@@ -916,6 +916,7 @@ function resolveNodeEventEntry(node) {
   const candidates = (eventSet?.entries || []).filter((entry) => {
     if (!evaluateWorldCondition(entry.when)) return false;
     if (entry.kind !== "npc") return true;
+    if (!window.NpcDialogueData.get(entry.npcId)) return false;
     const assignedNodeId = getNpcLocationForToday(entry.npcId);
     return !assignedNodeId || assignedNodeId === node.id;
   });
@@ -1354,7 +1355,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
     battle = await window.BattleBridge.startBattle(enemyId, {
       locationLabel: getCurrentNode().label,
       playerHp: world.hp, playerMaxHp: world.maxHp,
-      encounter: options.encounter, items: { freshFlesh: world.inventory.freshFlesh || 0 },
+      encounter: options.encounter, items: world.inventory,
       cardInstances: world.deck.map((card) => ({ ...card })),
       openingDelay: options.openingDelay || 0,
       openingDamage: options.openingDamage || 0,
@@ -1379,10 +1380,15 @@ async function runBattle(enemyId, sourceId, options = {}) {
   }
   world.hp = battle.playerHp;
   for (const [itemId, count] of Object.entries(battle.itemsUsed || {})) removeItem(itemId, count);
+  if (battle.removedCardIds?.length) {
+    const removed = new Set(battle.removedCardIds);
+    world.deck = world.deck.filter((card) => !removed.has(card.instanceId));
+  }
   world.deck.forEach((card) => {
     const fatigue = battle.cardFatigue?.[card.instanceId];
     if (Number.isInteger(fatigue) && fatigue >= 0) card.fatigue = fatigue;
   });
+  for (const cardId of battle.addedCardIds || []) addCard(cardId);
   elsWorld.mapScreen.classList.remove("hidden");
   interactionLocked = false;
 

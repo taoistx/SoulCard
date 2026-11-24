@@ -1,5 +1,6 @@
 // Integration checks against the real battle module and WebGL stage.
 const assert = require("node:assert/strict");
+const swing = require("../battle-data/combatants/dungling.json").skills.find(({ id }) => id === "dungling_funeral_chime");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
 (async () => {
@@ -57,10 +58,10 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       await performCardPlay(copies[0]);
       return { returned: state.hand[0] === copies[0], untouched: state.discard[0] === copies[1], damage: before - state.enemy.hp };
     });
-    assert.deepEqual(clash, { returned: true, untouched: true, damage: 18 });
+    assert.deepEqual(clash, { returned: true, untouched: true, damage: 26 - swing.damage });
     const windowState = await page.evaluate(async () => {
       const chase = state.hand[0];
-      // Land the remaining two clashes against a known 8-damage attack.
+      // Land the remaining two clashes against Hu Luan Hui Ji.
       for (let i = 0; i < 2; i++) {
         state.enemy.intents[0].intentIndex = 1;
         state.enemy.intents[0].countdown = 1;
@@ -75,7 +76,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       return { remaining, cost, refill, frozen: state.enemy.intents[0].countdown === next, poise: state.enemy.poise };
     });
     assert.deepEqual(windowState, { remaining: 6, cost: 1, refill: 0, frozen: true, poise: 3 });
-    // 11 base damage * focus 2 * knowledge 1.15 => 26, minus 8 clash damage => 18, once.
+    // 11 base damage * focus 2 * knowledge 1.15 => 26, before clash damage.
     await finish();
     assert.equal(await page.evaluate(() => WorldGame.getState().deck[0].fatigue), 2);
     await start("dungling");
