@@ -18,7 +18,7 @@ function isWorldShopOpen() { return activeWorldShop !== null; }
 
 function canAccessWorldShop(shopId) {
   const shop = WORLD_SHOPS[shopId];
-  return Boolean(shop && isWorldActive() && world.hp > 0 && !v06EndingActive && !activeActionEvent
+  return Boolean(shop && (isWorldActive() || activeWorldScene) && world.hp > 0 && !v06EndingActive && !activeActionEvent
     && !getFlag("becameDung") && !getFlag(`${shop.npcId}Killed`) && world.currentNodeId === shop.nodeId);
 }
 
@@ -58,7 +58,8 @@ function closeWorldShop() {
   resetWorldShop();
   interactionLocked = false;
   renderWorld();
-  elsWorld.characterButton.focus();
+  if (activeWorldScene) refreshWorldSceneAfterOverlay();
+  else elsWorld.characterButton.focus();
 }
 
 function openWorldShop(shopId) {
@@ -71,6 +72,7 @@ function openWorldShop(shopId) {
   interactionLocked = true;
   document.querySelector("#shopFeedback").textContent = "";
   document.querySelector("#shopPanel").classList.remove("hidden");
+  if (activeWorldScene) elsWorld.game.inert = true;
   renderWorldShop();
   document.querySelector("#closeShopButton").focus();
   return true;

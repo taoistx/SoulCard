@@ -1,0 +1,274 @@
+import { createBattleStage } from "../battle-stage.js";
+
+const $ = (selector) => document.querySelector(selector);
+const api = "/__node_editor/battle_scenes";
+const preview = $("#preview");
+const reactions = [["ignore", "不可攻击"], ["neutral", "受伤后保持中立"], ["retaliate", "受伤后转为敌对"]];
+const interactions = [["none", "无"], ["npc", "NPC 对话"], ["world", "世界对话"]];
+let bundle, registry, revision, saved, sceneId, unitId, stage, drag;
+let revisionAvailable = false;
+let saving = false;
+
+function feedback(message, error = false) {
+  $("#feedback").textContent = message;
+  $("#feedback").classList.toggle("error", error);
+}
+
+function make(tag, text) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(text, action, selected) {
+  const node = make("button", text);
+  node.type = "button";
+  node.onclick = action;
+  if (selected !== undefined) node.setAttribute("aria-pressed", String(selected));
+  return node;
+}
+
+function scene() { return bundle.scenes.find((entry) => entry.id === sceneId); }
+function units() { const current = scene(); return current ? [...(current.enemy ? [current.enemy] : []), ...current.units] : []; }
+function unit() { return units().find((entry) => entry.id === unitId); }
+function nameOf(entry) { return registry.combatants[entry.combatantId]?.displayName || entry.combatantId; }
+
+function dirty() {
+  const modified = JSON.stringify(bundle) !== saved;
+  $("#save").disabled = !revisionAvailable || saving || !modified;
+  if (revisionAvailable) feedback(saving ? "正在保存" : modified ? "有未保存的修改" : "已保存");
+}
+
+function unique(prefix, entries) {
+  let index = 1;
+  while (entries.some((entry) => entry.id === `${prefix}${index}`)) index++;
+  return `${prefix}${index}`;
+}
+
+function selectUnit(id) {
+  unitId = id;
+  renderControls();
+  preview.querySelectorAll(".stage-label").forEach((label) => label.classList.toggle("selected", label.dataset.battleActor === id));
+}
+
+function bindInput(parent, label, value, onChange, options = {}) {
+  const wrap = make("label", label);
+  const input = make(options.choices ? "select" : "input");
+  if (options.choices) {
+    for (const [id, title] of options.choices) {
+      const option = make("option", title);
+      option.value = id;
+      input.append(option);
+    }
+  } else Object.assign(input, { type: "text", ...options });
+  input.value = value;
+  input.addEventListener("change", () => onChange(input.value, input));
+  wrap.append(input);
+  parent.append(wrap);
+  return input;
+}
+
+function setPosition(entry, point) {
+  const { minX, maxX, minZ, maxZ } = BattleSceneData.positionBounds(registry.combatants[entry.combatantId]?.group);
+  entry.position = {
+    x: Math.round(Math.max(minX, Math.min(maxX, point.x)) * 100) / 100,
+    z: Math.round(Math.max(minZ, Math.min(maxZ, point.z)) * 100) / 100,
+  };
+  stage?.moveActor(entry.id, entry.position);
+  for (const axis of ["x", "z"]) $("#position-" + axis).value = entry.position[axis];
+  dirty();
+}
+
+function renderControls() {
+  const current = scene(), selected = unit();
+  $("#scenes").replaceChildren(...bundle.scenes.map((entry) => button(entry.name, () => {
+    sceneId = entry.id;
+    unitId = null;
+    render();
+  }, entry.id === sceneId)));
+  $("#units").replaceChildren(...units().map((entry) => button(`${nameOf(entry)} · ${entry === current.enemy ? "敌对" : "中立"}`, () => selectUnit(entry.id), entry === selected)));
+  $("#addScene").disabled = false;
+  $("#addUnit").disabled = !current;
+  $("#addEnemy").disabled = !current || Boolean(current.enemy);
+  const inspector = $("#inspector");
+  inspector.replaceChildren();
+  if (!current) return;
+  const properties = make("div");
+  properties.className = "properties";
+  inspector.append(make("h2", "场景属性"), properties);
+  bindInput(properties, "场景 ID", current.id, () => {}, { readOnly: true });
+  bindInput(properties, "名称", current.name, (value) => { current.name = value.trim(); renderControls(); dirty(); });
+  const removeScene = button("删除场景", () => {
+    bundle.scenes = bundle.scenes.filter((entry) => entry !== current);
+    sceneId = bundle.scenes[0]?.id;
+    unitId = null;
+    render();
+  });
+  const attachedToMap = window.WORLD_MAP_BUNDLE?.map.nodes.some((node) => node.battleSceneId === current.id);
+  const attachedToEvents = Object.values(window.WORLD_EVENT_SET_BUNDLE?.eventSets || {}).some((set) =>
+    set.entries.some((entry) => entry.kind === "scene" && entry.battleSceneId === current.id));
+  const attached = attachedToMap || attachedToEvents;
+  removeScene.disabled = Boolean(attached);
+  properties.append(removeScene);
+  if (attached) properties.append(make("small", `${[attachedToMap && "地图节点", attachedToEvents && "事件集"].filter(Boolean).join("和")}仍在引用此场景。`));
+  if (!selected) return;
+  const isEnemy = current.enemy === selected;
+  const fields = make("div");
+  fields.className = "properties";
+  inspector.append(make("h2", "单位属性"), fields);
+  bindInput(fields, "单位 ID", selected.id, () => {}, { readOnly: true });
+  const choices = Object.values(registry.combatants).filter((config) => isEnemy ? config.combatEnabled : !config.group);
+  bindInput(fields, "角色", selected.combatantId, (id) => {
+    selected.combatantId = id;
+    if (isEnemy) selected.position = { x: 0, z: -4.25 };
+    render();
+  }, { choices: choices.map((config) => [config.id, config.displayName]) });
+  const coordinates = make("div");
+  coordinates.className = "unit-coords";
+  fields.append(coordinates);
+  const bounds = BattleSceneData.positionBounds(registry.combatants[selected.combatantId]?.group);
+  for (const axis of ["x", "z"]) {
+    const input = bindInput(coordinates, axis.toUpperCase(), selected.position[axis], (value, control) => {
+      if (value === "" || !Number.isFinite(Number(value))) { control.value = selected.position[axis]; return; }
+      setPosition(selected, { ...selected.position, [axis]: Number(value) });
+    }, { type: "number", step: ".01", min: bounds[axis === "x" ? "minX" : "minZ"], max: bounds[axis === "x" ? "maxX" : "maxZ"] });
+    input.id = "position-" + axis;
+  }
+  if (!isEnemy) {
+    bindInput(fields, "受击反应", selected.reaction, (reaction) => { selected.reaction = reaction; renderControls(); dirty(); }, { choices: reactions });
+    if (selected.reaction !== "ignore") {
+      const hp = bindInput(fields, "最大 HP", selected.maxHp ?? "", (value) => {
+        if (value === "") delete selected.maxHp;
+        else selected.maxHp = Number(value);
+        dirty();
+      }, { type: "number", step: "1", min: "1" });
+      hp.placeholder = String(registry.combatants[selected.combatantId]?.stats?.maxHp ?? "填写 HP");
+    }
+    bindInput(fields, "点击交互", selected.interaction.kind, (kind) => {
+      selected.interaction = kind === "none" ? { kind } : { kind, dialogueId: Object.keys(registry[kind])[0] || "" };
+      renderControls(); dirty();
+    }, { choices: interactions });
+    const { kind, dialogueId } = selected.interaction;
+    if (kind !== "none") bindInput(fields, "对话树", dialogueId, (id) => { selected.interaction.dialogueId = id; dirty(); }, {
+      choices: Object.entries(registry[kind]).map(([id, config]) => [id, `${config.name || config.title || id} · ${id}`]),
+    });
+  }
+  fields.append(button("移除单位", () => {
+    if (isEnemy) delete current.enemy;
+    else current.units = current.units.filter((entry) => entry !== selected);
+    unitId = null;
+    render();
+  }));
+}
+
+async function renderPreview() {
+  const host = make("div");
+  host.className = "stage";
+  stage?.dispose();
+  stage = null;
+  preview.replaceChildren(host);
+  const current = scene();
+  if (!current) return;
+  const enemy = current.enemy && registry.combatants[current.enemy.combatantId];
+  const group = enemy?.group;
+  const formation = group && window.GroupCombat.createEnemyGroup(group.unitCount, group.unitHp, group.damagePerUnit);
+  try {
+    const next = await createBattleStage(host, enemy, formation, current.units.map((entry) => ({ ...entry, hp: 1 })), {
+      authored: true, actorId: current.enemy?.id, position: current.enemy?.position,
+    });
+    if (host.parentNode !== preview) { next.dispose(); return; }
+    stage = next;
+    const labels = units().map((entry) => {
+      const label = make("span", nameOf(entry));
+      label.className = "stage-label";
+      label.dataset.battleActor = entry.id;
+      label.classList.toggle("selected", entry.id === unitId);
+      host.append(label);
+      return label;
+    });
+    stage.setLabels(labels);
+  } catch (error) {
+    if (host.parentNode === preview) feedback(`3D 预览无法启动：${error.message}`, true);
+  }
+}
+
+function render() { renderControls(); dirty(); void renderPreview(); }
+
+function addUnit(enemy) {
+  const current = scene();
+  const config = Object.values(registry.combatants).find((entry) => enemy ? entry.combatEnabled : !entry.group);
+  const entry = { id: unique(enemy ? "enemy" : "unit", units()), combatantId: config.id, position: { x: enemy ? 1 : -1, z: -4.25 } };
+  if (enemy) current.enemy = entry;
+  else current.units.push({ ...entry, reaction: "ignore", interaction: { kind: "none" } });
+  unitId = entry.id;
+  render();
+}
+
+$("#addScene").onclick = () => {
+  const entry = { id: unique("scene", bundle.scenes), name: "新战斗场景", units: [] };
+  bundle.scenes.push(entry);
+  sceneId = entry.id;
+  unitId = null;
+  render();
+};
+$("#addUnit").onclick = () => addUnit(false);
+$("#addEnemy").onclick = () => addUnit(true);
+$("#save").onclick = async () => {
+  const errors = BattleSceneData.validate(bundle, registry);
+  if (errors.length) { feedback(errors.join("；"), true); return; }
+  const payload = JSON.stringify({ bundle, revision });
+  const snapshot = JSON.stringify(bundle);
+  saving = true;
+  dirty();
+  try {
+    const response = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+    revision = result.revision;
+    saved = snapshot;
+    saving = false;
+    dirty();
+  } catch (error) {
+    saving = false;
+    dirty();
+    feedback(`保存失败：${error.message}`, true);
+  }
+};
+
+preview.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || drag) return;
+  const id = stage?.pickActor(event.clientX, event.clientY);
+  const point = stage?.groundPoint(event.clientX, event.clientY);
+  if (!id || !point) return;
+  selectUnit(id);
+  const entry = unit();
+  if (!entry) return;
+  drag = { id: event.pointerId, entry, x: entry.position.x - point.x, z: entry.position.z - point.z };
+  preview.setPointerCapture(event.pointerId);
+  preview.classList.add("dragging");
+});
+preview.addEventListener("pointermove", (event) => {
+  if (drag?.id !== event.pointerId) return;
+  const point = stage?.groundPoint(event.clientX, event.clientY);
+  if (point) setPosition(drag.entry, { x: point.x + drag.x, z: point.z + drag.z });
+});
+preview.addEventListener("lostpointercapture", () => { drag = null; preview.classList.remove("dragging"); });
+window.addEventListener("beforeunload", (event) => {
+  if (bundle && JSON.stringify(bundle) !== saved) { event.preventDefault(); event.returnValue = ""; }
+});
+
+try {
+  const [combatants, npc, world] = await Promise.all([BattleData.ready, NpcDialogueData.ready, WorldDialogueData.ready]);
+  registry = { combatants, npc, world };
+  const response = await fetch(api, { cache: "no-store" });
+  if (response.ok) {
+    ({ bundle, revision } = await response.json());
+    revisionAvailable = true;
+  } else {
+    bundle = await BattleSceneData.load();
+    feedback("预览模式 · 用启动战斗场景编辑器.cmd 打开可保存", true);
+  }
+  sceneId = bundle.scenes[0]?.id;
+  saved = JSON.stringify(bundle);
+  render();
+} catch (error) { feedback(`载入失败：${error.message}`, true); }

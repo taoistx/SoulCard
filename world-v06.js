@@ -417,6 +417,14 @@ function v06ChooseWasteCard(key) {
   return true;
 }
 
+function applyGenichiroDefeat() {
+  world.flags.genichiroLocation = null;
+  if (getFlag("genichiroProtectionLooted")) return;
+  addItem("oldMistWrap");
+  addItem("freshFlesh");
+  setFlag("genichiroProtectionLooted", true);
+}
+
 async function runV06NpcAction(npcId, action) {
   if (!v06NpcOptionEnabled(npcId, action)) return false;
   const f = world.flags;
@@ -444,8 +452,7 @@ async function runV06NpcAction(npcId, action) {
       const result = await runBattle("genichiro", "genichiro", { prepaid: v06NpcBattlePrepaid(action) });
       if (result) f.npcBattlePrepaidNode = null;
       if (!result || result.result !== "Win") return false;
-      f.genichiroLocation = null;
-      if (!f.genichiroProtectionLooted) { addItem("oldMistWrap"); addItem("freshFlesh"); f.genichiroProtectionLooted = true; }
+      applyGenichiroDefeat();
       showV06Site(getCurrentNode()); return true;
     }
     case "v06_winnie_teach": f.winnieSacrificeTaught = true; break;

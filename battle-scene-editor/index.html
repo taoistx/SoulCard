@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>战斗场景编辑器</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header>
+    <h1>战斗场景编辑器</h1>
+    <span id="feedback" role="status">正在加载</span>
+    <button id="save" type="button" disabled>保存场景</button>
+  </header>
+  <main>
+    <aside aria-label="场景和单位">
+      <div class="section-title"><h2>场景</h2><button id="addScene" type="button" disabled>新建</button></div>
+      <div id="scenes" class="choice-list"></div>
+      <div class="section-title"><h2>单位</h2><button id="addUnit" type="button" disabled>添加</button></div>
+      <button id="addEnemy" type="button" disabled>添加初始敌人</button>
+      <div id="units" class="choice-list"></div>
+    </aside>
+    <section class="viewport" aria-label="3D 场景预览">
+      <div id="preview"></div>
+      <p>拖拽单位调整站位 · X 为左右，Z 为远近</p>
+    </section>
+    <aside id="inspector" aria-label="属性"></aside>
+  </main>
+  <script src="../npc-dialogues.js"></script>
+  <script src="../npc-dialogue-loader.js"></script>
+  <script src="../world-dialogue-catalog.js"></script>
+  <script src="../world-dialogue-loader.js"></script>
+  <script src="../battle-data-loader.js"></script>
+  <script src="../battle-scene-data.js"></script>
+  <script src="../group-combat.js"></script>
+  <script src="../world-map.js"></script>
+  <script src="../world-events.js"></script>
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

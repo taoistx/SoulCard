@@ -1,6 +1,7 @@
 import * as THREE from "./vendor/three.module.js";
 
 const UNIT_ART = new Map([
+  ["eddie", "eddie"],
   ["thomas", "lucy"],
   ["dungling", "dungling"],
   ["dung_swarm", "dungling"],
@@ -87,7 +88,57 @@ function paintCreature(color, large = false) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.LinearFilter;
+  texture.userData.hitMask = ctx.getImageData(0, 0, canvas.width, canvas.height);
   return texture;
+}
+
+function makeSpriteOutline(sprite, pixelRatio) {
+  const outline = new THREE.Mesh(sprite.geometry, new THREE.ShaderMaterial({
+    uniforms: {
+      spriteMap: { value: sprite.material.map },
+      cutoff: { value: sprite.material.alphaTest },
+      thickness: { value: 2.25 * pixelRatio },
+      outlineColor: { value: new THREE.Color() },
+    },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 spriteUv;
+      void main() {
+        // Leave room for the edge even when the texture is cropped to the silhouette.
+        spriteUv = (uv - 0.5) * 1.24 + 0.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * 1.24, position.z, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D spriteMap;
+      uniform float cutoff;
+      uniform float thickness;
+      uniform vec3 outlineColor;
+      varying vec2 spriteUv;
+      float alphaAt(vec2 point) {
+        vec2 edge = min(point, 1.0 - point);
+        return step(0.0, min(edge.x, edge.y)) * texture2D(spriteMap, clamp(point, 0.0, 1.0)).a;
+      }
+      void main() {
+        vec2 delta = fwidth(spriteUv) * thickness;
+        vec2 diagonal = delta * 0.7071;
+        float nearby = max(alphaAt(spriteUv + vec2(delta.x, 0.0)), alphaAt(spriteUv - vec2(delta.x, 0.0)));
+        nearby = max(nearby, max(alphaAt(spriteUv + vec2(0.0, delta.y)), alphaAt(spriteUv - vec2(0.0, delta.y))));
+        nearby = max(nearby, max(alphaAt(spriteUv + diagonal), alphaAt(spriteUv - diagonal)));
+        diagonal.y = -diagonal.y;
+        nearby = max(nearby, max(alphaAt(spriteUv + diagonal), alphaAt(spriteUv - diagonal)));
+        float edge = smoothstep(cutoff, 0.65, nearby) * (1.0 - smoothstep(cutoff, 0.32, alphaAt(spriteUv)));
+        if (edge <= 0.0) discard;
+        gl_FragColor = vec4(outlineColor, edge);
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
+  outline.position.z = -.002;
+  sprite.add(outline);
+  return outline;
 }
 
 function makeShadow(scene, x, z, size) {
@@ -102,8 +153,10 @@ function makeShadow(scene, x, z, size) {
   return mesh;
 }
 
-export async function createBattleStage(container, config, group, participants = []) {
-  const artNames = new Set([config, ...participants].map((unit) => UNIT_ART.get(unit.id)).filter(Boolean));
+export async function createBattleStage(container, config, group, participants = [], options = {}) {
+  const primaryId = options.actorId || config?.id;
+  const anchor = options.position && { ...options.position };
+  const artNames = new Set([config, ...participants].filter(Boolean).map((unit) => UNIT_ART.get(unit.combatantId || unit.id)).filter(Boolean));
   const art = new Map(await Promise.all([...artNames].map(async (name) => [name, await loadUnitArt(name)])));
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -121,7 +174,7 @@ export async function createBattleStage(container, config, group, participants =
   sideLight.position.set(-3, 7, 3);
   scene.add(sideLight);
 
-  const paving = new THREE.TextureLoader().load("./assets/map-terrain/room-floor-v1.jpg");
+  const paving = new THREE.TextureLoader().load(new URL("./assets/map-terrain/room-floor-v1.jpg", import.meta.url).href);
   paving.wrapS = paving.wrapT = THREE.RepeatWrapping;
   paving.repeat.set(16, 16);
   paving.colorSpace = THREE.SRGBColorSpace;
@@ -150,6 +203,7 @@ export async function createBattleStage(container, config, group, participants =
     ruins.setMatrixAt(i, block.matrix);
   }
   scene.add(ruins);
+  const bandLines = [];
   if (group) {
     for (const [z, color] of [[-1.05, 0x595142], [-4.25, 0x4a5142], [-7.55, 0x404c42]]) {
       const line = new THREE.Mesh(
@@ -157,8 +211,9 @@ export async function createBattleStage(container, config, group, participants =
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .55, depthWrite: false }),
       );
       line.rotation.x = -Math.PI / 2;
-      line.position.set(0, .008, z);
+      line.position.set(anchor?.x || 0, .008, z + (anchor ? anchor.z + 4.25 : 0));
       scene.add(line);
+      bandLines.push({ line, z });
     }
   }
   for (let i = 0; i < 16; i++) {
@@ -173,34 +228,39 @@ export async function createBattleStage(container, config, group, participants =
     scene.add(stain);
   }
 
-  const primaryArt = art.get(UNIT_ART.get(config.id));
-  const texture = primaryArt || paintCreature(group ? "#697951" : "#786b65", !group);
+  const primaryArt = art.get(UNIT_ART.get(config?.id));
+  const texture = config && (primaryArt || paintCreature(group ? "#697951" : "#786b65", !group));
   const geometry = new THREE.PlaneGeometry(1, 1);
   const figures = new Map();
-  const initialUnits = group?.units || [{ id: 0, x: .55, y: 0, z: -3.55, hp: config.stats.maxHp, alive: true }];
+  const initialUnits = group?.units || (config ? [{ id: 0, x: .55, y: 0, z: -3.55, alive: true }] : []);
+  function primaryPosition(unit) {
+    if (!anchor) return unit;
+    return group ? { x: unit.x + anchor.x, z: unit.z + anchor.z + 4.25 } : anchor;
+  }
   for (const unit of initialUnits) {
+    const { x, z } = primaryPosition(unit);
     const height = group ? 1.74 : 2.85;
     const width = primaryArt ? height * texture.image.width / texture.image.height : group ? 1.28 : 2.06;
     const visual = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       map: texture, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
     }));
     visual.scale.set(width, height, 1);
-    visual.position.set(unit.x, height / 2, unit.z);
+    visual.position.set(x, height / 2, z);
     visual.lookAt(camera.position);
     visual.userData.unitId = unit.id;
     scene.add(visual);
-    const shadow = makeShadow(scene, unit.x, unit.z, group ? .62 : .98);
+    const shadow = makeShadow(scene, x, z, group ? .62 : .98);
     figures.set(unit.id, {
-      mesh: visual, shadow, height, homeX: unit.x, homeZ: unit.z,
-      targetX: unit.x, targetZ: unit.z, pinLean: 0, dead: false, deathProgress: 0, hitUntil: 0,
+      mesh: visual, shadow, height, homeX: x, homeZ: z,
+      targetX: x, targetZ: z, pinLean: 0, dead: false, deathProgress: 0, hitUntil: 0,
     });
   }
 
   const participantsOnStage = new Map();
-  for (const [index, actor] of participants.entries()) {
+  function addParticipant(actor, index = participantsOnStage.size) {
     const figure = new THREE.Group();
-    figure.position.set(-1.65 - index * 1.35, 0, -3.1);
-    const portrait = art.get(UNIT_ART.get(actor.id));
+    figure.position.set(actor.position?.x ?? -1.65 - index * 1.35, 0, actor.position?.z ?? -3.1);
+    const portrait = art.get(UNIT_ART.get(actor.combatantId || actor.id));
     if (portrait) {
       const height = 2.28;
       const width = height * portrait.image.width / portrait.image.height;
@@ -224,15 +284,19 @@ export async function createBattleStage(container, config, group, participants =
     for (const mesh of figure.children) mesh.userData.actorId = actor.id;
     scene.add(figure);
     participantsOnStage.set(actor, figure);
+    figure.rotation.y = Math.atan2(camera.position.x - figure.position.x, camera.position.z - figure.position.z);
   }
+  participants.forEach(addParticipant);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let pinnedFigure = null;
+  const participantPins = new Map();
 
   function updateParticipantPose(figure, blend) {
     const portrait = figure.userData.portrait;
     if (!portrait) return;
     const { sprite, shadow, width, height } = portrait;
-    portrait.fall = THREE.MathUtils.lerp(portrait.fall, Number(figure === pinnedFigure), blend);
+    const pinned = figure === pinnedFigure || [...participantPins.values()].includes(figure);
+    portrait.fall = THREE.MathUtils.lerp(portrait.fall, Number(pinned), blend);
     const angle = portrait.fall * (Math.PI / 2 - .06);
     sprite.rotation.z = angle;
     sprite.position.y = (height * Math.cos(angle) + width * Math.sin(angle)) / 2;
@@ -249,17 +313,22 @@ export async function createBattleStage(container, config, group, participants =
   function snapPinPose() {
     for (const figure of participantsOnStage.values()) updateParticipantPose(figure, 1);
     const visual = figures.get(0);
-    if (visual.dead) return;
+    if (!visual || visual.dead) return;
     const point = pinnedFigure ? pinPosition(visual) : { x: visual.homeX, z: visual.homeZ };
     visual.mesh.position.x = point.x;
     visual.mesh.position.z = point.z;
     visual.pinLean = Number(Boolean(pinnedFigure));
   }
 
-  function setSuppressedActor(actor, { immediate = false } = {}) {
-    if (group) return;
-    const previous = pinnedFigure;
+  function setSuppressedActor(actor, { immediate = false, sourceId = primaryId } = {}) {
     const figure = participantsOnStage.get(actor);
+    if (sourceId !== primaryId) {
+      if (figure) participantPins.set(sourceId, figure);
+      else participantPins.delete(sourceId);
+      return;
+    }
+    if (group || !config) return;
+    const previous = pinnedFigure;
     pinnedFigure = figure?.userData.portrait ? figure : null;
     if (previous && !pinnedFigure) settle();
     if ((previous || pinnedFigure) && (immediate || reducedMotion.matches)) snapPinPose();
@@ -300,8 +369,27 @@ export async function createBattleStage(container, config, group, participants =
       if (figure.visible) meshes.push(...figure.children.filter((mesh) => !mesh.userData.groundShadow));
     }
     const hit = raycaster.intersectObjects(meshes, false).find(hitsVisiblePixel);
-    return hit ? hit.object.userData.actorId || config.id : null;
+    return hit ? hit.object.userData.actorId || primaryId : null;
   }
+  let outlinedSprites = [];
+  function setActorOutline(actorId, color) {
+    for (const sprite of outlinedSprites) sprite.userData.outline.visible = false;
+    outlinedSprites = [];
+    if (!actorId || !color) return;
+    if (actorId === primaryId) {
+      outlinedSprites = [...figures.values()].filter((figure) => !figure.dead).map((figure) => figure.mesh);
+    } else {
+      const entry = [...participantsOnStage].find(([actor]) => actor.id === actorId);
+      const sprite = entry?.[1].userData.portrait?.sprite;
+      if (sprite) outlinedSprites.push(sprite);
+    }
+    for (const sprite of outlinedSprites) {
+      const outline = sprite.userData.outline ||= makeSpriteOutline(sprite, renderer.getPixelRatio());
+      outline.material.uniforms.outlineColor.value.set(color);
+      outline.visible = true;
+    }
+  }
+
   function participantPoint(actor) {
     const figure = participantsOnStage.get(actor);
     if (!figure) return null;
@@ -425,7 +513,7 @@ export async function createBattleStage(container, config, group, participants =
     if (front && !front.dead) {
       const { mesh } = front;
       const shoulder = (size.width < 560 ? 1.5 : .85) * front.pinLean;
-      positionLabel(config.id, mesh.position, mesh.position.y + mesh.scale.y / 2, Math.max(0, mesh.position.y - mesh.scale.y / 2), shoulder);
+      positionLabel(primaryId, mesh.position, mesh.position.y + mesh.scale.y / 2, Math.max(0, mesh.position.y - mesh.scale.y / 2), shoulder);
     }
     for (const [actor, figure] of participantsOnStage) {
       if (!figure.visible) continue;
@@ -450,19 +538,21 @@ export async function createBattleStage(container, config, group, participants =
     // Frame space for intents above the portraits and vitals below their feet.
     const compact = height < 280 || camera.aspect < 1.25;
     camera.lookAt(0, compact ? 1.25 : 1.45, -3.2);
-    const minHalfSpan = group ? .39 : primaryArt && participants.length ? .24 : .16;
+    const minHalfSpan = options.authored ? .55 : group ? .39 : primaryArt && participants.length ? .24 : .16;
     camera.fov = Math.max(compact ? 36 : 29, THREE.MathUtils.radToDeg(2 * Math.atan(minHalfSpan / camera.aspect)));
     const span = 2 * 10.5 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-    if (!group) {
+    if (config && !group && !anchor) {
       const primary = figures.get(0);
       primary.homeX = primary.targetX = participants.length ? Math.min(span * (compact ? .25 : .31), 4.6) : 0;
       if (!pinnedFigure) primary.mesh.position.x = primary.homeX;
     }
     let index = 0;
-    for (const figure of participantsOnStage.values()) {
+    for (const [actor, figure] of participantsOnStage) {
       if (figure.userData.groundItem) continue;
-      figure.position.x = span * (-.23 - (index % 3) * .10);
-      figure.position.z = -3.1 - Math.floor(index++ / 3) * 1.8;
+      if (!actor.position) {
+        figure.position.x = span * (-.23 - (index % 3) * .10);
+        figure.position.z = -3.1 - Math.floor(index++ / 3) * 1.8;
+      }
       figure.rotation.y = Math.atan2(camera.position.x - figure.position.x, camera.position.z - figure.position.z);
     }
     camera.updateProjectionMatrix();
@@ -502,6 +592,7 @@ export async function createBattleStage(container, config, group, participants =
       mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, point?.z ?? visual.targetZ, movement);
       visual.pinLean = THREE.MathUtils.lerp(visual.pinLean, Number(Boolean(pinning)), poseBlend);
       mesh.renderOrder = pinning ? 2 : 0;
+      if (mesh.userData.outline) mesh.userData.outline.renderOrder = mesh.renderOrder;
       shadow.position.x = mesh.position.x;
       shadow.position.z = mesh.position.z;
       if (visual.dead) {
@@ -562,18 +653,35 @@ export async function createBattleStage(container, config, group, participants =
   function kill(ids) {
     for (const id of ids) {
       const visual = figures.get(id);
-      if (visual) visual.dead = true;
+      if (!visual) continue;
+      visual.dead = true;
+      if (visual.mesh.userData.outline) visual.mesh.userData.outline.visible = false;
     }
   }
 
   function updateFormation() {
     for (const unit of living()) {
       const visual = figures.get(unit.id);
-      visual.homeX = unit.x;
-      visual.homeZ = unit.z;
-      visual.targetX = unit.x;
-      visual.targetZ = unit.z;
+      const { x, z } = primaryPosition(unit);
+      visual.homeX = visual.targetX = x;
+      visual.homeZ = visual.targetZ = z;
     }
+  }
+
+  function moveActor(id, point) {
+    if (id === primaryId && anchor) {
+      Object.assign(anchor, point);
+      updateFormation();
+      for (const visual of figures.values()) visual.mesh.position.set(visual.homeX, visual.mesh.position.y, visual.homeZ);
+      for (const { line, z } of bandLines) line.position.set(anchor.x, .008, z + anchor.z + 4.25);
+      return;
+    }
+    const entry = [...participantsOnStage].find(([actor]) => actor.id === id);
+    if (!entry) return;
+    const [actor, figure] = entry;
+    actor.position = { ...point };
+    figure.position.set(point.x, 0, point.z);
+    figure.rotation.y = Math.atan2(camera.position.x - point.x, camera.position.z - point.z);
   }
 
   function hit(ids) {
@@ -606,7 +714,7 @@ export async function createBattleStage(container, config, group, participants =
     labels.clear();
     paving.dispose();
     ruins.dispose();
-    for (const map of new Set([texture, ...art.values()])) map.dispose();
+    for (const map of new Set([texture, ...art.values()])) map?.dispose();
     const geometries = new Set();
     const materials = new Set();
     scene.traverse((object) => {
@@ -618,9 +726,10 @@ export async function createBattleStage(container, config, group, participants =
     for (const entry of geometries) entry.dispose();
     for (const entry of materials) entry.dispose();
     renderer.dispose();
+    renderer.forceContextLoss();
     speech.remove();
     renderer.domElement.remove();
   }
 
-  return { telegraph, strike, settle, hit, kill, updateFormation, collapse, getEnemyScreenPoint, participantPoint, pickActor, groundPoint, addItemActor, setLabels, setSpeech, setSuppressedActor, dispose };
+  return { telegraph, strike, settle, hit, kill, updateFormation, collapse, getEnemyScreenPoint, participantPoint, pickActor, setActorOutline, groundPoint, moveActor, addParticipant, addItemActor, setLabels, setSpeech, setSuppressedActor, dispose };
 }

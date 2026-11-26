@@ -197,7 +197,7 @@ kbd { padding: 2px 5px; border: 1px solid #59564d; background: #20201d; color: #
 .world-modal, .character-panel, .shop-panel {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 51;
   display: grid;
   place-items: center;
   padding: 24px;

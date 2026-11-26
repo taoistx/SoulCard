@@ -18,7 +18,10 @@ test("the starting mudflat reveals Eddie's camp, which reveals both battle nodes
   assert.deepEqual(Array.from(map.edges, ({ from, to }) => [from, to]),
     [["start", "eddie"], ["eddie", "node"], ["eddie", "swarm_test"]]);
   const [start, camp, crossroads, swarmNode] = map.nodes;
-  assert.equal(start.label, "初始泥滩");
+  assert.equal(start.label, "坠落处");
+  const campScene = json("battle-scenes/scenes.json").scenes.find((scene) => scene.id === camp.battleSceneId);
+  assert.equal(campScene.units[0].interaction.dialogueId, "eddie");
+  assert.equal(campScene.units[0].reaction, "retaliate");
   assert.equal(sets[start.eventSetId].entries[0].dialogueId, "beginPoint");
   const [eddie] = sets[camp.eventSetId].entries;
   assert.equal(sets[camp.eventSetId].entries.length, 1);

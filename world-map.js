@@ -49,6 +49,14 @@ window.WORLD_MAP_BUNDLE = {
         "y": 180,
         "eventSetId": "swarmTestEncounter",
         "description": "六只粪怪盘踞在浅滩上。前往后直接进入群战：贴身 1 只、近距 2 只、远距 3 只。"
+      },
+      {
+        "id": "node2",
+        "label": "测试节点",
+        "icon": "?",
+        "x": 116,
+        "y": 377,
+        "eventSetId": "eddieMeeting"
       }
     ],
     "edges": [
@@ -63,6 +71,10 @@ window.WORLD_MAP_BUNDLE = {
       {
         "to": "swarm_test",
         "from": "eddie"
+      },
+      {
+        "from": "start",
+        "to": "node2"
       }
     ]
   }

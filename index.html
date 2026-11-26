@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
     <link rel="stylesheet" href="styles.css?v=point-crawl-20260920-1" />
-    <link rel="stylesheet" href="battle-ui.css?v=hand-overlap" />
+    <link rel="stylesheet" href="battle-ui.css?v=exit-layout" />
   </head>
   <body>
     <main id="game" class="game" aria-label="余烬刻度战斗界面">
@@ -40,7 +40,6 @@
         </div>
         <header class="battle-header">
           <div class="battle-location"><span>余烬刻度</span><h1 id="battleLocation">遭遇战</h1></div>
-          <button id="escapeBattleButton" class="battle-exit" type="button">主动脱战</button>
         </header>
         <div id="battleActors" aria-label="战场单位"></div>
         <div class="field-feedback">
@@ -51,25 +50,36 @@
         <section id="battleStory" class="battle-story" aria-label="战场剧情" hidden>
           <div id="battleStoryText" role="status" tabindex="0"></div>
         </section>
-        <section class="battle-timeline" aria-label="行动时间轴，当前刻度及未来八刻">
-          <div id="timeline" class="turn-strip"></div>
-          <div id="timelineTooltip" class="timeline-tooltip" role="tooltip" hidden></div>
-          <output id="timelineHint" class="timeline-hint" aria-live="polite"></output>
-        </section>
-        <section class="battle-hand" aria-label="手牌区域">
-          <div id="hand" class="hand"></div>
-        </section>
-        <section class="battle-commands" aria-label="牌组行动">
-          <button id="innateButton" class="command-innate hidden" type="button"><span id="innateIcon" aria-hidden="true"></span> <b id="innateName"></b> <small id="innateCooldown"></small></button>
-          <button id="refillButton" class="command-refill" type="button"><span aria-hidden="true">↻</span> 补牌 <small>1</small></button>
-          <div class="battle-items">
-            <button id="battleItems" type="button" aria-controls="battleItemMenu" aria-expanded="false">使用道具</button>
-            <div id="battleItemMenu" class="battle-item-menu hidden" aria-label="战斗道具">
-              <span id="battleItemsEmpty" hidden>没有可用道具</span>
-            </div>
+        <footer class="battle-hud-dock">
+          <button id="toggleBattleHud" class="battle-hud-toggle" type="button" aria-controls="battleHud" aria-expanded="true" aria-label="收起时间轴和手牌">
+            <span aria-hidden="true"></span>
+          </button>
+          <div class="battle-exit-controls">
+            <button id="escapeBattleButton" class="battle-exit" type="button" aria-describedby="battleExitStatus">离开</button>
+            <output id="battleExitStatus" class="battle-exit-status" role="status"></output>
           </div>
-          <div class="deck-counts">牌库 <b id="deckCount">0</b> · 弃牌 <b id="discardCount">0</b></div>
-        </section>
+          <div id="battleHud" class="battle-hud">
+            <section id="battleTimeline" class="battle-timeline" aria-label="行动时间轴，当前刻度及未来八刻">
+              <div id="timeline" class="turn-strip"></div>
+              <div id="timelineTooltip" class="timeline-tooltip" role="tooltip" hidden></div>
+              <output id="timelineHint" class="timeline-hint" aria-live="polite"></output>
+            </section>
+            <section id="battleHand" class="battle-hand" aria-label="手牌区域">
+              <div id="hand" class="hand"></div>
+            </section>
+            <section id="battleCommands" class="battle-commands" aria-label="牌组行动">
+              <button id="innateButton" class="command-innate hidden" type="button"><span id="innateIcon" aria-hidden="true"></span> <b id="innateName"></b> <small id="innateCooldown"></small></button>
+              <button id="refillButton" class="command-refill" type="button"><span aria-hidden="true">↻</span> 补牌 <small>1</small></button>
+              <div class="battle-items">
+                <button id="battleItems" type="button" aria-controls="battleItemMenu" aria-expanded="false">使用道具</button>
+                <div id="battleItemMenu" class="battle-item-menu hidden" aria-label="战斗道具">
+                  <span id="battleItemsEmpty" hidden>没有可用道具</span>
+                </div>
+              </div>
+              <div class="deck-counts">牌库 <b id="deckCount">0</b> · 弃牌 <b id="discardCount">0</b></div>
+            </section>
+          </div>
+        </footer>
       </div>
 
       <div id="dragHint" class="drag-hint" aria-live="polite"></div>
@@ -165,53 +175,54 @@
         <span><i class="legend-poi"></i>锁定通路</span>
         <span>World Flags <strong id="flagCount">0</strong></span>
       </footer>
+    </section>
 
-      <section id="worldModal" class="world-modal hidden" role="dialog" aria-modal="true" aria-labelledby="worldModalTitle">
-        <div class="world-modal-card">
-          <p id="worldModalKicker" class="eyebrow">交互</p>
-          <h3 id="worldModalTitle">地点</h3>
-          <div id="worldModalBody" class="world-modal-body"></div>
-          <div id="worldModalOptions" class="world-modal-options"></div>
-        </div>
-      </section>
+    <section id="worldModal" class="world-modal hidden" role="dialog" aria-modal="true" aria-labelledby="worldModalTitle">
+      <div class="world-modal-card">
+        <p id="worldModalKicker" class="eyebrow">交互</p>
+        <h3 id="worldModalTitle">地点</h3>
+        <div id="worldModalBody" class="world-modal-body"></div>
+        <div id="worldModalOptions" class="world-modal-options"></div>
+      </div>
+    </section>
 
-      <section id="shopPanel" class="shop-panel hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle" aria-describedby="shopRules">
-        <div class="shop-card">
-          <header class="shop-header">
-            <div><p id="shopDay" class="eyebrow"></p><h3 id="shopTitle">艾迪的货摊</h3><p>拿用得上的东西，换一段好走的路。</p></div>
-            <button id="closeShopButton" type="button">离开商店 <small>Esc</small></button>
-          </header>
-          <div class="shop-wallet"><span>你的交换材料</span><div id="shopBalances"></div></div>
-          <div class="shop-layout">
-            <div><h4 class="shop-section-title">货物与服务</h4><div id="shopOffers" class="shop-offers"></div></div>
-            <section class="shop-detail" aria-labelledby="shopOfferName">
-              <p id="shopOfferCategory" class="eyebrow"></p><h4 id="shopOfferName"></h4>
-              <p id="shopOfferDescription"></p><p id="shopOfferDelivery" class="shop-delivery"></p>
-              <div class="shop-checkout"><span>兑换所需</span><strong id="shopOfferPrice"></strong><p id="shopOfferBalance"></p><button id="shopExchangeButton" type="button">确认兑换</button></div>
-            </section>
-          </div>
-          <p id="shopFeedback" class="shop-feedback" role="status" aria-live="polite"></p>
-          <p id="shopRules" class="shop-rules">以物易物 · 交易不消耗体力，不推进天数。装备款式随长休更换；装备兑换额度本局共一次，制作与营地服务也各限一次。</p>
+    <section id="shopPanel" class="shop-panel hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle" aria-describedby="shopRules">
+      <div class="shop-card">
+        <header class="shop-header">
+          <div><p id="shopDay" class="eyebrow"></p><h3 id="shopTitle">艾迪的货摊</h3><p>拿用得上的东西，换一段好走的路。</p></div>
+          <button id="closeShopButton" type="button">离开商店 <small>Esc</small></button>
+        </header>
+        <div class="shop-wallet"><span>你的交换材料</span><div id="shopBalances"></div></div>
+        <div class="shop-layout">
+          <div><h4 class="shop-section-title">货物与服务</h4><div id="shopOffers" class="shop-offers"></div></div>
+          <section class="shop-detail" aria-labelledby="shopOfferName">
+            <p id="shopOfferCategory" class="eyebrow"></p><h4 id="shopOfferName"></h4>
+            <p id="shopOfferDescription"></p><p id="shopOfferDelivery" class="shop-delivery"></p>
+            <div class="shop-checkout"><span>兑换所需</span><strong id="shopOfferPrice"></strong><p id="shopOfferBalance"></p><button id="shopExchangeButton" type="button">确认兑换</button></div>
+          </section>
         </div>
-      </section>
+        <p id="shopFeedback" class="shop-feedback" role="status" aria-live="polite"></p>
+        <p id="shopRules" class="shop-rules">以物易物 · 交易不消耗体力，不推进天数。装备款式随长休更换；装备兑换额度本局共一次，制作与营地服务也各限一次。</p>
+      </div>
+    </section>
 
-      <section id="characterPanel" class="character-panel hidden" role="dialog" aria-modal="true" aria-label="身体与背包">
-        <div class="character-card">
-          <header><div><p class="eyebrow">Character Sheet</p><h3>你的身体</h3></div><button id="closeCharacterButton" type="button">关闭</button></header>
-          <p id="humanSynergy" class="human-synergy"></p>
-          <div id="bodySlots" class="body-slots"></div>
-          <h4>背包</h4>
-          <div id="inventoryList" class="inventory-list"></div>
-          <h4>牌组与内化</h4>
-          <div id="deckSummary" class="deck-summary"></div>
-        </div>
-      </section>
+    <section id="characterPanel" class="character-panel hidden" role="dialog" aria-modal="true" aria-label="身体与背包">
+      <div class="character-card">
+        <header><div><p class="eyebrow">Character Sheet</p><h3>你的身体</h3></div><button id="closeCharacterButton" type="button">关闭</button></header>
+        <p id="humanSynergy" class="human-synergy"></p>
+        <div id="bodySlots" class="body-slots"></div>
+        <h4>背包</h4>
+        <div id="inventoryList" class="inventory-list"></div>
+        <h4>牌组与内化</h4>
+        <div id="deckSummary" class="deck-summary"></div>
+      </div>
     </section>
 
     <script src="deck-config.js"></script>
     <script src="npc-dialogues.js?v=json-dialogue-2"></script>
     <script src="npc-dialogue-loader.js?v=json-dialogue-2"></script>
     <script src="battle-data-loader.js"></script>
+    <script src="battle-scene-data.js"></script>
     <script src="battle-field.js"></script>
     <script src="group-combat.js"></script>
     <script src="card-instances.js"></script>

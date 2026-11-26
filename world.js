@@ -40,12 +40,13 @@ function validateWorldConfiguration(mapBundle, eventBundle) {
       if (typeof entry?.id !== "string" || !entry.id) errors.push(`${field} 缺少 id`);
       if (entryIds.has(entry?.id)) errors.push(`${field} id 重复：${entry.id}`);
       entryIds.add(entry?.id);
-      if (!["npc", "dialogue", "battle", "action"].includes(entry?.kind)) errors.push(`${field} kind 无效`);
+      if (!["npc", "dialogue", "battle", "action", "scene"].includes(entry?.kind)) errors.push(`${field} kind 无效`);
       if (!Number.isFinite(entry?.weight) || entry.weight <= 0) errors.push(`${field} weight 必须大于 0`);
       if (entry?.kind === "npc" && typeof entry.npcId !== "string") errors.push(`${field} 缺少 npcId`);
       if (entry?.kind === "dialogue" && (typeof entry.dialogueId !== "string" || !entry.dialogueId)) errors.push(`${field} 引用了未知世界对话`);
       if (entry?.kind === "battle" && typeof entry.enemyId !== "string") errors.push(`${field} 缺少 enemyId`);
       if (entry?.kind === "action" && typeof entry.actionEventId !== "string") errors.push(`${field} 缺少 actionEventId`);
+      if (entry?.kind === "scene" && (typeof entry.battleSceneId !== "string" || !entry.battleSceneId.trim())) errors.push(`${field} 缺少 battleSceneId`);
       validateConditionConfig(entry?.when, `${field}.when`, errors);
     });
   });
@@ -60,6 +61,7 @@ function validateWorldConfiguration(mapBundle, eventBundle) {
     if (!Number.isFinite(node?.y) || node.y < 0) errors.push(`节点 ${node?.id || "(空)"} y 必须大于等于 0`);
     if (typeof node?.eventSetId !== "string" || !eventSetIds.has(node.eventSetId)) errors.push(`节点 ${node?.id || "(空)"} 引用了未知事件集`);
     if (node?.revealFlag !== undefined && (typeof node.revealFlag !== "string" || !node.revealFlag.trim())) errors.push(`节点 ${node.id} revealFlag 无效`);
+    if (node?.battleSceneId !== undefined && (typeof node.battleSceneId !== "string" || !node.battleSceneId.trim())) errors.push(`节点 ${node.id} battleSceneId 无效`);
     if (node?.fog !== undefined && typeof node.fog !== "boolean") errors.push(`节点 ${node.id} fog 必须是布尔值`);
   });
   if (!nodeIds.has(map.startNodeId)) errors.push("startNodeId 必须指向现有节点");
@@ -241,7 +243,22 @@ let currentTarget = null;
 let interactionLocked = false;
 let activeActionEvent = null;
 let worldModalDismissible = true;
-const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, window.BattleData.ready, window.ActionEventData.ready]).then(async () => {
+let battleScenes = new Map();
+let activeWorldScene = null;
+const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, window.BattleData.ready, window.ActionEventData.ready]).then(async ([npc, worldDialogues, combatants]) => {
+  const sceneEntries = Object.values(WORLD_EVENT_SETS).flatMap((set) => set.entries.filter((entry) => entry.kind === "scene"));
+  if (sceneEntries.length || WORLD_NODES.some((node) => node.battleSceneId)) {
+    const bundle = await window.BattleSceneData.load();
+    const errors = window.BattleSceneData.validate(bundle, { combatants, npc, world: worldDialogues });
+    if (errors.length) throw new Error(errors.join("；"));
+    battleScenes = new Map(bundle.scenes.map((scene) => [scene.id, scene]));
+    for (const node of WORLD_NODES) {
+      if (node.battleSceneId && !battleScenes.has(node.battleSceneId)) throw new Error(`节点 ${node.id} 引用了未知战斗场景 ${node.battleSceneId}`);
+    }
+    for (const entry of sceneEntries) {
+      if (!battleScenes.has(entry.battleSceneId)) throw new Error(`事件元素 ${entry.id} 引用了未知战斗场景 ${entry.battleSceneId}`);
+    }
+  }
   const mapEventSetIds = new Set(WORLD_NODES.map((node) => node.eventSetId));
   const mapActionEventIds = new Set();
   for (const setId of mapEventSetIds) {
@@ -283,6 +300,7 @@ function createInitialWorld() {
     nextCardInstance: deck.length + 1,
     knowledge: {},
     eventStates: {},
+    battleScenes: {},
     threats: {},
     innateCardId: null,
     stamina: MAX_STAMINA,
@@ -415,10 +433,17 @@ function isEventEntryResolved(entry, node = null) {
   return false;
 }
 
+function isBattleSceneResolved(node, sceneId) {
+  const enemy = battleScenes.get(sceneId)?.enemy;
+  return Boolean(enemy && world.battleScenes[node.id]?.[sceneId]?.[enemy.id] === 0);
+}
+
 function isNodeResolved(node) {
+  if (node?.battleSceneId) return isBattleSceneResolved(node, node.battleSceneId);
   const entryId = world.dailyEventRolls[node?.id];
   const set = WORLD_EVENT_SETS[node?.eventSetId];
   const entry = set?.entries?.find((item) => item.id === entryId) || (set?.entries?.length === 1 ? set.entries[0] : null);
+  if (entry?.kind === "scene") return isBattleSceneResolved(node, entry.battleSceneId);
   return isEventEntryResolved(entry, node);
 }
 
@@ -466,7 +491,7 @@ function renderWorld() {
   elsWorld.flagCount.textContent = Object.keys(world.flags).length;
   currentTarget = getCurrentNode();
   elsWorld.prompt.classList.toggle("hidden", !currentTarget || isOverlayOpen());
-  if (currentTarget) elsWorld.prompt.querySelector("span").textContent = `调查${currentTarget.label}`;
+  if (currentTarget) elsWorld.prompt.querySelector("span").textContent = `${currentTarget.battleSceneId ? "进入" : "调查"}${currentTarget.label}`;
   elsWorld.mapHint.textContent = `${currentTarget?.fog ? "迷雾中：仅显示当前位置及已揭示的直接父、子节点 · " : ""}拖动空白处查看地图 · 点击节点移动 · E 调查 · L 长休`;
   if (!elsWorld.characterPanel.classList.contains("hidden")) renderCharacterPanel();
 }
@@ -534,6 +559,7 @@ function handleNodeClick(nodeId) {
   if (suppressMapClick) return;
   if (nodeId === world.currentNodeId) {
     const node = getCurrentNode();
+    if (node.battleSceneId) return;
     if (node.eventSetId === "eddieMeeting" || (nodeId === "node" && v06UsesSiteEntry(node))) {
       interactWithCurrentNode();
     }
@@ -568,6 +594,7 @@ function moveAcrossWorldEdge(toId) {
   v06OnMove(fromId, toId, damage);
   renderWorld(); focusCameraOnNode(node);
   if (world.hp <= 0) { v06ShowDeath("terrain"); return false; }
+  if (node.battleSceneId && !firstVisit) return true;
   if (firstVisit || getNodeThreat(toId) || (toId === "node" && v06UsesSiteEntry(node) && crossroadsMonsterPresent())) {
     triggerNodeEvent(node, { arrivalPaid: firstVisit });
     return false;
@@ -584,6 +611,7 @@ function closeWorldModal() {
   elsWorld.modal.classList.add("hidden");
   interactionLocked = false;
   renderWorld();
+  if (activeWorldScene) queueMicrotask(refreshWorldSceneAfterOverlay);
 }
 
 function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true, showLeaveOption = true }) {
@@ -597,7 +625,9 @@ function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, 
   if (bodyText === null) elsWorld.modalBody.innerHTML = body;
   else elsWorld.modalBody.textContent = bodyText;
   elsWorld.modalOptions.innerHTML = "";
-  const resolvedOptions = allowClose && showLeaveOption ? [...options, { label: "离开", hint: "返回地图", close: true }] : options;
+  const resolvedOptions = allowClose && showLeaveOption ? [...options, activeWorldScene
+    ? { label: "关闭", hint: "回到现场", close: true }
+    : { label: "离开", hint: "返回地图", close: true }] : options;
   let optionSelected = false;
   resolvedOptions.forEach((option) => {
     const button = document.createElement("button");
@@ -616,6 +646,10 @@ function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, 
     elsWorld.modalOptions.appendChild(button);
   });
   elsWorld.modal.classList.remove("hidden");
+  if (activeWorldScene) {
+    elsWorld.game.inert = true;
+    elsWorld.modalOptions.querySelector("button:enabled")?.focus();
+  }
 }
 
 function openCharacterPanel() {
@@ -935,11 +969,13 @@ function runWorldDialogue(dialogueId, node) {
 }
 
 function triggerNodeEvent(node, { arrivalPaid = false } = {}) {
+  if (node.battleSceneId) return enterWorldScene(node, node.battleSceneId, arrivalPaid);
   if (v06UsesSiteEntry(node)) return showV06Site(node, arrivalPaid);
   if (getNodeThreat(node.id)) return runNodeThreat(node, arrivalPaid);
   if (getFlag("thomasStayed") && world.eventStates.thomasCrossroads?.nodeId === node.id) return showNpcDialogue("thomas");
   const entry = resolveNodeEventEntry(node);
   if (!entry) return showNoEvent(node);
+  if (entry.kind === "scene") return enterWorldScene(node, entry.battleSceneId, arrivalPaid);
   if (entry.kind === "action" && SLICE_EVENT_IDS.has(entry.actionEventId) && showSliceRevisit(entry.actionEventId)) return;
   if (isEventEntryResolved(entry, node)) {
     showWorldDialogue("world_status", "resolved", { location: node, eventId: entry.actionEventId });
@@ -1336,7 +1372,7 @@ function showChurch() { showWorldDialogue("church"); }
 function showStartNode() { showWorldDialogue("start"); }
 
 function interactWithCurrentNode() {
-  if (world.hp <= 0 || getFlag("becameDung") || v06EndingActive) return;
+  if (!isWorldActive() || activeWorldScene || world.hp <= 0 || getFlag("becameDung") || v06EndingActive) return;
   const node = getCurrentNode();
   if (!node || interactionLocked || !isNodeAvailable(node)) return;
   return triggerNodeEvent(node);
@@ -1353,6 +1389,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
   let battle;
   try {
     battle = await window.BattleBridge.startBattle(enemyId, {
+      engageScene: Boolean(activeWorldScene), sceneActorId: activeWorldScene?.actorId,
       locationLabel: getCurrentNode().label,
       playerHp: world.hp, playerMaxHp: world.maxHp,
       encounter: options.encounter, items: world.inventory,
@@ -1365,7 +1402,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
     console.error(`无法开始战斗：${enemyId}`, error);
     if (!prepaid) world.stamina = Math.min(world.maxStamina, world.stamina + 1);
     interactionLocked = false;
-    elsWorld.mapScreen.classList.remove("hidden");
+    if (!activeWorldScene) elsWorld.mapScreen.classList.remove("hidden");
     renderWorld();
     showWorldModal({
       kicker: "配置错误 · 战斗未开始",
@@ -1377,6 +1414,11 @@ async function runBattle(enemyId, sourceId, options = {}) {
         : "角色配置缺失或格式不正确。世界状态没有发生变化，请检查控制台中的具体错误。",
     });
     return false;
+  }
+  if (battle.sceneHandled) {
+    if (battle.result === "Win") applyBattleVictory(sourceId);
+    options.onResult?.(battle);
+    return battle;
   }
   world.hp = battle.playerHp;
   for (const [itemId, count] of Object.entries(battle.itemsUsed || {})) removeItem(itemId, count);
@@ -1392,24 +1434,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
   elsWorld.mapScreen.classList.remove("hidden");
   interactionLocked = false;
 
-  if (battle.result === "Win") {
-    world.battlesWon++;
-    if (sourceId === "eddie") {
-      setFlag("eddieKilled", true);
-      addItem(getDailyStock());
-      addItem("oldKey");
-      addItem("freshFlesh", 2);
-    } else if (sourceId === "bell") {
-      setFlag("bellKilled", true);
-      addItem("freshFlesh");
-    } else if (sourceId === "gate") {
-      setFlag("guardKilled", true);
-      setFlag("bridgeOpened", true);
-      addItem("shield");
-    } else {
-      setFlag(`${sourceId}Killed`, true);
-    }
-  }
+  if (battle.result === "Win") applyBattleVictory(sourceId);
 
   options.onResult?.(battle);
   renderWorld();
@@ -1420,6 +1445,115 @@ async function runBattle(enemyId, sourceId, options = {}) {
     showWorldModal({ kicker: "战斗结果 · Escape", title: "敌人还在", body: "你保住了命，但损失的 HP 和战斗消耗的体力不会恢复，地图对象也没有消失。" });
   }
   return battle;
+}
+
+function applyBattleVictory(sourceId) {
+  world.battlesWon++;
+  applyDefeatRewards(sourceId);
+}
+
+function applyDefeatRewards(sourceId) {
+  if (sourceId === "eddie") {
+    if (getFlag("eddieKilled")) return;
+    setFlag("eddieKilled", true);
+    addItem(getDailyStock());
+    addItem("oldKey");
+    addItem("freshFlesh", 2);
+  } else if (sourceId === "bell") {
+    if (getFlag("bellKilled")) return;
+    setFlag("bellKilled", true);
+    addItem("freshFlesh");
+  } else if (sourceId === "gate") {
+    setFlag("guardKilled", true);
+    setFlag("bridgeOpened", true);
+    addItem("shield");
+  } else {
+    setFlag(`${sourceId}Killed`, true);
+  }
+}
+
+function refreshWorldSceneAfterOverlay() {
+  if (!activeWorldScene) return;
+  const overlayOpen = isOverlayOpen();
+  elsWorld.game.inert = overlayOpen;
+  if (overlayOpen) return;
+  window.BattleBridge.refreshScenePlayer();
+  const unit = document.querySelector(`[data-battle-actor="${CSS.escape(activeWorldScene.actorId || "")}"] .unit-status`);
+  if (unit) unit.focus({ preventScroll: true });
+}
+
+function sceneNpcPresent(unit, nodeId) {
+  if (unit.interaction.kind !== "npc") return true;
+  const npcId = unit.interaction.dialogueId;
+  const location = getNpcLocationForToday(npcId);
+  return !getFlag(`${npcId}Killed`) && (!location || location === nodeId);
+}
+
+function checkpointWorldScene(session, result) {
+  world.hp = result.playerHp;
+  world.deck = result.deck;
+  for (const [id, count] of Object.entries(result.itemsUsed)) removeItem(id, count);
+  if (result.won) world.battlesWon++;
+  for (const actor of result.units) {
+    const firstDefeat = actor.hp === 0 && session.saved[actor.id] !== 0;
+    session.saved[actor.id] = actor.hp;
+    const unit = session.units.get(actor.id);
+    if (firstDefeat && !actor.namedBattle && unit?.interaction?.kind === "npc") {
+      const npcId = unit.interaction.dialogueId;
+      applyDefeatRewards(npcId);
+      if (npcId === "genichiro") applyGenichiroDefeat();
+    }
+  }
+  renderWorld();
+}
+
+async function enterWorldScene(node, sceneId, arrivalPaid) {
+  if (activeWorldScene) return;
+  const scene = battleScenes.get(sceneId);
+  if (!scene) return;
+  const saved = (world.battleScenes[node.id] ||= {})[scene.id] ||= {};
+  const enemy = scene.enemy && saved[scene.enemy.id] !== 0 ? { ...scene.enemy, hp: saved[scene.enemy.id] } : null;
+  if (enemy && !arrivalPaid && !canSpendStamina()) {
+    return showWorldModal({ title: "无法进入战斗", bodyText: "战斗需要 1 点体力。可以长休恢复体力。" });
+  }
+  const spent = enemy && !arrivalPaid;
+  if (spent) spendStamina();
+  const units = scene.units.filter((unit) => saved[unit.id] !== 0 && sceneNpcPresent(unit, node.id));
+  const session = { saved, units: new Map(units.map((unit) => [unit.id, unit])), actorId: null };
+  activeWorldScene = session;
+  interactionLocked = true;
+  let result;
+  try {
+    result = await window.BattleBridge.startBattle(enemy?.combatantId || null, {
+      locationLabel: node.label, playerHp: world.hp, playerMaxHp: world.maxHp,
+      items: world.inventory, cardInstances: world.deck,
+      scene: {
+        enemy, units: units.map((unit) => ({ ...unit, hp: saved[unit.id] })),
+        readPlayer: () => ({ hp: world.hp, maxHp: world.maxHp, items: world.inventory, deck: world.deck }),
+        damageMultiplier: (id) => world.knowledge.dungLore && ["dungling", "dung_swarm"].includes(id) ? 1.15 : 1,
+        isOverlayOpen, onCheckpoint: (checkpoint) => checkpointWorldScene(session, checkpoint),
+        onInteract: (unit) => {
+          if (activeWorldScene !== session || isOverlayOpen() || !sceneNpcPresent(unit, node.id)) return;
+          session.actorId = unit.id;
+          const { kind, dialogueId } = unit.interaction;
+          if (kind === "npc" && assignNpcLocationForToday(dialogueId, node.id)) showNpcDialogue(dialogueId);
+          if (kind === "world") showWorldDialogue(dialogueId, null, { location: node });
+        },
+      },
+    });
+  } catch (error) {
+    if (spent) world.stamina = Math.min(world.maxStamina, world.stamina + 1);
+    console.error("无法进入战斗场景", error);
+    showWorldModal({ title: "无法进入场景", bodyText: error.message });
+  } finally {
+    activeWorldScene = null;
+    elsWorld.game.inert = false;
+    interactionLocked = isOverlayOpen();
+    elsWorld.mapScreen.classList.remove("hidden");
+    renderWorld();
+  }
+  if (result?.result === "Lose") showWorldDialogue("ending_battle");
+  else if (result) elsWorld.mapSvg.focus();
 }
 
 function getCombatModifiersForBattle() {
@@ -1555,7 +1689,7 @@ elsWorld.mapSvg.addEventListener("pointerup", finishMapDrag);
 elsWorld.mapSvg.addEventListener("pointercancel", finishMapDrag);
 
 document.addEventListener("keydown", (event) => {
-  if (!isWorldActive()) return;
+  if (!isWorldActive() && !activeWorldScene) return;
   if (activeActionEvent) { if (event.key === "Escape") event.preventDefault(); return; }
   if (event.key === "Escape") {
     if (isWorldShopOpen()) closeWorldShop();
@@ -1563,7 +1697,7 @@ document.addEventListener("keydown", (event) => {
     else if (!worldDataError && worldModalDismissible && !elsWorld.modal.classList.contains("hidden")) closeWorldModal();
     return;
   }
-  if (isOverlayOpen()) return;
+  if (!isWorldActive() || isOverlayOpen()) return;
   if (event.key === "i" || event.key === "I") {
     event.preventDefault();
     openCharacterPanel();

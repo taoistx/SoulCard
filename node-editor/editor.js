@@ -40,6 +40,8 @@ let linkDrag = null;
 let edgeClickTimer = null;
 let nodeClipboard = null;
 const eventSets = window.WORLD_EVENT_SET_BUNDLE?.eventSets || {};
+let battleScenes = [];
+let battleSceneLoadError = null;
 
 function normalizeBundle(source) {
   const next = clone(source || {});
@@ -397,8 +399,9 @@ function renderNodeList() {
   map.nodes.forEach((node) => {
     const button = h("button", selectedNodeId === node.id && selectedEdgeIndex === null ? "active" : "");
     button.type = "button";
-    const eventName = eventSets[node.eventSetId]?.name || node.eventSetId || "未绑定";
-    button.append(h("span", "", node.label), h("small", "", `${node.fog ? "迷雾 · " : ""}${node.revealFlag ? "隐藏 · " : ""}${eventName}`));
+    const scene = battleScenes.find(({ id }) => id === node.battleSceneId);
+    const entry = node.battleSceneId ? `场景 · ${scene?.name || node.battleSceneId}` : eventSets[node.eventSetId]?.name || node.eventSetId || "未绑定";
+    button.append(h("span", "", node.label), h("small", "", `${node.fog ? "迷雾 · " : ""}${node.revealFlag ? "隐藏 · " : ""}${entry}`));
     button.addEventListener("click", () => { selectedNodeId = node.id; selectedEdgeIndex = null; renderAll(); });
     els.nodeList.appendChild(button);
   });
@@ -432,7 +435,14 @@ function renderNodeInspector() {
   els.inspector.appendChild(h("h3", "", node.label));
   const fields = h("div", "field-grid");
   fields.append(makeInput("节点 ID", node.id, (value) => renameNode(node.id, value)), makeInput("显示名", node.label, (value) => mutate(() => { node.label = value; })));
-  fields.append(makeInput("图标", node.icon, (value) => mutate(() => { node.icon = value || "?"; })), makeSelect("事件集", node.eventSetId, Object.entries(eventSets).map(([id, set]) => [id, `${set.name} · ${id}`]), (value) => mutate(() => { node.eventSetId = value; })));
+  fields.append(makeInput("图标", node.icon, (value) => mutate(() => { node.icon = value || "?"; })));
+  const sceneChoices = [["", "由事件集决定"], ...battleScenes.map(({ id, name }) => [id, `${name} · ${id}`])];
+  if (node.battleSceneId && !battleScenes.some(({ id }) => id === node.battleSceneId)) sceneChoices.push([node.battleSceneId, `未找到 · ${node.battleSceneId}`]);
+  fields.append(makeSelect("战斗场景 ID", node.battleSceneId || "", sceneChoices, (value) => mutate(() => {
+    if (value) node.battleSceneId = value;
+    else delete node.battleSceneId;
+  }), { wide: true }));
+  fields.append(makeSelect(node.battleSceneId ? "备用事件集（解除场景绑定后使用）" : "事件集", node.eventSetId, Object.entries(eventSets).map(([id, set]) => [id, `${set.name} · ${id}`]), (value) => mutate(() => { node.eventSetId = value; }), { wide: true }));
   fields.append(makeInput("X（向右）", node.x, (value) => mutate(() => { node.x = Math.max(0, value || 0); }), { type: "number" }), makeInput("Y（向上）", node.y, (value) => mutate(() => { node.y = Math.max(0, value || 0); }), { type: "number" }));
   fields.appendChild(makeInput("描述", node.description || "", (value) => mutate(() => { if (value) node.description = value; else delete node.description; }), { multiline: true, rows: 3, wide: true }));
   els.inspector.appendChild(fields);
@@ -555,6 +565,7 @@ function validationResult() {
     if (!node.label) errors.push(`节点 ${node.id} 缺少显示名`);
     if (!Number.isFinite(node.x) || node.x < 0 || !Number.isFinite(node.y) || node.y < 0) errors.push(`节点 ${node.id} 坐标必须为非负数`);
     if (!eventSets[node.eventSetId]) errors.push(`节点 ${node.id} 引用了未知事件集：${node.eventSetId || "(空)"}`);
+    if (node.battleSceneId && !battleScenes.some(({ id }) => id === node.battleSceneId)) errors.push(battleSceneLoadError || `节点 ${node.id} 引用了未知战斗场景：${node.battleSceneId}`);
     if (node.revealFlag !== undefined && !String(node.revealFlag).trim()) errors.push(`节点 ${node.id} 的揭示 Flag 为空`);
     if (node.fog !== undefined && typeof node.fog !== "boolean") errors.push(`节点 ${node.id} 的迷雾属性 fog 必须是布尔值`);
     if (node.id !== map.startNodeId && !map.edges.some((edge) => edge.to === node.id)) warnings.push(`节点 ${node.id} 没有父节点，运行时不可见`);
@@ -589,7 +600,7 @@ async function exportWorldMap() {
     const response = await fetch("/__node_editor/save_world_map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source }) });
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`);
     cleanSnapshot = snapshot(); updateHistoryUi(); showFeedback("已保存 world-map.js");
-  } catch (error) { showFeedback("保存失败：请通过启动节点编辑器.cmd 打开", true); console.error(error); }
+  } catch (error) { showFeedback(`保存失败：${error.message}`, true); console.error(error); }
 }
 
 function zoomAt(nextZoom, clientX, clientY) {
@@ -667,3 +678,17 @@ document.addEventListener("keydown", (event) => {
 window.addEventListener("beforeunload", (event) => { if (snapshot() !== cleanSnapshot) { event.preventDefault(); event.returnValue = ""; } });
 
 initialize();
+async function refreshBattleScenes() {
+  try {
+    battleScenes = (await window.BattleSceneData.load()).scenes;
+    battleSceneLoadError = null;
+  } catch (error) {
+    battleSceneLoadError = error.message;
+  }
+  if (bundle) {
+    renderNodeList();
+    renderInspector();
+  }
+}
+refreshBattleScenes();
+window.addEventListener("focus", refreshBattleScenes);

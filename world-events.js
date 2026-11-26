@@ -31,10 +31,10 @@ window.WORLD_EVENT_SET_BUNDLE = {
       "name": "渔夫艾迪",
       "entries": [
         {
-          "id": "eddie",
-          "kind": "npc",
-          "npcId": "eddie",
-          "weight": 1
+          "id": "eddieCamp",
+          "kind": "scene",
+          "weight": 1,
+          "battleSceneId": "eddieCamp"
         }
       ]
     },

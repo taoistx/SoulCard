@@ -1,0 +1,108 @@
+const assert = require("node:assert/strict");
+
+(async () => {
+  const { page, browser, errors, fresh, move } = await require("./sediment-browser.cjs")();
+  const origin = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
+  const api = new URL("/__node_editor/battle_scenes", origin);
+  const current = await (await fetch(api)).json();
+  const save = (bundle, revision = current.revision) => fetch(api, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bundle, revision }),
+  });
+  try {
+    assert.ok(current.revision);
+    const removed = await save({ ...current.bundle, scenes: current.bundle.scenes.filter((scene) => scene.id !== "eddieCamp") });
+    assert.equal(removed.status, 400);
+    assert.match((await removed.json()).error, /eddieCamp/);
+    const invalid = structuredClone(current.bundle);
+    invalid.scenes.find((scene) => scene.id === "eddieCamp").units[0].position.x = 800;
+    assert.equal((await save(invalid)).status, 400);
+    assert.equal((await save(current.bundle, "stale")).status, 409);
+    assert.deepEqual(await (await fetch(api)).json(), current);
+
+    // Exercise the isolated editor round trip while keeping the checked-in sample intact.
+    let stored = structuredClone(current.bundle), writes = 0;
+    await page.route("**/__node_editor/battle_scenes", async (route) => {
+      if (route.request().method() === "POST") {
+        const posted = route.request().postDataJSON();
+        assert.equal(posted.revision, "editor-" + writes);
+        stored = posted.bundle;
+        writes++;
+        return route.fulfill({ json: { revision: "editor-" + writes } });
+      }
+      return route.fulfill({ json: { bundle: stored, revision: "editor-" + writes } });
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(new URL("/battle-scene-editor/index.html", origin).href);
+    await page.waitForSelector("#preview canvas");
+    await page.locator("#units button").filter({ hasText: "打捞者 艾迪" }).click();
+    const x = page.locator("#position-x");
+    assert.equal(await x.inputValue(), "0");
+    const canvas = await page.locator("#preview canvas").boundingBox();
+    await page.mouse.move(canvas.x + canvas.width * .5, canvas.y + canvas.height * .53);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + canvas.width * .58, canvas.y + canvas.height * .55, { steps: 8 });
+    await page.mouse.up();
+    assert.notEqual(await x.inputValue(), "0");
+    await x.fill("1.25");
+    await x.press("Tab");
+    const z = await page.locator("#position-z").inputValue();
+    await page.locator("#save").click();
+    await page.waitForFunction(() => document.querySelector("#feedback").textContent === "已保存");
+    assert.deepEqual(stored.scenes[0].units[0].position, { x: 1.25, z: Number(z) });
+    await page.reload();
+    await page.locator("#units button").filter({ hasText: "打捞者 艾迪" }).click();
+    assert.equal(await x.inputValue(), "1.25");
+    assert.equal(await page.getByRole("button", { name: "删除场景" }).isDisabled(), true);
+
+    await page.goto(new URL("/node-editor/index.html", origin).href);
+    await page.locator("#nodeList button").filter({ hasText: "岸台营地" }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll("select option")].some((option) => option.value === "eddieCamp"));
+    assert.equal(await page.locator('select:has(option[value="eddieCamp"])').inputValue(), "eddieCamp");
+    for (const name of ["index.html", "events.html"]) {
+      await page.goto(new URL("/node-editor/" + name, origin).href);
+      assert.equal(await page.locator("header nav a").count(), 2);
+      assert.equal(await page.locator('a[href*="battle-scene-editor"], a[href*="npc-editor"], a[href*="action-event-editor"]').count(), 0);
+    }
+
+    await page.locator("#eventSetList button").filter({ hasText: "eddieMeeting" }).click();
+    assert.equal(await page.locator("#addNpcButton, #addActionButton").count(), 0);
+    await page.locator("#addSceneButton").click();
+    assert.equal(await page.locator('#inspector select').first().inputValue(), "scene");
+    assert.equal(await page.locator('#inspector select:has(option[value="eddieCamp"])').inputValue(), "");
+    await page.locator("#undoButton").click();
+    await page.locator("#eventEntryList button").filter({ hasText: "旧版 NPC 对话" }).click();
+    const kind = page.locator("#inspector select").first();
+    assert.deepEqual(await kind.locator("option:enabled").evaluateAll((options) => options.map((option) => option.value)), ["scene", "dialogue", "battle"]);
+    await kind.selectOption("scene");
+    await page.locator('#inspector select:has(option[value="eddieCamp"])').selectOption("eddieCamp");
+    let exportedEvents;
+    await page.route("**/__node_editor/save_world_events", async (route) => {
+      exportedEvents = route.request().postDataJSON().source;
+      await route.fulfill({ json: { ok: true } });
+    });
+    await page.locator("#saveButton").click();
+    await page.waitForFunction(() => document.querySelector("#dirtyState").textContent === "已保存");
+    const entry = JSON.parse(exportedEvents.match(/window\.WORLD_EVENT_SET_BUNDLE\s*=\s*(\{[\s\S]*\});/)[1]).eventSets.eddieMeeting.entries[0];
+    assert.deepEqual(entry, { id: "eddie", kind: "scene", weight: 1, battleSceneId: "eddieCamp" });
+
+    // Exercise the exported event-set reference without a direct node binding.
+    await page.route(/\/world-map\.js(?:\?|$)/, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: `${await response.text()}\ndelete window.WORLD_MAP_BUNDLE.map.nodes.find(node => node.id === "eddie").battleSceneId;` });
+    });
+    await page.route(/\/world-events\.js(?:\?|$)/, (route) => route.fulfill({ contentType: "text/javascript", body: exportedEvents }));
+    await fresh();
+    await move("eddie");
+    await page.waitForFunction(() => activeBattle?.scene && state.active);
+    await page.locator('[data-battle-actor="eddie"] .unit-status').click();
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
+    await page.keyboard.press("Escape");
+    await page.locator("#escapeBattleButton").click();
+    await page.waitForSelector("#mapScreen:not(.hidden)");
+    await page.keyboard.press("e");
+    await page.waitForFunction(() => activeBattle?.scene && state.active);
+    await page.locator('[data-battle-actor="eddie"] .unit-status').waitFor();
+    assert.deepEqual(errors, []);
+    console.log("PASS 3D editing, map binding, event-set scene export and runtime entry");
+  } finally { await browser.close(); }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

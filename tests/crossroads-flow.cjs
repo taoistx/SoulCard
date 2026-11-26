@@ -7,7 +7,15 @@ const pounceWindup = require("../battle-data/combatants/dungling.json").skills.f
   const actor = (id) => page.locator(`[data-battle-actor="${id}"]`);
   const escape = page.locator("#escapeBattleButton");
   const dialogueOptions = () => page.locator("#worldModalOptions button > span").allTextContents();
-  const leaveEddie = () => button(/离开$/).click();
+  async function talkEddie() {
+    await page.waitForFunction(() => activeBattle?.scene && state.active);
+    await actor("eddie").locator(".unit-status").click();
+  }
+  async function leaveEddie() {
+    if (await page.locator("#worldModal").isVisible()) await button(/离开$/).click();
+    await escape.click();
+    await page.waitForSelector("#mapScreen:not(.hidden)");
+  }
   const idle = () => page.waitForFunction(() => !processingActions);
   const roster = () => page.evaluate(() => ({
     tick: state.node, monster: state.enemy.hp, target: state.enemy.targetId, player: state.player.hp,
@@ -35,6 +43,7 @@ const pounceWindup = require("../battle-data/combatants/dungling.json").skills.f
     assert.equal((await snapshot()).currentNodeId, "start");
     assert.deepEqual(await page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId)), ["start", "eddie"]);
     await move("eddie");
+    await talkEddie();
     assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
     assert.deepEqual(await dialogueOptions(), [
       "你是谁？", "这里是哪？", "怎样能离开这个鬼地方？", "你在这里做什么？", "你知道我身上这些斑纹是怎么回事吗？", "离开",
@@ -44,12 +53,13 @@ const pounceWindup = require("../battle-data/combatants/dungling.json").skills.f
     assert.deepEqual(await dialogueOptions(), ["返回"]);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#worldModal").isVisible(), false);
-    await move("eddie");
+    await talkEddie();
     await button("你在这里做什么？").click();
     await button(/返回$/).click();
     await button("交易").click();
     assert.equal(await page.locator("#shopPanel").isVisible(), true);
     await page.click("#closeShopButton");
+    await leaveEddie();
     // Fix draws and skill rolls after the guaranteed opening pounce.
     await page.evaluate(() => {
       Math.random = () => .999;
@@ -151,6 +161,7 @@ const pounceWindup = require("../battle-data/combatants/dungling.json").skills.f
     await move("eddie");
     assert.equal((await snapshot()).stamina, won.stamina);
     await page.keyboard.press("e");
+    await talkEddie();
     assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
     await leaveEddie();
     assert.equal(await page.locator("#worldModal").isVisible(), false);

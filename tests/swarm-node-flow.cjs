@@ -15,10 +15,13 @@ const beginPoint = require("../npc-dialogues/beginPoint.json");
     await page.keyboard.press("Escape");
 
     await move("eddie");
+    await page.waitForFunction(() => activeBattle?.scene && state.active);
+    await page.locator('[data-battle-actor="eddie"] .unit-status').click();
     assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
     assert.equal((await snapshot()).stamina, spawn.stamina - 1);
     assert.deepEqual(await visibleNodes(), ["start", "eddie", "node", "swarm_test"]);
     await page.keyboard.press("Escape");
+    await page.locator("#escapeBattleButton").click();
     await move("start");
     const before = await snapshot();
     assert.equal(before.stamina, spawn.stamina - 1);

@@ -2,7 +2,7 @@
 
 (() => {
   const SCHEMA_VERSION = 1;
-  const MANIFEST_URL = new URL("battle-data/manifest.json", document.baseURI);
+  const MANIFEST_URL = new URL("battle-data/manifest.json", document.currentScript.src);
   let registry = null;
   let loadError = null;
 
