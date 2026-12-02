@@ -3,27 +3,6 @@
 const $ = (selector) => document.querySelector(selector);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const CARD_LIBRARY = {
-  quick: { id: "quick", name: "短促刺击", type: "attack", label: "暴力", cost: 1, icon: "╱", text: "造成 <strong>6</strong> 点伤害。", damage: 6, speed: "迅捷" },
-  thrust: { id: "thrust", name: "穿甲突刺", type: "attack", label: "暴力", cost: 2, icon: "ϟ", text: "造成 <strong>12</strong> 点伤害。", damage: 12, speed: "标准" },
-  heavy: { id: "heavy", name: "葬仪重斩", type: "attack", label: "暴力", cost: 4, icon: "†", text: "造成 <strong>36</strong> 点伤害。", damage: 36, speed: "迟缓" },
-  guard: { id: "guard", name: "灰钢架势", type: "defense", label: "执念", cost: 1, icon: "◇", text: "获得 <strong>12</strong> 点格挡值，抵消受到的伤害。选择补充手牌时，格挡值全部清零。", block: 12, speed: "架势" },
-//   evade: { id: "evade", name: "鸦步", type: "defense", label: "身法 · 即时", cost: 1, icon: "⌁", text: "弃 <strong>1</strong> 张手牌，闪避下一次攻击。无牌可弃则失败。", evade: true, discardCost: 1, immediate: true, speed: "即时" },
-//   parry: { id: "parry", name: "听钟辨刃", type: "technique", label: "伎俩 · 即时", cost: 2, icon: "⌖", text: "弃 <strong>1</strong> 张手牌，招架下一次攻击并反击 <strong>13</strong> 点。无牌可弃则失败。", parry: true, discardCost: 1, immediate: true, speed: "反制" },
-  delay: { id: "delay", name: "割裂时序", type: "ritual", label: "秘仪", cost: 1, icon: "◴", text: "结算时令目标意图延后 <strong>2</strong> 节点。", delay: 2, speed: "操时" },
-  bleed: { id: "bleed", name: "刻血", type: "ritual", label: "秘仪", cost: 3, icon: "♢", text: "造成 <strong>2</strong> 点伤害；随后 4 个节点各造成 6 点。", damage: 2, bleed: 4, speed: "持续" },
-  focus: { id: "focus", name: "观察", type: "technique", label: "伎俩 · 即时", cost: 1, icon: "⊙", text: "下一张暴力牌伤害提高 <strong>50%</strong>。", outOfCombatText: "放入交互卡槽，观察目标、发现线索。具体结果取决于场景。", focus: .5, immediate: true, speed: "蓄势" },
-  mend: { id: "mend", name: "饮下残露", type: "restoration", label: "恢复", cost: 3, icon: "♜", text: "结算时恢复 <strong>13</strong> 点生命。", heal: 13, speed: "迟缓" },
-  adjust: { id: "adjust", name: "调整", type: "technique", label: "伎俩 · 即时", cost: 1, icon: "↺", text: "抽 <strong>2</strong> 张牌。", draw: 2, speed: "调息" },
-  adjustStance: { id: "adjustStance", name: "快速换架", type: "technique", label: "伎俩 · 即时", cost: 0, icon: "↻", text: "弃 <strong>1</strong> 张手牌，抽 <strong>2</strong> 张牌。", discardCost: 1, draw: 2, immediate: true, speed: "调息" },
-  feint: { id: "feint", name: "佯攻", type: "technique", label: "伎俩 · 即时", cost: 1, icon: "◌", text: "指定一张暴力牌，其消耗刻度 <strong>-2</strong>，打出后恢复。", feint: 2, immediate: true, speed: "诱敌" },
-  recoverStance: { id: "recoverStance", name: "收势", type: "technique", label: "伎俩 · 即时", cost: 1, icon: "⌒", text: "如果上一张打出的牌是暴力牌，抽 <strong>1</strong> 张牌。", drawIfPreviousAttack: 1, immediate: true, speed: "回锋" },
-  preRead: { id: "preRead", name: "预读", type: "technique", label: "伎俩 · 即时", cost: 1, icon: "☉", text: "查看牌堆顶 <strong>3</strong> 张，选择 <strong>1</strong> 张加入手牌，其余放回。", scry: 3, immediate: true, speed: "观测" },
-  chase: { id: "chase", name: "追击", type: "attack", label: "暴力", cost: 1, icon: "⌁", text: "造成 <strong>10</strong> 点伤害。若拼刀胜出，该卡自动抽回手牌。", damage: 10, returnOnClashWin: true, speed: "追击" },
-  sweep: { id: "sweep", name: "横扫", type: "attack", label: "暴力", cost: 1, icon: "≋", text: "最近的 <strong>3</strong> 只粪怪各受 <strong>3</strong> 点伤害；不溢出。", spreadDamage: 3, spreadTargets: 3, speed: "群攻" },
-  humusSpore: { id: "humusSpore", name: "腐殖孢子", type: "status", label: "寄生", cost: 1, icon: "✣", text: "打出无效果，并从牌组移除此副本。", speed: "消散", removeOnPlay: true },
-};
-
 const BATTLE_ITEMS = {
   freshFlesh: { name: "新鲜血肉", icon: "🥩", cost: 1, heal: 10 },
 };
@@ -35,6 +14,9 @@ let pendingBattleResult = null;
 let battleStartPending = false;
 
 function getBattleIntents(actor = state?.enemy) {
+  if (actor?.npcModelId) {
+    return activeBattle.combatants[actor.combatantId].skills.filter((skill) => actor.skillIds.includes(skill.id));
+  }
   return actor?.combatant?.skills || activeBattle?.config?.skills || [];
 }
 
@@ -409,11 +391,15 @@ function makeSceneActor(unit) {
   const config = activeBattle.combatants[unit.combatantId];
   const maxHp = unit.maxHp ?? config.stats?.maxHp ?? 1;
   return {
-    id: unit.id, combatantId: config.id, name: config.displayName, combatant: config,
+    id: unit.id, combatantId: config.id, name: unit.name ?? config.displayName, combatant: config,
     hp: Math.min(unit.hp ?? maxHp, maxHp), maxHp, position: unit.position, stance: "neutral",
     block: 0, bleedTicks: 0, poise: config.stats?.poise, breakRemaining: 0, intents: [],
     sceneUnit: unit, sceneUntargetable: unit.reaction === "ignore",
     acceptsFlesh: unit.reaction !== "ignore" && config.id === "dungling",
+    ...(unit.npcModelId ? {
+      npcModelId: unit.npcModelId, skillIds: [...unit.skillIds], cardInstances: structuredClone(unit.cardInstances),
+      canEatFlesh: unit.canEatFlesh, supportBuildsTrust: unit.supportBuildsTrust,
+    } : {}),
   };
 }
 
@@ -466,6 +452,7 @@ function resetState() {
     ensureEnemyIntentQueue();
   }
   state.node = activeBattle.encounter?.node || 0;
+  if (scene) syncSceneNpcStances(scene);
   state.selection = null;
   state.itemMenu = false;
   ensureInsightWindowsThrough(state.node + 16);
@@ -1707,6 +1694,7 @@ function landBattleItem(itemId, target, ground) {
   } else {
     const healed = Math.min(BATTLE_ITEMS[itemId].heal, target.maxHp - target.hp);
     target.hp += healed;
+    if (healed) recordBattleNpcHp(target, "battle_item");
     playStatusVfx("heal", target);
     addLog(`${target.name}食用新鲜血肉，恢复 ${healed} 点生命。`, "good");
   }
@@ -1819,8 +1807,7 @@ function suppressionSources(target) {
 }
 
 function interruptFlee(actor) {
-  if (!actor?.fleeWindup) return;
-  const index = actor.intents.findIndex((entry) => entry.action === "flee");
+  const index = actor?.intents.findIndex((entry) => entry.action === "flee" && (entry.windup ?? actor.fleeWindup) > 0);
   if (index >= 0) [actor.interruptedFlee] = actor.intents.splice(index, 1);
 }
 
@@ -1848,7 +1835,8 @@ function releaseSuppression({ fromAttack = false, resumeIntents = true } = {}, e
   enemy.intents.length = 0;
   if (target?.interruptedFlee && !suppressionCost(target)) {
     if (BattleField.present(target)) {
-      target.intents.unshift({ ...target.interruptedFlee, countdown: target.fleeWindup });
+      const flee = target.interruptedFlee;
+      target.intents.unshift({ ...flee, countdown: flee.windup ?? target.fleeWindup });
     }
     delete target.interruptedFlee;
   }
@@ -2273,6 +2261,7 @@ function resolveCard(card, options = {}) {
   if (card.heal) {
     const healed = Math.min(card.heal, target.maxHp - target.hp);
     target.hp += healed;
+    if (healed) recordBattleNpcHp(target, "battle_heal");
     if (healed && target.supportBuildsTrust && target.stance === "neutral") target.stance = "friendly";
     playStatusVfx("heal", target);
     addLog(`残露缝合${target.name}的伤口，恢复 ${healed} 点生命。`, "good");
@@ -2285,8 +2274,13 @@ function resolveCard(card, options = {}) {
   }
 }
 
+function recordBattleNpcHp(actor, source) {
+  if (actor.npcModelId) (actor.npcHpChanges ||= []).push({ hp: actor.hp, source, node: state.node });
+}
+
 function damageParticipant(target, amount, sourceName, fromPlayer = false) {
   const dealt = BattleField.hit(target, amount);
+  if (dealt) recordBattleNpcHp(target, "battle_damage");
   addLog(sourceName + "命中" + target.name + "，造成 " + dealt + " 点伤害。", dealt ? "damage" : "good");
   if (target.hp === 0) {
     if (dealt && fromPlayer && target === crossroadsLucy()) showStory("lucyKilled");
@@ -2540,6 +2534,7 @@ function damageEnemy(amount, dramatic = true, options = {}, enemy = state.enemy)
   const hadTolerance = !bypassTolerance && enemy.tolerance > 0;
   const previousBuffer = enemy.bufferedDamage || 0;
   amount = BattleField.hit(enemy, amount, { bypassTolerance });
+  if (amount) recordBattleNpcHp(enemy, "battle_damage");
   if (enemy === state.enemy) {
     battleStage?.hit([0]);
     if (enemy.hp <= 0) battleStage?.kill([0]);
@@ -2690,10 +2685,36 @@ function finishBattle(outcome) {
   setTimeout(() => els.endOverlay.classList.add("visible"), result === "Escape" ? 120 : 700);
 }
 
+function syncSceneNpcStances(scene) {
+  for (const actor of state.actors) {
+    const stance = scene.readNpcStance?.(actor.sceneUnit);
+    if (!Object.hasOwn(STANCE_LABELS, stance) || stance === "self" || actor.dialogueStance === stance || !BattleField.present(actor)) continue;
+    actor.dialogueStance = stance;
+    if (stance === "hostile") {
+      actor.sceneUntargetable = false;
+      turnAgainstPlayer(actor);
+    } else {
+      actor.stance = stance;
+      actor.targetId = null;
+      actor.intents.length = 0;
+      actor.sceneUntargetable = actor.sceneUnit.reaction === "ignore";
+    }
+  }
+}
+
 function syncScenePlayer() {
   const scene = activeBattle?.scene;
   if (!scene || processingActions) return;
   const player = scene.readPlayer();
+  syncSceneNpcStances(scene);
+  for (const actor of state.actors) {
+    if (!actor.npcModelId || !scene.readNpc) continue;
+    const npc = scene.readNpc(actor.npcModelId);
+    actor.hp = npc.hp;
+    actor.maxHp = npc.maxHp;
+    actor.skillIds = npc.skillIds;
+    actor.cardInstances = npc.cardInstances;
+  }
   state.player.maxHp = player.maxHp;
   state.player.hp = Math.min(player.hp, player.maxHp);
   state.innateCardId = getCombatModifiers().innateCardId || null;
@@ -2737,8 +2758,10 @@ function checkpointScene(outcome) {
     itemsUsed: { ...activeBattle.itemsUsed },
     units: state.actors.filter((actor) => actor.sceneUnit).map((actor) => ({
       id: actor.id, hp: Math.max(0, actor.hp), namedBattle: Boolean(actor.namedSceneBattle),
+      ...(actor.npcModelId ? { cardInstances: actor.cardInstances, npcHpChanges: actor.npcHpChanges } : {}),
     })),
   });
+  for (const actor of state.actors) delete actor.npcHpChanges;
   activeBattle.itemsUsed = {};
   activeBattle.addedSpores.clear();
   activeBattle.removedCards.clear();
@@ -2758,6 +2781,7 @@ function engageSceneCombatant(enemyId, options) {
   syncScenePlayer();
   const candidates = state.actors.filter((actor) => actor.combatantId === enemyId && BattleField.present(actor));
   let actor = candidates.find((unit) => unit.id === options.sceneActorId) || candidates[0];
+  if (actor?.npcModelId && !getBattleIntents(actor).length) throw new Error("该 NPC 当前没有可用战斗技能");
   if (!actor) {
     if (state.actors.some((unit) => unit.combatantId === enemyId && unit.hp <= 0)) throw new Error("该单位已被击败");
     let id = enemyId;

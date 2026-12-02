@@ -55,7 +55,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.click("#sandboxButton");
     await page.selectOption("#sandboxEntry", ""); await page.click("#startSandboxButton");
     await page.locator("#previewOptions").getByRole("button", { name: "回避", exact: true }).click();
-    assert.equal(await page.evaluate(() => sandboxState.flags[current().editor.textAuthoring.flagAliases["开场"]]), false);
+    assert.equal(await page.evaluate(() => sandboxState.flags[current().editor.textAuthoring.flagAliases["开场"]]), undefined);
     assert.equal(await page.evaluate(() => sandboxState.flags[current().editor.textAuthoring.flagAliases["失望"]]), true);
     assert.equal(await page.locator("#previewBody").innerText(), "她很失望");
     await page.click("#closeSandboxButton");

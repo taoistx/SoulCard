@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const lucyName = require("../npc-data/models.json").models.lucy.name;
 const { skills } = require("../battle-data/combatants/dungling.json");
 const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windup;
 
@@ -20,11 +21,11 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
       countdown: getLeadEnemyCountdown(), playerHp: state.player.hp, flesh: activeBattle.items.freshFlesh };
   });
   const standingPose = () => page.evaluate(() => ({
-    lucy: battleStage.participantPoint(actorById("thomas")),
+    lucy: battleStage.participantPoint(actorById("lucy")),
     enemy: battleStage.getEnemyScreenPoint(),
   }));
   const waitForPinnedPose = (standing) => page.waitForFunction(({ lucy, enemy }) => {
-    const fallen = battleStage.participantPoint(actorById("thomas"));
+    const fallen = battleStage.participantPoint(actorById("lucy"));
     const pinning = battleStage.getEnemyScreenPoint();
     return fallen.y > lucy.y + 18 && Math.abs(pinning.x - fallen.x) < Math.abs(enemy.x - lucy.x) * .6;
   }, standing);
@@ -58,9 +59,9 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await idle();
   }
   async function enterCrossroads(boost = false) {
-    await seed("node", {}, { freshFlesh: 3 });
+    await seed("crossroads", {}, { freshFlesh: 3 });
     await page.evaluate((boost) => { Math.random = () => .999; world.knowledge.dungLore = boost; }, boost);
-    await button("进入战斗").click();
+    await page.click(".action-event-intervene");
     await page.waitForFunction(() => state.active);
   }
   async function exit() {
@@ -97,13 +98,13 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     const opening = await scene();
     const standing = await standingPose();
     const openingTick = await page.evaluate(() => activeBattle.encounter.openingIntent.windup);
-    const fleeWindup = await page.evaluate(() => actorById("thomas").fleeWindup);
+    const fleeWindup = await page.evaluate(() => actorById("lucy").intents.find((intent) => intent.action === "flee").windup);
     const barks = await page.evaluate(() => activeBattle.encounter.story.barks);
-    const flee = page.locator('[data-battle-actor="thomas"] .overhead-intent');
+    const flee = page.locator('[data-battle-actor="lucy"] .overhead-intent');
     assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
     const speech = page.locator("#battleStage .unit-bubble");
     await speech.filter({ hasText: barks.threatened[0] }).waitFor({ state: "visible" });
-    assert.deepEqual([opening.node, opening.countdown, opening.next, opening.targetId], [0, openingTick, "扑击", "thomas"]);
+    assert.deepEqual([opening.node, opening.countdown, opening.next, opening.targetId], [0, openingTick, "扑击", "lucy"]);
     const intent = page.locator('[data-battle-actor="dungling"] .overhead-intent');
     assert.equal(await intent.getAttribute("data-kind"), "control");
     assert.equal(await intent.locator(".intent-primary use").getAttribute("href"), "#hud-control");
@@ -114,23 +115,23 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await openingTurn.locator(".turn-control use").getAttribute("href"), "#hud-control");
     await openingTurn.focus();
     const tooltip = page.locator("#timelineTooltip");
-    assert.match(await tooltip.innerText(), /目标：露西/);
+    assert.ok((await tooltip.innerText()).includes(`目标：${lucyName}`));
     assert.equal(await tooltip.locator(".timeline-control-fact").innerText(), "压制目标 · 行动 +1 刻");
     assert.doesNotMatch(await tooltip.innerText(), /伤害/);
     await page.keyboard.press("Escape");
-    await dragTo(await center(unit("thomas")));
+    await dragTo(await center(unit("lucy")));
     assert.deepEqual(await scene(), opening, "an invalid unit drop does not become a ground throw");
     await Promise.all([page.locator(".vfx-suppress").waitFor({ state: "attached" }), ticks(openingTick)]);
     await waitForPinnedPose(standing);
     assert.deepEqual((await scene()).seen, ["pounced"]);
     assert.deepEqual([(await scene()).tolerance, (await scene()).next, (await scene()).countdown], [8, "腐殖寄生", parasiteWindup]);
     assert.equal(await story(), "在你片刻的迟疑间，那东西猛地扑倒了少女。一声尖叫之后，只剩下挣扎与求救的声音");
-    const lucyBadge = unit("thomas").locator(".unit-suppression");
+    const lucyBadge = unit("lucy").locator(".unit-suppression");
     assert.equal(await lucyBadge.innerText(), "被压制 · 行动 +1 刻");
-    assert.equal(await page.locator("#actionBanner.control-banner").innerText(), "露西被压制");
+    assert.equal(await page.locator("#actionBanner.control-banner").innerText(), `${lucyName}被压制`);
     assert.equal(await intent.getAttribute("data-kind"), "attack");
     assert.equal(await flee.count(), 0, "suppression interrupts Lucy's flee intent");
-    assert.equal(await page.locator(".turn-actors").getByText("露西", { exact: true }).count(), 0);
+    assert.equal(await page.locator(".turn-actors").getByText(lucyName, { exact: true }).count(), 0);
     await page.waitForFunction(() => {
       const monsterIntent = document.querySelector('[data-battle-actor="dungling"] .overhead-intent').getBoundingClientRect();
       const panel = document.querySelector("#battleStory");
@@ -142,13 +143,13 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     });
     await speech.filter({ hasText: barks.suppressed[1] }).waitFor({ state: "visible" });
     await exit();
-    const saved = (await snapshot()).eventStates.thomasCrossroads.scene;
+    const saved = (await snapshot()).eventStates.lucyCrossroads.scene;
     assert.deepEqual(saved.storySeen, ["pounced"]);
     assert.equal(saved.opponent.tolerance, 8);
     assert.equal(saved.opponent.suppression.startedAt, openingTick);
-    assert.equal(saved.participants.find((actor) => actor.id === "thomas").interruptedFlee.action, "flee");
+    assert.equal(saved.participants.find((actor) => actor.id === "lucy").interruptedFlee.action, "flee");
     await button(/返回地图/).click();
-    await page.locator('[data-node-id="node"]').click();
+    await page.locator('[data-node-id="crossroads"]').click();
     await page.waitForFunction(() => state.active);
     assert.equal((await scene()).node, openingTick);
     assert.equal(await story(), "");
@@ -158,32 +159,32 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await waitForPinnedPose(standing);
     assert.deepEqual(await page.evaluate(() => {
       const rect = document.querySelector("#battleStage").getBoundingClientRect();
-      const point = battleStage.participantPoint(actorById("thomas"));
+      const point = battleStage.participantPoint(actorById("lucy"));
       const picked = new Set();
       for (let x = -84; x <= 96; x += 12) {
         for (let y = -48; y <= 48; y += 12) {
           picked.add(battleStage.pickActor(rect.left + point.x + x, rect.top + point.y + y));
         }
       }
-      return [picked.has("thomas"), picked.has("dungling")];
+      return [picked.has("lucy"), picked.has("dungling")];
     }), [true, true]);
     await ticks(parasiteWindup);
     const firstParasiteTick = openingTick + parasiteWindup;
-    assert.deepEqual([(await scene()).node, (await scene()).tolerance], [firstParasiteTick, 8 + 2 * parasiteWindup]);
+    assert.deepEqual([(await scene()).node, (await scene()).tolerance], [firstParasiteTick, 8 + parasiteWindup]);
     assert.equal(await page.evaluate(() => {
-      const lucy = actorById("thomas");
+      const lucy = actorById("lucy");
       return lucy.hp === 6 && lucy.cardInstances[0].cardId === "humusSpore";
     }), true);
-    assert.match(await unit("thomas").innerText(), /6\/16 HP/);
+    assert.match(await unit("lucy").innerText(), /6\/16 HP/);
     const unchanged = await scene();
     await dragTo(await center(esc));
     assert.deepEqual(await scene(), unchanged);
-    await dragTo(await center(unit("thomas")));
-    assert.match(await unit("thomas").innerText(), /16\/16 HP/);
+    await dragTo(await center(unit("lucy")));
+    assert.match(await unit("lucy").innerText(), /16\/16 HP/);
     assert.equal((await scene()).node, firstParasiteTick + 1);
     await play("quick", "dungling");
     const held = await scene();
-    assert.equal(held.targetId, "thomas");
+    assert.equal(held.targetId, "lucy");
     assert.equal(held.suppression.pendingPlayerAggro, true);
     assert.equal(held.hp, opening.hp);
     assert.equal(held.bufferedDamage, 7);
@@ -218,7 +219,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await flee.locator(".intent-countdown").innerText(), "1 刻");
     assert.deepEqual((await scene()).seen, ["pounced", "lure"]);
     await ticks(1);
-    assert.equal(await unit("thomas").count(), 0, "Lucy flees when the restarted countdown completes");
+    assert.equal(await unit("lucy").count(), 0, "Lucy flees when the restarted countdown completes");
     assert.deepEqual((await scene()).seen, ["pounced", "lure", "lucyFled"]);
     assert.equal(await story(),
       "少女终于挣扎着站了起来，踉跄着向后退去。\n\n她惊魂未定地望了你一眼，嘴唇微微颤动，似乎想说些什么，却又被恐惧咽了回去。\n\n随后，她转身跌跌撞撞地逃入菌丛，很快便不见了踪影。");
@@ -227,7 +228,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await exit();
     const escaped = await snapshot();
     assert.equal(escaped.inventory.freshFlesh, 1);
-    assert.ok(escaped.eventStates.thomasCrossroads.scene.storySeen.includes("lucyFled"));
+    assert.ok(escaped.eventStates.lucyCrossroads.scene.storySeen.includes("lucyFled"));
     console.log("PASS: centered 16:9 story panel, interrupted flee, saved suppression, and a full countdown after a lure");
 
     await enterCrossroads();
@@ -235,14 +236,14 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await play("thrust", "dungling", openingTick);
     const sameTickHit = await scene();
     assert.deepEqual([sameTickHit.node, sameTickHit.hp, sameTickHit.tolerance, sameTickHit.targetId, sameTickHit.seen],
-      [openingTick, 65, 8, "thomas", ["pounced"]]);
-    assert.deepEqual(sameTickHit.suppression, { targetId: "thomas", startedAt: openingTick, pendingPlayerAggro: true });
+      [openingTick, 65, 8, "lucy", ["pounced"]]);
+    assert.deepEqual(sameTickHit.suppression, { targetId: "lucy", startedAt: openingTick, pendingPlayerAggro: true });
     assert.equal(sameTickHit.bufferedDamage || 0, 0);
     assert.match(await unit("dungling").innerText(), /耐受 8（下刻生效）/);
     await play("quick", "dungling");
     const buffered = await scene();
     assert.deepEqual([buffered.node, buffered.hp, buffered.tolerance, buffered.bufferedDamage, buffered.targetId],
-      [openingTick + 1, 65, 3, 7, "thomas"]);
+      [openingTick + 1, 65, 2, 7, "lucy"]);
     await play("thrust", "dungling");
     const freed = await scene();
     assert.deepEqual([freed.hp, freed.tolerance, freed.bufferedDamage, freed.targetId, freed.suppression], [45, 0, 0, "player", null]);
@@ -250,17 +251,17 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
     await speech.filter({ hasText: barks.recovering[0] }).waitFor({ state: "visible" });
     await page.waitForFunction(({ lucy, enemy }) => {
-      const standing = battleStage.participantPoint(actorById("thomas"));
+      const standing = battleStage.participantPoint(actorById("lucy"));
       const settled = battleStage.getEnemyScreenPoint();
       return Math.abs(standing.y - lucy.y) < 5 && Math.abs(settled.x - enemy.x) < 5;
     }, beforePin);
     assert.equal(await story(),
       "你的攻击让怪物感受到了压力。它扭过头，那张布满空洞的脸第一次朝向了你。\n\n少女跌坐在地上，慌乱地向后挪动。");
-    await page.evaluate(() => { actorById("thomas").block = 7; renderAll(); });
-    await play("quick", "thomas");
-    assert.equal(await unit("thomas").evaluate((button) => button.parentElement.dataset.stance), "neutral");
-    await play("quick", "thomas");
-    assert.equal(await unit("thomas").evaluate((button) => button.parentElement.dataset.stance), "hostile");
+    await page.evaluate(() => { actorById("lucy").block = 7; renderAll(); });
+    await play("quick", "lucy");
+    assert.equal(await unit("lucy").evaluate((button) => button.parentElement.dataset.stance), "neutral");
+    await play("quick", "lucy");
+    assert.equal(await unit("lucy").evaluate((button) => button.parentElement.dataset.stance), "hostile");
     assert.deepEqual((await scene()).seen, ["pounced", "aggro", "lucyHostile"]);
     assert.equal(await story(), "她茫然地看着自己的伤口，无法理解地看着你。\n\n“为什么……？”");
 
@@ -274,29 +275,29 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
       "你帮少女挡住了怪人的第一次扑击，少女攥住了你的衣角。\n\n“求求你……救救我。”");
 
     await enterCrossroads();
-    await play("quick", "thomas");
+    await play("quick", "lucy");
     await ticks(openingTick - 1);
-    assert.equal((await scene()).suppression.targetId, "thomas");
+    assert.equal((await scene()).suppression.targetId, "lucy");
     await play("thrust", "dungling");
     const freedHostile = await scene();
     assert.deepEqual([freedHostile.targetId, freedHostile.suppression, freedHostile.seen],
       ["player", null, ["lucyHostile"]]);
-    await play("thrust", "thomas");
-    assert.equal(await unit("thomas").count(), 0);
+    await play("thrust", "lucy");
+    assert.equal(await unit("lucy").count(), 0);
     assert.deepEqual((await scene()).seen, ["lucyHostile", "lucyKilled"]);
     const deathLine = await page.evaluate(() => activeBattle.encounter.story.beats.lucyKilled);
     assert.equal(await story(), deathLine);
     console.log("PASS: aggro story requires an attack that releases non-hostile Lucy and draws the monster's attention");
 
     await enterCrossroads();
-    await play("heavy", "thomas", Math.min(4, openingTick - 1));
-    assert.equal(await unit("thomas").count(), 0);
+    await play("heavy", "lucy", Math.min(4, openingTick - 1));
+    assert.equal(await unit("lucy").count(), 0);
     assert.deepEqual((await scene()).seen, ["lucyKilled"]);
     assert.equal(await story(), deathLine);
 
     await enterCrossroads();
     await ticks(openingTick + 2 * parasiteWindup);
-    assert.equal(await unit("thomas").count(), 0);
+    assert.equal(await unit("lucy").count(), 0);
     assert.deepEqual((await scene()).seen, ["pounced"]);
     console.log("PASS: a lethal player hit shows only the death story, and enemy damage cannot trigger it");
 

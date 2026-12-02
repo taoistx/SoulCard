@@ -167,7 +167,7 @@
         {
           "id": "choice6",
           "label": "交易",
-          "action": "shop_eddie",
+          "shopId": "eddie",
           "visibleWhen": {
             "mode": "all",
             "clauses": [

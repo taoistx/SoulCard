@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "event_lucySurvived",
+  "name": "露西生还",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "editor": {
+    "textAuthoring": {
+      "nextNodeSerial": 24,
+      "syntaxVersion": 4,
+      "optionListDeclarations": {
+        "options": "textNode1"
+      }
+    }
+  },
+  "nodes": {
+    "root": {
+      "body": "你听到身后传来一阵急促的脚步声。\n“等等……是你吗？”\n\n少女从菌丛后探出身子，认出你后，明显松了口气。\n“太好了，你没事吧……我还以为再也见不到活人了。”\n\n她快步走到你身边，下意识地朝你身后张望。\n“那……那怪物没追来吧？”",
+      "optionList": "rootChoices"
+    },
+    "textNode1": {
+      "body": "“没有……应该没有。”\n她说着又检查了一遍自己的身体，似乎连自己也不太确定。\n\n“那些东西到底是什么？这到底是什么地方……”",
+      "optionList": "options"
+    },
+    "textNode2": {
+      "body": "“我不知道。”\n“我本来想沿着水边走，说不定能找到回去的方法。但走了好久，到处都是一样的……”\n她沉默了一会儿。\n“我想回家了。”",
+      "optionList": "closeChoices"
+    },
+    "textNode3": {
+      "body": "“我也不知道……本来上一秒还在厕所里打扫着卫生，突然之间，感觉天旋地转……回过神来，已经来到这个岛上。”\n她仔细地回忆着，然后又摇了摇头。\n“我情愿相信这只是一场噩梦。”说着她掐了一下自己胳膊，“可无论试多少次，还是会感觉到痛。”\t",
+      "optionList": "closeChoices"
+    },
+    "textNode4": {
+      "body": "“什么？”\n她似乎没有认真考虑过这个问题。\n\n“只要能回去……我想，我会尽力报答他的。”",
+      "optionList": "closeChoices"
+    },
+    "textNode5": {
+      "body": "“没有……我到这里也不久。我本来想沿着水边走，说不定能找到回去的路。但走了好长时间，到处都是一样的。”\n她似乎想起了什么。\n\n“不过，我好像听到过钟声。不知道是不是我的错觉。”",
+      "optionList": "closeChoices"
+    },
+    "textNode6": {
+      "body": "“啊……等等！”\n露西犹豫了一会儿，伸手拉住了你的衣角。\n“那个……我能跟着你吗？”\n\n“我会尽量不添麻烦的。”",
+      "optionList": "textNode6Choices"
+    },
+    "textNode7": {
+      "body": "“真的？”\n\n她的神情一下子明朗起来，连忙跟上你的脚步。\n“对了，我叫露西……之前都没来得及告诉你。你呢？\t”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "storyFlag_fa860c8c36ccb4072accaed6729e30e9b4671edd56f0c556f610af36e362bdb0",
+          "value": true
+        }
+      ],
+      "optionList": "textNode7Choices"
+    },
+    "textNode8": {
+      "body": "“嗯…………”，面对你的沉默，她略带不满意地嘟了嘟嘴，“好吧，你还挺酷的。”",
+      "optionList": "closeChoices"
+    },
+    "textNode9": {
+      "body": "“呃…………那，我就叫你小迹吧。”她有些不知所措的看着你，认真地点了点头。",
+      "optionList": "closeChoices"
+    },
+    "textNode10": {
+      "body": "“好的，帅哥~”，她笑着答应下来。",
+      "optionList": "closeChoices"
+    },
+    "textNode11": {
+      "body": "“很高兴认识你。”她摇了摇拉着你衣角的手，表现得很高兴。",
+      "optionList": "closeChoices"
+    },
+    "textNode12": {
+      "body": "“嗯！”\n她几乎没有犹豫便答应了下来。\n“你有什么需要我做的，你就告诉我，我会听你的。”\n\n“对了，我叫露西……之前都没来得及告诉你。你呢？\t”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "storyFlag_fa860c8c36ccb4072accaed6729e30e9b4671edd56f0c556f610af36e362bdb0",
+          "value": true
+        }
+      ],
+      "optionList": "textNode12Choices"
+    },
+    "textNode13": {
+      "body": "“嗯…………”，面对你的沉默，她略带不满意地嘟了嘟嘴，“好吧，你还挺酷的。”",
+      "optionList": "closeChoices"
+    },
+    "textNode14": {
+      "body": "“呃…………那，我就叫你小迹吧。”她有些不知所措的看着你，认真地点了点头。",
+      "optionList": "closeChoices"
+    },
+    "textNode15": {
+      "body": "“好的，帅哥~”，她笑着答应下来。",
+      "optionList": "closeChoices"
+    },
+    "textNode16": {
+      "body": "“很高兴认识你。”她摇了摇拉着你衣角的手，表现得很高兴。",
+      "optionList": "closeChoices"
+    },
+    "textNode17": {
+      "body": "“他……是个好人吗？”\n她看了看你，又望向山下。\n“好吧，我相信你。”",
+      "optionList": "closeChoices"
+    },
+    "textNode18": {
+      "body": "“我……”\n她张了张嘴，却没能说出什么反驳的话。\n\n拉着你衣角的手慢慢松开了。\n“对不起。”",
+      "optionList": "closeChoices"
+    },
+    "textNode19": {
+      "body": "“……嗯。”\n“那如果以后还能遇见，你可不可以别装作不认识我？”\n\n她留在原地，目送你离开。",
+      "optionList": "closeChoices"
+    },
+    "textNode20": {
+      "body": "“我知道……”\n出乎意料的是，她并没有反驳你。\n“所以我才不知道该怎么办。”",
+      "optionList": "options"
+    },
+    "textNode21": {
+      "body": "露西怔了一下。\n“……我不会忘记你救过我的。”\n\n她显得有点紧张，但却没有离开的意思。",
+      "optionList": "options"
+    },
+    "textNode22": {
+      "body": "“才不是…………我是想你…………”\n她说着觉得有点不好意思，声音弱了下去。\n为了不尴尬，她又补了一句，“这里实在太可怕了。”",
+      "optionList": "options"
+    },
+    "textNode23": {
+      "body": "“不知道……”\n她摇了摇头。\n“我来到这里才不久，一切都很迷茫.”\n\n她的神情似乎又变得有些不安。",
+      "optionList": "options"
+    }
+  },
+  "optionLists": {
+    "rootChoices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "别担心，怪物死了，你有受伤吗？",
+          "next": "textNode1"
+        },
+        {
+          "id": "choice2",
+          "label": "怪物死了。你这样的人能活下来，还真是走运。",
+          "next": "textNode20"
+        },
+        {
+          "id": "choice3",
+          "label": "怪物我干掉了。记住，你的命是我救的，我不喜欢忘恩负义的人。",
+          "next": "textNode21"
+        },
+        {
+          "id": "choice4",
+          "label": "还以为你在想我？原来想那怪物啊。",
+          "next": "textNode22"
+        },
+        {
+          "id": "choice5",
+          "label": "怪物已经死了。你知道怎么回到原来的世界吗？",
+          "next": "textNode23"
+        }
+      ]
+    },
+    "options": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "你有什么打算？",
+          "next": "textNode2"
+        },
+        {
+          "id": "choice2",
+          "label": "你是怎么来到这？",
+          "next": "textNode3"
+        },
+        {
+          "id": "choice3",
+          "label": "如果有人能带你离开这里，你愿意为他做些什么？",
+          "next": "textNode4"
+        },
+        {
+          "id": "choice4",
+          "label": "关于这个地方，你知道些什么？",
+          "next": "textNode5"
+        },
+        {
+          "id": "choice5",
+          "label": "我还有事，先走了。",
+          "next": "textNode6"
+        }
+      ]
+    },
+    "closeChoices": {
+      "options": [
+        {
+          "id": "leave",
+          "label": "离开"
+        }
+      ]
+    },
+    "textNode6Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "好，但遇到危险时，你尽量躲起来",
+          "next": "textNode7"
+        },
+        {
+          "id": "choice2",
+          "label": "可以，不过你得听我的，不要自作主张。",
+          "next": "textNode12"
+        },
+        {
+          "id": "choice3",
+          "label": "我不一定能照顾你……你要不去黑水边找一个叫艾迪的人，他那看起来挺安全的",
+          "next": "textNode17"
+        },
+        {
+          "id": "choice4",
+          "label": "你连自己都保护不了，我要带着你？",
+          "next": "textNode18"
+        },
+        {
+          "id": "choice5",
+          "label": "我们各自想办法活下去吧。",
+          "next": "textNode19"
+        }
+      ]
+    },
+    "textNode7Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "保持沉默",
+          "next": "textNode8"
+        },
+        {
+          "id": "choice2",
+          "label": "我一般不向世人说出我的真名，我乃行走于世间的第十三个奇迹",
+          "next": "textNode9"
+        },
+        {
+          "id": "choice3",
+          "label": "叫我帅哥就可以了",
+          "next": "textNode10"
+        },
+        {
+          "id": "choice4",
+          "label": "告诉真名",
+          "next": "textNode11"
+        }
+      ]
+    },
+    "textNode12Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "保持沉默",
+          "next": "textNode13"
+        },
+        {
+          "id": "choice2",
+          "label": "我一般不向世人说出我的真名，我乃行走于世间的第十三个奇迹",
+          "next": "textNode14"
+        },
+        {
+          "id": "choice3",
+          "label": "叫我帅哥就可以了",
+          "next": "textNode15"
+        },
+        {
+          "id": "choice4",
+          "label": "告诉真名",
+          "next": "textNode16"
+        }
+      ]
+    }
+  }
+}

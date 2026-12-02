@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "event_questionEddie",
+  "name": "质问艾迪",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "editor": {
+    "textAuthoring": {
+      "nextNodeSerial": 4,
+      "syntaxVersion": 4
+    }
+  },
+  "nodes": {
+    "root": {
+      "body": "黑水一阵阵地冲刷着泥滩，伴随着粘稠的液体形成的气泡又破裂的声音，艾迪有条不紊地整理着打捞到的杂物",
+      "optionList": "rootChoices"
+    },
+    "textNode1": {
+      "body": "他似乎迟疑了一下，只是继续关注着自己手上的活：我年纪太大，山上的东西太多了，没有把握",
+      "optionList": "rootChoices"
+    },
+    "textNode2": {
+      "body": "艾迪停下了手，情不自禁地看向了你，有点欲止又言：\n在许久之前，时不时会有一些自称教堂来的人，他们说到了教堂就能回去。\n我犹豫过，到想试一试的时候，他们就没再出现过了。\n艾迪说完，你能明显感觉到他的懊恼和悲伤。",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "knowsEddieWish",
+          "value": true
+        },
+        {
+          "type": "setFlag",
+          "key": "storyFlag_10e1306ae2afa87867f1b4b3754834b578018865f4c0bddd4d768f20af1d6351",
+          "value": true
+        }
+      ],
+      "optionList": "rootChoices"
+    },
+    "textNode3": {
+      "body": "他深深地呼了一口气： 有啊。但我没办法穿过那片丛林了。我时常在想，既然会有无缘无故的厄运导致我来到这个鬼地方，会不会有天也能有无缘无故的好运让我突然就能回去呢…………真希望我还能赶上我女儿的婚礼。\n\n说着说着，艾迪嘴唇开始颤抖起来，只能低下头，继续分拣那些打捞上来的糊状物。",
+      "optionList": "rootChoices"
+    }
+  },
+  "optionLists": {
+    "rootChoices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "一个疑问，你为什么自己不上山？",
+          "next": "textNode1",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "storyFlag_c6716486cfe137ccfb8ddbfe973d48a7479738a34460fa6885c4ba4c20bb101e",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "choice2",
+          "label": "我好像听说山上有人会下来？",
+          "next": "textNode2",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "heardMorDiscussChurch",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "day",
+                "operator": "eq",
+                "value": 2
+              },
+              {
+                "source": "flag",
+                "key": "storyFlag_10e1306ae2afa87867f1b4b3754834b578018865f4c0bddd4d768f20af1d6351",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          },
+          "id": "choice3",
+          "label": "你有想过回去吗？",
+          "next": "textNode3"
+        },
+        {
+          "id": "choice4",
+          "label": "离开"
+        }
+      ]
+    }
+  }
+}

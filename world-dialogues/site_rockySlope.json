@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "site_rockySlope",
+  "name": "土石坡",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "nodes": {
+    "root": {
+      "body": "这是连接近水边和内陆的一段坡地，随着坡度的攀升，泥层逐渐变得更硬实。\n\n随着远离黑水，地面出现了各式斑驳的覆盖物。",
+      "options": []
+    }
+  },
+  "editor": {
+    "obsidian": {
+      "canvas": "剧情大纲.canvas",
+      "group": "环境节点",
+      "cardId": "f49a27bb28ba26a2"
+    }
+  }
+}

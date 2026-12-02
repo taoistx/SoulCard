@@ -3,28 +3,22 @@
 // NPC dialogue schema, validator and interpreter shared by World and npc-editor.
 (function initializeNpcDialogueRuntime(global) {
   const SCHEMA_VERSION = 1;
-  const TEMPLATE_KEYS = new Set(["day", "dailyStockId", "dailyStockName", "sacrificedCount", "nodeId", "nodeLabel", "churchArrivalDay", "damage", "resultText", "eventName", "deathReason", "cardName", "cardIndex", "npcName", "npcWhereabouts"]);
+  const TEMPLATE_KEYS = new Set(["day", "dailyStockId", "dailyStockName", "sacrificedCount", "nodeId", "nodeLabel", "damage", "resultText", "eventName", "deathReason", "npcName", "npcWhereabouts"]);
   const BODY_PARTS = ["leftHand", "rightHand", "body", "head", "eye", "heart", "brain"];
-  const ITEM_IDS = ["freshFlesh", "oldKey", "ritualScrap", "rustySword", "longSword", "dagger", "greatSword", "shield", "heavyArmor", "gi", "ladyHat", "mistWrapMaterial", "eddieMistWrap", "oldMistWrap", "maintenanceHook"];
+  const ITEM_IDS = Object.keys(typeof ITEM_LIBRARY !== "undefined" ? ITEM_LIBRARY : typeof require === "function" ? require("./item-catalog.js") : {});
+  const STANCES = Object.freeze({ hostile: "敌对", friendly: "友好", neutral: "中立" });
   const ACTIONS = { fight_eddie: "与艾迪战斗", fight_bell: "与丧钟战斗", shop_eddie: "打开艾迪商店" };
   Object.assign(ACTIONS, {
-    v06_eddie_salvage: "艾迪 · 介绍漂积湾",
-    v06_thomas_camp: "托马斯 · 安置营地", v06_thomas_climb: "托马斯 · 选择上山",
-    v06_thomas_stop: "托马斯 · 选择检修台", v06_thomas_route: "托马斯 · 分享已验证路线",
-    v06_thomas_bandage: "托马斯 · 包扎", v06_thomas_supply: "托马斯 · 留包扎材料",
-    v06_thomas_protection: "托马斯 · 交付防护", v06_genichiro_exposure: "玄一螂 · 告知孢雾伤害",
-    v06_genichiro_supply: "玄一螂 · 留包扎材料", v06_genichiro_bandage: "玄一螂 · 包扎",
-    v06_genichiro_fight: "玄一螂 · 挑战", v06_winnie_teach: "温妮 · 献祭指引",
-    v06_mor_buy: "莫尔 · 购买旧路线", v06_mor_challenge: "莫尔 · 质疑路线",
-    v06_emperor_waste: "小皇帝 · 搬开废料",
-    v06_hollan_respect: "霍兰 · 出示战绩", v06_hollan_material: "霍兰 · 换取韧膜",
+    v06_lucy_camp: "lucy · 安置营地", v06_lucy_climb: "lucy · 选择上山",
+    v06_lucy_bandage: "lucy · 包扎", v06_lucy_supply: "lucy · 留包扎材料",
+    v06_lucy_protection: "lucy · 交付防护",
   });
   const NUMERIC_SOURCES = new Set(["day", "sacrificedCount"]);
   const NUMERIC_OPERATORS = new Set(["eq", "ne", "gte", "lte"]);
   const FLAG_OPERATORS = new Set(["exists", "notExists", "eq", "ne"]);
   const ITEM_OPERATORS = new Set(["has", "lacks"]);
   const SACRIFICE_OPERATORS = new Set(["sacrificed", "intact"]);
-  const EFFECT_TYPES = new Set(["setFlag", "addItem", "removeItem"]);
+  const EFFECT_TYPES = new Set(["setFlag", "removeFlag", "addCard", "removeCard", "addItem", "removeItem"]);
   const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -113,15 +107,31 @@
     };
   }
 
+  function canApplyEffects(effects = [], context = {}) {
+    const cards = new Map(), items = new Map();
+    for (const effect of effects) {
+      const amount = effect.amount || 1;
+      if (effect.type === "addCard" && context.isCard?.(effect.cardId) === false) return false;
+      if (effect.type === "removeCard") cards.set(effect.cardId, (cards.get(effect.cardId) || 0) + amount);
+      if (effect.type === "removeItem") {
+        const id = renderTemplate(effect.itemId, context);
+        items.set(id, (items.get(id) || 0) + amount);
+      }
+    }
+    return [...cards].every(([id, amount]) => context.hasCard?.(id, amount)) &&
+      [...items].every(([id, amount]) => context.hasItem?.(id, amount));
+  }
+
   function applyEffects(effects = [], context = {}) {
-    const resolved = effects.map((effect) => ({ ...clone(effect), key: typeof effect.key === "string" ? renderTemplate(effect.key, context) : effect.key, itemId: typeof effect.itemId === "string" ? renderTemplate(effect.itemId, context) : effect.itemId }));
-    const removals = new Map();
-    resolved.forEach((effect) => { if (effect.type === "removeItem") removals.set(effect.itemId, (removals.get(effect.itemId) || 0) + (effect.amount || 1)); });
-    for (const [itemId, amount] of removals) if (!context.hasItem?.(itemId, amount)) return false;
-    for (const effect of resolved) {
-      if (effect.type === "setFlag") context.setFlag?.(effect.key, effect.value);
-      else if (effect.type === "addItem") context.addItem?.(effect.itemId, effect.amount || 1);
-      else if (effect.type === "removeItem" && context.removeItem?.(effect.itemId, effect.amount || 1) === false) return false;
+    if (!canApplyEffects(effects, context)) return false;
+    for (const effect of effects) {
+      const amount = effect.amount || 1;
+      if (effect.type === "setFlag") context.setFlag?.(renderTemplate(effect.key, context), effect.value === undefined ? undefined : clone(effect.value));
+      else if (effect.type === "removeFlag") context.removeFlag?.(renderTemplate(effect.key, context));
+      else if (effect.type === "addItem") context.addItem?.(renderTemplate(effect.itemId, context), amount);
+      else if (effect.type === "removeItem" && context.removeItem?.(renderTemplate(effect.itemId, context), amount) === false) return false;
+      else if (effect.type === "addCard") context.addCard?.(effect.cardId, amount);
+      else if (effect.type === "removeCard" && context.removeCard?.(effect.cardId, amount) === false) return false;
     }
     return true;
   }
@@ -171,13 +181,17 @@
     effects.forEach((effect, index) => {
       const path = `${field}[${index}]`;
       if (!isObject(effect) || !EFFECT_TYPES.has(effect.type)) return errors.push(`${path} 效果类型无效`);
-      if (effect.type === "setFlag") {
+      if (effect.type === "setFlag" || effect.type === "removeFlag") {
         if (typeof effect.key !== "string" || !effect.key) errors.push(`${path}.key 必须是非空字符串`);
         validateTemplates(effect.key, `${path}.key`, errors);
-        if (!("value" in effect)) errors.push(`${path}.value 不能为空`);
+        if (effect.type === "setFlag" && !("value" in effect)) errors.push(`${path}.value 不能为空`);
       } else {
-        if (typeof effect.itemId !== "string" || !effect.itemId) errors.push(`${path}.itemId 必须是非空字符串`);
-        validateTemplates(effect.itemId, `${path}.itemId`, errors);
+        if (effect.type.endsWith("Card")) {
+          if (typeof effect.cardId !== "string" || !ID_PATTERN.test(effect.cardId)) errors.push(`${path}.cardId 必须是卡牌 ID`);
+        } else {
+          if (typeof effect.itemId !== "string" || !effect.itemId) errors.push(`${path}.itemId 必须是非空字符串`);
+          validateTemplates(effect.itemId, `${path}.itemId`, errors);
+        }
         if (!Number.isInteger(effect.amount || 1) || (effect.amount || 1) < 1) errors.push(`${path}.amount 必须是正整数`);
       }
     });
@@ -229,8 +243,10 @@
         validateText(option.label || "", `${field}.label`, errors); validateText(option.hint || "", `${field}.hint`, errors);
         validateCondition(option.visibleWhen, `${field}.visibleWhen`, errors);
         validateCondition(option.enabledWhen, `${field}.enabledWhen`, errors); validateEffects(option.effects, `${field}.effects`, errors);
-        if (option.repeat !== undefined && (dialogue.kind !== "world" || option.repeat !== "wasteCards")) errors.push(`${field}.repeat 不是受支持的世界选项来源`);
+        if (option.repeat !== undefined) errors.push(`${field}.repeat 不是受支持的世界选项来源`);
         if (option.next && !nodeIds.has(option.next)) errors.push(`${field}.next 指向未知节点 ${option.next}`);
+        if (option.shopId !== undefined && (typeof option.shopId !== "string" || !ID_PATTERN.test(option.shopId) || option.next || option.action)) errors.push(`${field}.shopId 必须是商店 ID，且不能同时配置 action 或 next`);
+        if (option.stance !== undefined && (dialogue.kind === "world" || !Object.hasOwn(STANCES, option.stance))) errors.push(`${field}.stance 必须是 NPC 立场 ${Object.keys(STANCES).join("、")}`);
         if (option.action && !knownActions.has(option.action)) (dialogue.kind === "world" ? errors : warnings).push(`${field}.action 未登记：${option.action}`);
         (Array.isArray(option.effects) ? option.effects : []).forEach((effect) => { if (effect.itemId && !effect.itemId.includes("{{") && !knownItems.has(effect.itemId)) warnings.push(`${field} 使用了未知物品：${effect.itemId}`); });
       });
@@ -244,7 +260,7 @@
     return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
   }
 
-  const api = { SCHEMA_VERSION, catalog: Object.freeze({ templateKeys: [...TEMPLATE_KEYS], bodyParts: [...BODY_PARTS], itemIds: [...ITEM_IDS], actions: { ...ACTIONS }, dailyStocks: ["longSword", "shield", "dagger", "heavyArmor", "greatSword"] }), clone, deepFreeze, renderTemplate, resolveText, evaluateCondition, resolveStart, resolveNode, getNodeOptions, applyEffects, validateDialogue };
+  const api = { SCHEMA_VERSION, catalog: Object.freeze({ templateKeys: [...TEMPLATE_KEYS], bodyParts: [...BODY_PARTS], itemIds: [...ITEM_IDS], stances: STANCES, actions: { ...ACTIONS }, dailyStocks: ["longSword", "shield", "dagger", "heavyArmor", "greatSword"] }), clone, deepFreeze, renderTemplate, resolveText, evaluateCondition, resolveStart, resolveNode, getNodeOptions, canApplyEffects, applyEffects, validateDialogue };
   global.NPCDialogueRuntime = Object.freeze(api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

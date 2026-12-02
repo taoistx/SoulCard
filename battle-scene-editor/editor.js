@@ -31,7 +31,14 @@ function button(text, action, selected) {
 function scene() { return bundle.scenes.find((entry) => entry.id === sceneId); }
 function units() { const current = scene(); return current ? [...(current.enemy ? [current.enemy] : []), ...current.units] : []; }
 function unit() { return units().find((entry) => entry.id === unitId); }
-function nameOf(entry) { return registry.combatants[entry.combatantId]?.displayName || entry.combatantId; }
+function resolveUnit(entry) { return BattleSceneData.resolveUnit(entry, registry.models); }
+function nameOf(entry) {
+  return registry.models[entry.npcModelId]?.name || registry.combatants[entry.combatantId]?.displayName || entry.combatantId;
+}
+
+function labelForId(id, name) {
+  return name && name !== id ? `${name} · ${id}` : id;
+}
 
 function dirty() {
   const modified = JSON.stringify(bundle) !== saved;
@@ -69,7 +76,7 @@ function bindInput(parent, label, value, onChange, options = {}) {
 }
 
 function setPosition(entry, point) {
-  const { minX, maxX, minZ, maxZ } = BattleSceneData.positionBounds(registry.combatants[entry.combatantId]?.group);
+  const { minX, maxX, minZ, maxZ } = BattleSceneData.positionBounds(registry.combatants[resolveUnit(entry).combatantId]?.group);
   entry.position = {
     x: Math.round(Math.max(minX, Math.min(maxX, point.x)) * 100) / 100,
     z: Math.round(Math.max(minZ, Math.min(maxZ, point.z)) * 100) / 100,
@@ -113,20 +120,46 @@ function renderControls() {
   if (attached) properties.append(make("small", `${[attachedToMap && "地图节点", attachedToEvents && "事件集"].filter(Boolean).join("和")}仍在引用此场景。`));
   if (!selected) return;
   const isEnemy = current.enemy === selected;
+  const model = registry.models[selected.npcModelId];
+  const resolved = resolveUnit(selected);
   const fields = make("div");
   fields.className = "properties";
   inspector.append(make("h2", "单位属性"), fields);
   bindInput(fields, "单位 ID", selected.id, () => {}, { readOnly: true });
-  const choices = Object.values(registry.combatants).filter((config) => isEnemy ? config.combatEnabled : !config.group);
-  bindInput(fields, "角色", selected.combatantId, (id) => {
-    selected.combatantId = id;
-    if (isEnemy) selected.position = { x: 0, z: -4.25 };
-    render();
-  }, { choices: choices.map((config) => [config.id, config.displayName]) });
+  if (!isEnemy) {
+    const available = Object.entries(registry.models).filter(([id]) =>
+      !current.units.some((entry) => entry !== selected && entry.npcModelId === id));
+    bindInput(fields, "NPC 数据模型", selected.npcModelId || "", (id) => {
+      if (id) {
+        selected.npcModelId = id;
+        delete selected.combatantId;
+        delete selected.maxHp;
+        delete selected.interaction;
+        if (selected.reaction === "retaliate" && !registry.models[id].skillIds.length) selected.reaction = "neutral";
+      } else {
+        delete selected.npcModelId;
+        selected.combatantId = resolved.combatantId;
+        selected.maxHp = resolved.maxHp;
+        selected.interaction = resolved.interaction;
+      }
+      render();
+    }, { choices: [["", "不引用"], ...available.map(([id, config]) => [id, labelForId(id, config.name)])] });
+  }
+  if (model) {
+    fields.append(make("small", `初始 HP ${model.maxHp}/${model.maxHp}。游戏中使用 NPC 的当前 HP、技能和临时卡牌，出场节点由世界状态决定。`));
+    for (const skill of model.skills || []) fields.append(make("small", `${skill.name} · ${skill.windup} 刻`));
+  } else {
+    const choices = Object.values(registry.combatants).filter((config) => isEnemy ? config.combatEnabled : !config.group);
+    bindInput(fields, "角色", selected.combatantId, (id) => {
+      selected.combatantId = id;
+      if (isEnemy) selected.position = { x: 0, z: -4.25 };
+      render();
+    }, { choices: choices.map((config) => [config.id, config.displayName]) });
+  }
   const coordinates = make("div");
   coordinates.className = "unit-coords";
   fields.append(coordinates);
-  const bounds = BattleSceneData.positionBounds(registry.combatants[selected.combatantId]?.group);
+  const bounds = BattleSceneData.positionBounds(registry.combatants[resolved.combatantId]?.group);
   for (const axis of ["x", "z"]) {
     const input = bindInput(coordinates, axis.toUpperCase(), selected.position[axis], (value, control) => {
       if (value === "" || !Number.isFinite(Number(value))) { control.value = selected.position[axis]; return; }
@@ -135,8 +168,10 @@ function renderControls() {
     input.id = "position-" + axis;
   }
   if (!isEnemy) {
-    bindInput(fields, "受击反应", selected.reaction, (reaction) => { selected.reaction = reaction; renderControls(); dirty(); }, { choices: reactions });
-    if (selected.reaction !== "ignore") {
+    bindInput(fields, "受击反应", selected.reaction, (reaction) => { selected.reaction = reaction; renderControls(); dirty(); }, {
+      choices: model?.skillIds.length === 0 ? reactions.filter(([id]) => id !== "retaliate") : reactions,
+    });
+    if (!model && selected.reaction !== "ignore") {
       const hp = bindInput(fields, "最大 HP", selected.maxHp ?? "", (value) => {
         if (value === "") delete selected.maxHp;
         else selected.maxHp = Number(value);
@@ -144,13 +179,14 @@ function renderControls() {
       }, { type: "number", step: "1", min: "1" });
       hp.placeholder = String(registry.combatants[selected.combatantId]?.stats?.maxHp ?? "填写 HP");
     }
-    bindInput(fields, "点击交互", selected.interaction.kind, (kind) => {
-      selected.interaction = kind === "none" ? { kind } : { kind, dialogueId: Object.keys(registry[kind])[0] || "" };
+    bindInput(fields, "点击交互", resolved.interaction.kind, (kind) => {
+      if (kind === "npc" && model) delete selected.interaction;
+      else selected.interaction = kind === "none" ? { kind } : { kind, dialogueId: Object.keys(registry[kind])[0] || "" };
       renderControls(); dirty();
     }, { choices: interactions });
-    const { kind, dialogueId } = selected.interaction;
-    if (kind !== "none") bindInput(fields, "对话树", dialogueId, (id) => { selected.interaction.dialogueId = id; dirty(); }, {
-      choices: Object.entries(registry[kind]).map(([id, config]) => [id, `${config.name || config.title || id} · ${id}`]),
+    const { kind, dialogueId } = resolved.interaction;
+    if (kind !== "none") bindInput(fields, "对话树", dialogueId, (id) => { selected.interaction = { kind, dialogueId: id }; dirty(); }, {
+      choices: Object.entries(registry[kind]).map(([id, config]) => [id, labelForId(id, config.name || config.title)]),
     });
   }
   fields.append(button("移除单位", () => {
@@ -173,7 +209,7 @@ async function renderPreview() {
   const group = enemy?.group;
   const formation = group && window.GroupCombat.createEnemyGroup(group.unitCount, group.unitHp, group.damagePerUnit);
   try {
-    const next = await createBattleStage(host, enemy, formation, current.units.map((entry) => ({ ...entry, hp: 1 })), {
+    const next = await createBattleStage(host, enemy, formation, current.units.map((entry) => ({ ...resolveUnit(entry), hp: 1 })), {
       authored: true, actorId: current.enemy?.id, position: current.enemy?.position,
     });
     if (host.parentNode !== preview) { next.dispose(); return; }
@@ -258,8 +294,8 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 try {
-  const [combatants, npc, world] = await Promise.all([BattleData.ready, NpcDialogueData.ready, WorldDialogueData.ready]);
-  registry = { combatants, npc, world };
+  const [combatants, npc, world, models] = await Promise.all([BattleData.ready, NpcDialogueData.ready, WorldDialogueData.ready, NpcModels.ready]);
+  registry = { combatants, npc, world, models };
   const response = await fetch(api, { cache: "no-store" });
   if (response.ok) {
     ({ bundle, revision } = await response.json());

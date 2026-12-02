@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "site_caveSanctuary",
+  "name": "洞穴庇护所",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "nodes": {
+    "root": {
+      "body": "从阴暗小径那无数的腐蚀孔洞中的其中一个，经过一阵俯身的攀爬，来到了一个相当阔敞的内部空间。\n\n洞顶的岩石缝隙透着昏暗的天光，侵蚀的岩石结构天然地形成了多个洞室。这是一个理想的天然庇护所。",
+      "options": []
+    }
+  },
+  "editor": {
+    "obsidian": {
+      "canvas": "剧情大纲.canvas",
+      "group": "环境节点",
+      "cardId": "8b01274f7f921dcf"
+    }
+  }
+}

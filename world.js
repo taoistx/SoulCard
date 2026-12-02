@@ -8,8 +8,6 @@ const DEFAULT_MAP_VIEW_HEIGHT = 680;
 const MAP_MARGIN = 70;
 const CAMERA_SAFE_MARGIN = 120;
 const MAX_STAMINA = 6;
-const SLICE_EVENT_IDS = new Set(["fallenSurvivor", "breathingCorpses", "metalInMist", "corpseDispute", "livingHand"]);
-
 function validateConditionConfig(group, field, errors) {
   if (!group) return;
   if (!["all", "any"].includes(group.mode) || !Array.isArray(group.clauses)) {
@@ -90,25 +88,6 @@ const WORLD_NODES = WORLD_MAP.nodes.map((node) => ({ icon: "?", description: "",
 const WORLD_EDGES = WORLD_MAP.edges || [];
 const NODE_BY_ID = new Map(WORLD_NODES.map((node) => [node.id, node]));
 const WORLD_EVENT_SETS = MAP_CONFIG_ERRORS.length ? {} : window.WORLD_EVENT_SET_BUNDLE.eventSets;
-
-const ITEM_LIBRARY = {
-  freshFlesh: { name: "新鲜血肉", description: "食用恢复10 HP，不改变五日期限；也可交易、供食或直接用作诱饵，每次消耗一份。", usable: true, stackable: true, eventTags: ["freshFlesh", "lure"] },
-  rottenFlesh: { name: "腐败血肉", description: "已经腐败或菌化的尸体部分，不能安全食用。不能交易给艾迪，也不能作为新鲜血肉诱饵。", stackable: true },
-  oldKey: { name: "老旧钥匙", description: "粪锈遮住了齿纹，也许能打开山道的锁。", keyItem: true },
-  mistWrapMaterial: { name: "韧膜", description: "用于包扎、试制防护或保护作业位，每次消耗一份。", stackable: true, eventTags: ["wrapMaterial"] },
-  eddieMistWrap: { name: "粗糙鸟嘴防护", description: "整套防护，装备在头槽后抵消普通孢雾侵蚀；不抵消擦伤、扬尘与战损。", slot: "head", modifiers: {}, eventTags: ["mistProtection"] },
-  oldMistWrap: { name: "旧鸟嘴防护", description: "玄一螂的整套罩具，实际装备在头槽后才抵消普通孢雾侵蚀。", slot: "head", modifiers: {}, eventTags: ["mistProtection"] },
-  maintenanceHook: { name: "检修钩", description: "从下方磨亮的钩，证明你已经实际放架并摸到下行路。", keyItem: true },
-  ritualScrap: { name: "秘仪残页", description: "记载卡牌「割裂时序」。心脏仍在时无法使用。", keyItem: true },
-  rustySword: { name: "锈剑", description: "单手武器：暴力卡伤害 +1，可选择左手或右手。", slot: "hand", modifiers: { attackBonus: 1 } },
-  longSword: { name: "长剑", description: "单手武器：暴力卡伤害 +3。", slot: "hand", modifiers: { attackBonus: 3 } },
-  dagger: { name: "剔骨匕首", description: "单手武器：1 时刻攻击额外施加 1 层流血。", slot: "hand", modifiers: { bleedOnFastAttack: true } },
-  greatSword: { name: "排污双手剑", description: "占据双手；攻击耗时 +1，拼刀伤害翻倍。", slot: "bothHands", modifiers: { attackCost: 1, doubleClashDamage: true } },
-  shield: { name: "井盖盾", description: "单手装备：执念卡格挡 +4。", slot: "hand", modifiers: { blockBonus: 4 } },
-  heavyArmor: { name: "铸铁浴缸甲", description: "身体：补牌保留格挡，但补牌 CD +1。", slot: "body", modifiers: { retainBlockOnRefill: true, refillCooldown: 1 } },
-  gi: { name: "污白道服", description: "身体：保留当前手牌，只补足手牌差值。", slot: "body", modifiers: { preserveHandOnRefill: true } },
-  ladyHat: { name: "克里斯的礼帽", description: "头部：一件仍坚持体面的维多利亚礼帽。", slot: "head", modifiers: {} },
-};
 
 const BODY_SLOTS = [
   ["leftHand", "左手", "装备位"],
@@ -245,11 +224,12 @@ let activeActionEvent = null;
 let worldModalDismissible = true;
 let battleScenes = new Map();
 let activeWorldScene = null;
-const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, window.BattleData.ready, window.ActionEventData.ready]).then(async ([npc, worldDialogues, combatants]) => {
+const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, window.BattleData.ready, window.ActionEventData.ready, window.NpcModels.ready]).then(async ([npc, worldDialogues, combatants, , models]) => {
+  if (!Object.hasOwn(models, "lucy")) throw new Error("腐叶路口缺少lucy的 NPC 数据模型");
   const sceneEntries = Object.values(WORLD_EVENT_SETS).flatMap((set) => set.entries.filter((entry) => entry.kind === "scene"));
   if (sceneEntries.length || WORLD_NODES.some((node) => node.battleSceneId)) {
     const bundle = await window.BattleSceneData.load();
-    const errors = window.BattleSceneData.validate(bundle, { combatants, npc, world: worldDialogues });
+    const errors = window.BattleSceneData.validate(bundle, { combatants, npc, world: worldDialogues, models });
     if (errors.length) throw new Error(errors.join("；"));
     battleScenes = new Map(bundle.scenes.map((scene) => [scene.id, scene]));
     for (const node of WORLD_NODES) {
@@ -259,13 +239,6 @@ const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.World
       if (!battleScenes.has(entry.battleSceneId)) throw new Error(`事件元素 ${entry.id} 引用了未知战斗场景 ${entry.battleSceneId}`);
     }
   }
-  const mapEventSetIds = new Set(WORLD_NODES.map((node) => node.eventSetId));
-  const mapActionEventIds = new Set();
-  for (const setId of mapEventSetIds) {
-    for (const entry of WORLD_EVENT_SETS[setId]?.entries || []) {
-      if (entry.kind === "action") mapActionEventIds.add(entry.actionEventId);
-    }
-  }
   for (const set of Object.values(WORLD_EVENT_SETS)) for (const entry of set.entries) {
     if (entry.kind === "dialogue" && !window.WorldDialogueData.get(entry.dialogueId)) throw new Error(`未知世界对话：${entry.dialogueId}`);
     if (entry.kind === "action" && !window.ActionEventData.get(entry.actionEventId)) throw new Error(`未知行动事件：${entry.actionEventId}`);
@@ -273,10 +246,6 @@ const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.World
   for (const event of window.ActionEventData.list()) {
     for (const [stageId, stage] of Object.entries(event.stages)) for (const recipe of stage.recipes) {
       if (recipe.resultDialogueId && !window.WorldDialogueData.get(recipe.resultDialogueId)?.nodes[recipe.resultNodeId]) throw new Error(`行动事件 ${event.id}.${stageId}.${recipe.id} 引用了未知结果 ${recipe.resultDialogueId}.${recipe.resultNodeId}`);
-    }
-    // 只有已挂到当前地图的行动事件需要迁移目标在场。
-    if (mapActionEventIds.has(event.id) && event.lureNodeId && !NODE_BY_ID.has(event.lureNodeId)) {
-      throw new Error(`行动事件 ${event.id} 的迁移节点不存在`);
     }
     if (event.enemyId && !(await window.BattleData.getCombatant(event.enemyId)).combatEnabled) throw new Error(`行动事件 ${event.id} 的敌人未启用战斗`);
   }
@@ -292,7 +261,8 @@ function createInitialWorld() {
     maxHp: 60,
     currentNodeId: WORLD_MAP.startNodeId,
     exploredNodes: new Set([WORLD_MAP.startNodeId]),
-    flags: v06InitialFlags(),
+    flags: {},
+    npcs: window.NpcModels.createStates(),
     inventory: { rustySword: 1, freshFlesh: 1 },
     equipment: { leftHand: null, rightHand: null, body: null, head: null, eye: null, heart: null, brain: null },
     sacrificed: {},
@@ -301,7 +271,6 @@ function createInitialWorld() {
     knowledge: {},
     eventStates: {},
     battleScenes: {},
-    threats: {},
     innateCardId: null,
     stamina: MAX_STAMINA,
     maxStamina: MAX_STAMINA,
@@ -316,13 +285,93 @@ function getCurrentNode() {
 }
 
 function getFlag(key) {
+  const npcId = npcIdForFlag(key);
+  if (npcId) {
+    const npc = world.npcs[npcId];
+    const suffix = key.slice(npcId.length);
+    return suffix === "Location" ? npc.locationNodeId : npc.flags[npcFlagName(suffix)];
+  }
   return world.flags[key];
 }
 
+function npcIdForFlag(key) {
+  if (typeof key !== "string") return undefined;
+  return Object.keys(world.npcs).find((id) => key.startsWith(id) && /^[A-Z]/.test(key[id.length] || ""));
+}
+
+function npcFlagName(suffix) {
+  return suffix[0].toLowerCase() + suffix.slice(1);
+}
+
+function writeWorldFlag(key, value, source = "flag") {
+  const npcId = npcIdForFlag(key);
+  if (!npcId) { world.flags[key] = value; return; }
+  const npc = world.npcs[npcId];
+  const suffix = key.slice(npcId.length);
+  if (suffix === "Location") npc.locationNodeId = npc.hp > 0 ? value : null;
+  else if (suffix === "Killed" && value === true) {
+    if (npcId === "lucy") markLucyKilled(source);
+    else setNpcHp(npc, 0, source);
+  } else if (suffix !== "Killed" || npc.hp > 0) npc.flags[npcFlagName(suffix)] = value;
+}
+
 function setFlag(key, value = true) {
-  world.flags[key] = value;
+  writeWorldFlag(key, value);
   renderWorld();
   return value;
+}
+
+function removeFlag(key) {
+  const npcId = npcIdForFlag(key);
+  if (!npcId) delete world.flags[key];
+  else {
+    const npc = world.npcs[npcId], suffix = key.slice(npcId.length);
+    if (suffix === "Location") delete npc.locationNodeId;
+    else delete npc.flags[npcFlagName(suffix)];
+  }
+  renderWorld();
+}
+
+function setNpcHp(npc, value, source, battleNode) {
+  if (!Number.isFinite(value) || npc.hp === 0) return;
+  const hp = Math.max(0, Math.min(value, npc.maxHp));
+  if (hp === npc.hp) return;
+  npc.hpHistory.push({
+    day: world.day, nodeId: npc.locationNodeId, source, from: npc.hp, to: hp,
+    ...(battleNode === undefined ? {} : { battleNode }),
+  });
+  npc.hp = hp;
+  if (hp === 0) {
+    npc.flags.killed = true;
+    npc.locationNodeId = null;
+  }
+}
+
+function npcBattleState(npc) {
+  return {
+    ...npc.abilities,
+    npcModelId: npc.id, combatantId: npc.combatantId, name: npc.name, hp: npc.hp, maxHp: npc.maxHp,
+    skillIds: [...npc.skillIds], cardInstances: structuredClone(npc.cardInstances),
+  };
+}
+
+function commitNpcBattle(npc, actor) {
+  for (const change of actor.npcHpChanges || []) setNpcHp(npc, change.hp, change.source, change.node);
+  setNpcHp(npc, actor.hp, "battle");
+  if (Array.isArray(actor.cardInstances)) npc.cardInstances = structuredClone(actor.cardInstances);
+}
+
+function npcStateSnapshot(npc) {
+  return { ...structuredClone(npc), hasHumusSpore: npc.cardInstances.some((card) => card.cardId === "humusSpore") };
+}
+
+function worldFlagsSnapshot() {
+  const flags = { ...world.flags };
+  for (const npc of Object.values(world.npcs)) {
+    flags[`${npc.id}Location`] = npc.locationNodeId;
+    for (const [key, value] of Object.entries(npc.flags)) flags[npc.id + key[0].toUpperCase() + key.slice(1)] = value;
+  }
+  return flags;
 }
 
 function hasItem(itemId, amount = 1) {
@@ -342,9 +391,25 @@ function removeItem(itemId, amount = 1) {
   return true;
 }
 
-function addCard(cardId) {
-  if (!window.BattleBridge.getCardCatalog()[cardId]) return false;
-  world.deck.push({ instanceId: `card_${world.nextCardInstance++}`, cardId, fatigue: 0 });
+function isCard(cardId) {
+  return Object.hasOwn(window.BattleBridge.getCardCatalog(), cardId);
+}
+
+function addCard(cardId, amount = 1) {
+  if (!isCard(cardId)) return false;
+  for (let index = 0; index < amount; index++) world.deck.push({ instanceId: `card_${world.nextCardInstance++}`, cardId, fatigue: 0 });
+  renderWorld();
+  return true;
+}
+
+function hasCard(cardId, amount = 1) {
+  return world.deck.filter((card) => card.cardId === cardId).length >= amount;
+}
+
+function removeCard(cardId, amount = 1) {
+  if (!hasCard(cardId, amount)) return false;
+  const removed = new Set(world.deck.filter((card) => card.cardId === cardId).slice(0, amount).map((card) => card.instanceId));
+  world.deck = world.deck.filter((card) => !removed.has(card.instanceId));
   renderWorld();
   return true;
 }
@@ -390,6 +455,7 @@ function evaluateWorldCondition(condition) {
 
 function assignNpcLocationForToday(npcId, nodeId) {
   if (!npcId || !nodeId) return true;
+  if (Object.hasOwn(world.npcs, npcId)) return world.npcs[npcId].locationNodeId === nodeId;
   const existing = world.dailyNpcLocations[npcId];
   if (existing && existing !== nodeId) return false;
   world.dailyNpcLocations[npcId] = nodeId;
@@ -397,6 +463,7 @@ function assignNpcLocationForToday(npcId, nodeId) {
 }
 
 function getNpcLocationForToday(npcId) {
+  if (Object.hasOwn(world.npcs, npcId)) return world.npcs[npcId].locationNodeId;
   return getFlag(`${npcId}Location`) || world.dailyNpcLocations[npcId] || null;
 }
 
@@ -488,7 +555,7 @@ function renderWorld() {
   elsWorld.hpFill.style.width = `${Math.max(0, world.hp / world.maxHp * 100)}%`;
   elsWorld.stamina.textContent = `${world.stamina} / ${world.maxStamina}`;
   elsWorld.staminaFill.style.width = `${Math.max(0, world.stamina / world.maxStamina * 100)}%`;
-  elsWorld.flagCount.textContent = Object.keys(world.flags).length;
+  elsWorld.flagCount.textContent = Object.keys(worldFlagsSnapshot()).length;
   currentTarget = getCurrentNode();
   elsWorld.prompt.classList.toggle("hidden", !currentTarget || isOverlayOpen());
   if (currentTarget) elsWorld.prompt.querySelector("span").textContent = `${currentTarget.battleSceneId ? "进入" : "调查"}${currentTarget.label}`;
@@ -560,42 +627,29 @@ function handleNodeClick(nodeId) {
   if (nodeId === world.currentNodeId) {
     const node = getCurrentNode();
     if (node.battleSceneId) return;
-    if (node.eventSetId === "eddieMeeting" || (nodeId === "node" && v06UsesSiteEntry(node))) {
+    if (node.eventSetId === "eddieMeeting" || isCrossroadsSite(node)) {
       interactWithCurrentNode();
     }
     return;
   }
   const route = findReachablePath(world.currentNodeId, nodeId);
   if (!route) return;
-  const preview = v06RouteCost(route);
-  if (!canSpendStamina(preview.stamina)) return showWorldModal({ title: "体力不足", bodyText: `这条路线需要 ${preview.stamina} 点体力。可以在已探索的安全点间移动，或长休。` });
-  if (preview.hp) return showWorldModal({
-    kicker: "移动预览", title: NODE_BY_ID.get(nodeId).label,
-    bodyText: `前往${NODE_BY_ID.get(nodeId).label}。\n体力 -${preview.stamina}，HP -${preview.hp}。${nodeId === "slice_drybench" ? "未清理的狭道需要挤过怪物和碎壳；清开检修槽或处理狭道可降低这项代价。" : "孢粉会侵蚀甲缝；实际装备鸟嘴防护可免除这项损耗。"}${preview.hp >= world.hp ? "这次通行会导致死亡。" : ""}`,
-    options: [{ label: "确认前往", hint: `体力 -${preview.stamina} · HP -${preview.hp}`, action: () => moveAlongWorldPath(route) }],
-  });
+  const staminaCost = world.exploredNodes.has(nodeId) ? 0 : 1;
+  if (!canSpendStamina(staminaCost)) return showWorldModal({ title: "体力不足", bodyText: `这条路线需要 ${staminaCost} 点体力。可以在已探索的安全点间移动，或长休。` });
   moveAlongWorldPath(route);
 }
 
 function moveAcrossWorldEdge(toId) {
-  if (world.hp <= 0 || v06EndingActive || world.currentNodeId === toId || !isNodeAvailable(NODE_BY_ID.get(toId))) return false;
-  const fromId = world.currentNodeId, node = NODE_BY_ID.get(toId);
+  if (world.hp <= 0 || world.currentNodeId === toId || !isNodeAvailable(NODE_BY_ID.get(toId))) return false;
+  const node = NODE_BY_ID.get(toId);
   const firstVisit = !world.exploredNodes.has(toId);
   if (firstVisit && !canSpendStamina()) return false;
   if (firstVisit) world.stamina--;
-  const dispute = world.eventStates.corpseDispute;
-  if (dispute?.awaitingDeparture && fromId === dispute.nodeId) {
-    dispute.awaitingDeparture = false; dispute.threeCorpses = true; dispute.resolved = true;
-    setFlag("corpseClaimantsDied", true);
-  }
-  const damage = v06EntryDamage(fromId, toId);
   world.currentNodeId = toId;
   if (firstVisit) world.exploredNodes.add(toId);
-  v06OnMove(fromId, toId, damage);
   renderWorld(); focusCameraOnNode(node);
-  if (world.hp <= 0) { v06ShowDeath("terrain"); return false; }
   if (node.battleSceneId && !firstVisit) return true;
-  if (firstVisit || getNodeThreat(toId) || (toId === "node" && v06UsesSiteEntry(node) && crossroadsMonsterPresent())) {
+  if (firstVisit || (isCrossroadsSite(node) && crossroadsMonsterPresent())) {
     triggerNodeEvent(node, { arrivalPaid: firstVisit });
     return false;
   }
@@ -653,7 +707,7 @@ function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, 
 }
 
 function openCharacterPanel() {
-  if (!isWorldActive() || activeActionEvent || isWorldShopOpen() || world.hp <= 0 || v06EndingActive) return;
+  if (!isWorldActive() || activeActionEvent || isWorldShopOpen() || world.hp <= 0) return;
   interactionLocked = true;
   renderCharacterPanel();
   elsWorld.characterPanel.classList.remove("hidden");
@@ -844,9 +898,14 @@ function getNpcDialogueContext() {
     sacrificedCount: Object.keys(world.sacrificed).length,
     getFlag,
     setFlag,
+    removeFlag,
     hasItem,
     addItem,
     removeItem,
+    isCard,
+    hasCard,
+    addCard,
+    removeCard,
     hasSacrificed: (partId) => Boolean(world.sacrificed[partId]),
   };
 }
@@ -859,8 +918,7 @@ async function runNpcAction(npcId, actionId) {
   if (actionId === "shop_eddie") return npcId === "eddie" && openWorldShop("eddie");
   if (actionId.startsWith("v06_")) return runV06NpcAction(npcId, actionId);
   if (actionId === "fight_eddie") {
-    const result = await runBattle("eddie", "eddie", { prepaid: v06NpcBattlePrepaid(actionId) });
-    if (result) world.flags.npcBattlePrepaidNode = null;
+    await runBattle("eddie", "eddie");
   } else if (actionId === "fight_bell") {
     await runBattle("bell", "bell");
   } else {
@@ -871,19 +929,23 @@ async function runNpcAction(npcId, actionId) {
 }
 
 function optionCostsStamina(option) {
-  if (v06NpcBattlePrepaid(option.action)) return false;
-  return option.action === "fight_eddie" || option.action === "fight_bell" || option.action === "v06_genichiro_fight";
+  return option.action === "fight_eddie" || option.action === "fight_bell";
 }
 
-function showNpcDialogue(npcId, requestedNodeId = null) {
+function showNpcDialogue(npcId, requestedNodeId = null, enter = true) {
   const script = window.NpcDialogueData.get(npcId);
   if (!script || getFlag(`${npcId}Killed`) || world.hp <= 0) return;
+  if (Object.hasOwn(world.npcs, npcId) && getNpcLocationForToday(npcId) !== world.currentNodeId) return;
   const context = getNpcDialogueContext();
-  const nodeId = requestedNodeId || window.NPCDialogueRuntime.resolveStart(script, context);
-  const node = window.NPCDialogueRuntime.resolveNode(script, nodeId, context);
+  const runtime = window.NPCDialogueRuntime;
+  const nodeId = requestedNodeId || runtime.resolveStart(script, context);
+  const node = runtime.resolveNode(script, nodeId, context);
   if (!node) return;
-  applyDialogueEffects(node.effects);
-  const optionNode = window.NPCDialogueRuntime.resolveNode(script, nodeId, getNpcDialogueContext());
+  if (enter && !runtime.applyEffects(node.effects, context)) {
+    showWorldModal({ title: "无法继续", bodyText: "所需卡牌或物品不足，未执行对话效果。" });
+    return;
+  }
+  const optionNode = runtime.resolveNode(script, nodeId, getNpcDialogueContext());
   const useConfiguredOptionsOnly = npcId === "eddie";
 
   const configuredOptions = (optionNode.options || []).map((option) => {
@@ -891,15 +953,16 @@ function showNpcDialogue(npcId, requestedNodeId = null) {
     return {
       label: option.label,
       hint: staminaCost ? staminaHint(option.hint || "消耗体力", 1) : option.hint,
-      enabled: option.enabled && v06NpcOptionEnabled(npcId, option.action) && (!staminaCost || canSpendStamina()),
+      enabled: option.enabled && v06NpcOptionEnabled(npcId, option.action) && (!staminaCost || canSpendStamina()) && (!option.shopId || canAccessWorldShop(option.shopId)),
       action: async () => {
         const freshContext = getNpcDialogueContext();
-        if (!window.NPCDialogueRuntime.evaluateCondition(option.visibleWhen, freshContext) || !window.NPCDialogueRuntime.evaluateCondition(option.enabledWhen, freshContext)) return showNpcDialogue(npcId, nodeId);
-        if (!v06NpcOptionEnabled(npcId, option.action) || (staminaCost && !canSpendStamina())) return showNpcDialogue(npcId, nodeId);
-        if (!v06CanApplyEffects(option.effects || [])) return showNpcDialogue(npcId, nodeId);
+        if (!runtime.evaluateCondition(option.visibleWhen, freshContext) || !runtime.evaluateCondition(option.enabledWhen, freshContext) ||
+            !v06NpcOptionEnabled(npcId, option.action) || (staminaCost && !canSpendStamina()) ||
+            (option.shopId && !canAccessWorldShop(option.shopId)) || !runtime.canApplyEffects(option.effects, freshContext)) return showNpcDialogue(npcId, nodeId, false);
         const completed = option.action ? await runNpcAction(npcId, option.action) : true;
-        if (completed === false) return showNpcDialogue(npcId, nodeId);
-        if (!window.NPCDialogueRuntime.applyEffects(option.effects || [], freshContext)) return showNpcDialogue(npcId, nodeId);
+        if (completed === false || !runtime.applyEffects(option.effects, freshContext)) return showNpcDialogue(npcId, nodeId, false);
+        if (option.stance) setFlag(`${npcId}Stance`, option.stance);
+        if (option.shopId) { openWorldShop(option.shopId); return; }
         if (option.next) showNpcDialogue(npcId, option.next);
       },
     };
@@ -952,6 +1015,7 @@ function resolveNodeEventEntry(node) {
     if (entry.kind !== "npc") return true;
     if (!window.NpcDialogueData.get(entry.npcId)) return false;
     const assignedNodeId = getNpcLocationForToday(entry.npcId);
+    if (Object.hasOwn(world.npcs, entry.npcId)) return assignedNodeId === node.id;
     return !assignedNodeId || assignedNodeId === node.id;
   });
   const entry = candidates.length === 1 ? candidates[0] : weightedRandomEntry(candidates);
@@ -962,21 +1026,14 @@ function resolveNodeEventEntry(node) {
 
 function showNoEvent(node) { showWorldDialogue("world_status", "root", { location: node }); }
 
-function runWorldDialogue(dialogueId, node) {
-  if (["fallenDragTrail", "corpseHiddenPath", "metalSoundSource"].includes(dialogueId)) return showSliceFollowup(dialogueId, node);
-  if (dialogueId === `site_${node.id}`) return showV06Site(node);
-  showWorldDialogue(dialogueId, null, { location: node });
-}
-
 function triggerNodeEvent(node, { arrivalPaid = false } = {}) {
   if (node.battleSceneId) return enterWorldScene(node, node.battleSceneId, arrivalPaid);
-  if (v06UsesSiteEntry(node)) return showV06Site(node, arrivalPaid);
-  if (getNodeThreat(node.id)) return runNodeThreat(node, arrivalPaid);
-  if (getFlag("thomasStayed") && world.eventStates.thomasCrossroads?.nodeId === node.id) return showNpcDialogue("thomas");
+  if (isCrossroadsSite(node)) return showCrossroadsSite(node, arrivalPaid);
+  if (getFlag("lucyStayed") && getNpcLocationForToday("lucy") === node.id &&
+      world.eventStates.lucyCrossroads?.nodeId === node.id) return showNpcDialogue("lucy");
   const entry = resolveNodeEventEntry(node);
   if (!entry) return showNoEvent(node);
   if (entry.kind === "scene") return enterWorldScene(node, entry.battleSceneId, arrivalPaid);
-  if (entry.kind === "action" && SLICE_EVENT_IDS.has(entry.actionEventId) && showSliceRevisit(entry.actionEventId)) return;
   if (isEventEntryResolved(entry, node)) {
     showWorldDialogue("world_status", "resolved", { location: node, eventId: entry.actionEventId });
     return;
@@ -987,23 +1044,8 @@ function triggerNodeEvent(node, { arrivalPaid = false } = {}) {
   }
   if (entry.kind === "action") return openActionEvent(entry.actionEventId, node, arrivalPaid);
   if (entry.kind === "battle") return runBattle(entry.enemyId, entry.battleSourceId || `${node.id}_${entry.id}`, { prepaid: arrivalPaid });
-  if (entry.kind === "dialogue") return runWorldDialogue(entry.dialogueId, node);
+  if (entry.kind === "dialogue") return showWorldDialogue(entry.dialogueId, null, { location: node, arrivalPaid });
   return showNoEvent(node);
-}
-
-function getNodeThreat(nodeId) {
-  return Object.values(world.threats).find((threat) => threat.nodeId === nodeId && world.day >= (threat.releaseDay || 0));
-}
-
-async function runNodeThreat(node, prepaid) {
-  const threat = getNodeThreat(node.id);
-  if (!threat) return;
-  return runBattle(threat.enemyId, threat.id, {
-    prepaid,
-    onResult: (battle) => {
-      if (battle.result === "Win") delete world.threats[threat.id];
-    },
-  });
 }
 
 function eventResources() {
@@ -1011,25 +1053,20 @@ function eventResources() {
 }
 
 function openActionEvent(eventId, node, prepaid = false) {
-  if (V06_EVENT_IDS.has(eventId) || (eventId === "thomasCrossroads" && v06UsesSiteEntry(node))) return openV06Event(eventId, node, prepaid);
+  if (eventId === "lucyCrossroads") return openCrossroadsEvent(node, prepaid);
   const event = window.ActionEventData.get(eventId);
   if (!event) return;
   let progress = world.eventStates[eventId];
   if (!progress) progress = world.eventStates[eventId] = { nodeId: node.id, stage: event.start, resolved: false, prepaid };
   if (progress.resolved) return;
-  if (SLICE_EVENT_IDS.has(eventId)) {
-    progress.prepaid = prepaid;
-    if (eventId === "corpseDispute") progress.awaitingDeparture = false;
-    if (progress.stage === "grounded") return showGroundedSurvivor();
-  }
   activeActionEvent = { eventId, nodeId: node.id, submitting: false };
   interactionLocked = true;
   elsWorld.modal.classList.add("hidden");
   window.ActionEventPanel.open({
     event, stage: progress.stage, owned: eventResources(),
-    match: (placements) => matchEventPlacements(event, progress, placements),
+    match: (placements) => window.ActionEventRuntime.match(event, progress.stage, placements, eventResources(), evaluateWorldCondition),
     submit: (placements) => submitEventAction(eventId, placements),
-    leave: event.allowLeave && !(eventId === "livingHand" && progress.stage === "trapped") ? () => leaveSliceEvent(eventId) : null,
+    leave: event.allowLeave ? closeActionEvent : null,
   });
 }
 
@@ -1041,238 +1078,48 @@ function completeActionEvent(eventId) {
   renderWorld();
 }
 
-
-function matchEventPlacements(event, progress, placements) {
-  const match = window.ActionEventRuntime.match(event, progress.stage, placements, eventResources(), evaluateWorldCondition);
-  if (!match.valid || !SLICE_EVENT_IDS.has(event.id)) return match;
-  const cost = match.recipe.staminaCost || 0;
-  return canSpendStamina(cost) ? match : { valid: false, reason: `体力不足，本次行动需要 ${cost} 点额外体力。` };
-}
-
-function leaveSliceEvent(eventId) {
-  if (!activeActionEvent || activeActionEvent.eventId !== eventId || activeActionEvent.submitting) return;
-  const progress = world.eventStates[eventId];
-  if (eventId === "livingHand" && progress.stage === "trapped") return;
-  progress.prepaid = false;
-  if (eventId === "corpseDispute") progress.awaitingDeparture = true;
-  activeActionEvent = null;
-  interactionLocked = false;
-  window.ActionEventPanel.close();
-  renderWorld();
-}
-
-function showGroundedSurvivor() {
-  const eventId = "fallenSurvivor", progress = world.eventStates[eventId];
-  activeActionEvent = { eventId, nodeId: progress.nodeId, submitting: false };
-  window.ActionEventPanel.close();
-  showWorldDialogue("event_fallenSurvivor", "grounded", { eventId });
-}
-
-function handleFallenSurvivor(recipe, progress) {
-  if (recipe.action === "fallen_cut") progress.stage = "grounded";
-}
-
-function handleBreathingCorpses(recipe, progress) {
-  if (recipe.action === "corpse_observe_first") progress.corpseObservations = 1;
-  if (recipe.action === "corpse_observe_worms") {
-    progress.corpseObservations = 2;
-    world.knowledge.wormFarming = true;
+function leaveLucy() {
+  const lucy = world.npcs.lucy;
+  if (lucy.hp > 0) {
+    Object.assign(lucy.flags, { fled: true, rescue: "fled" });
+    lucy.locationNodeId = null;
   }
+  lucy.flags.stayed = false;
 }
 
-function handleMetalInMist(recipe) {
-  if (recipe.action === "metal_observe") world.knowledge.mistRhythm = true;
-  if (recipe.action === "metal_distract") setFlag("mistSafeDay", world.day);
-}
-
-function handleCorpseDispute(recipe) {
-  if (recipe.action === "dispute_observe") world.knowledge.corpseCorruption = true;
-  if (recipe.action === "dispute_ritual") world.knowledge.corpseAnomaly = true;
-}
-
-function handleLivingHand(recipe, progress, chosen) {
-  if (recipe.action === "hand_grab") progress.failedStrikes = 0;
-  if (recipe.action === "hand_drown") progress.dead = true;
-  progress.retry = false;
-  if (recipe.action !== "hand_strike" || chosen.some((resource) => resource.kind === "card" && resource.cardId === "heavy")) return;
-  progress.failedStrikes = (progress.failedStrikes || 0) + 1;
-  if (progress.failedStrikes >= 2) {
-    progress.dead = true;
-    progress.outcome = "hand_drown";
-    rememberActionResult(progress, { resultDialogueId: "event_livingHand", resultNodeId: "dead" });
-  } else {
-    rememberActionResult(progress, { resultDialogueId: "event_livingHand", resultNodeId: "failed" });
-    progress.stage = "trapped";
-    progress.retry = true;
-  }
-}
-
-async function submitSliceEventAction(eventId, placements) {
+async function submitEventAction(eventId, placements) {
+  if (eventId === "lucyCrossroads") return submitCrossroadsAction(placements);
   if (!activeActionEvent || activeActionEvent.eventId !== eventId || activeActionEvent.submitting) return;
   const event = window.ActionEventData.get(eventId), progress = world.eventStates[eventId];
-  const match = matchEventPlacements(event, progress, placements);
-  if (!match.valid) throw new Error(match.reason || "资源或组合已失效");
-  const recipe = match.recipe, snapshot = structuredClone(world);
+  const match = window.ActionEventRuntime.match(event, progress.stage, placements, eventResources(), evaluateWorldCondition);
+  if (!match.valid) throw new Error(match.ambiguous ? "组合结果存在歧义，请检查配置" : "资源或组合已失效");
+  const { recipe, chosen } = match;
+  if (!canSpendStamina(recipe.staminaCost || 0)) throw new Error("体力不足，本次行动未执行。");
+  const snapshot = structuredClone(world);
   activeActionEvent.submitting = true;
   try {
-    for (const resource of match.chosen) {
+    for (const resource of chosen) {
       if (resource.kind === "card") world.deck.find((card) => card.instanceId === resource.instanceId).fatigue++;
       if (resource.kind === "item" && !removeItem(resource.id)) throw new Error("物品不足");
     }
     if (!applyDialogueEffects(recipe.effects || [])) throw new Error("后果所需的物品不足");
-    if (recipe.staminaCost) spendStamina(recipe.staminaCost);
-    if (recipe.hpCost) world.hp = Math.max(1, world.hp - recipe.hpCost);
-    progress.outcome = recipe.action;
+    world.stamina -= recipe.staminaCost || 0;
+    world.hp = Math.max(1, world.hp - (recipe.hpCost || 0));
     rememberActionResult(progress, recipe);
     if (recipe.next) progress.stage = recipe.next;
-    const handlers = {
-      fallenSurvivor: handleFallenSurvivor, breathingCorpses: handleBreathingCorpses,
-      metalInMist: handleMetalInMist, corpseDispute: handleCorpseDispute, livingHand: handleLivingHand,
-    };
-    handlers[eventId](recipe, progress, match.chosen);
-    if (progress.dead) world.hp = 0;
   } catch (error) {
-    Object.assign(world, snapshot);
+    world = snapshot;
     activeActionEvent.submitting = false;
-    renderWorld();
     throw error;
-  }
-  window.ActionEventPanel.close();
-  if (progress.dead) {
-    completeActionEvent(eventId);
-    showWorldDialogue(progress.resultDialogueId, progress.resultNodeId, { eventId });
-    return;
-  }
-  showActionResult(progress, {
-    kicker: "行动结果", title: event.name, allowClose: false,
-    options: [{ label: "继续", close: false, action: async () => {
-      if (!activeActionEvent || activeActionEvent.continuing) return;
-      activeActionEvent.continuing = true;
-      elsWorld.modal.classList.add("hidden");
-      if (progress.stage === "grounded") return showGroundedSurvivor();
-      if (recipe.next || (eventId === "livingHand" && progress.retry)) {
-        return openActionEvent(eventId, NODE_BY_ID.get(progress.nodeId), progress.prepaid);
-      }
-      completeActionEvent(eventId);
-      if (recipe.action === "metal_endure") {
-        const source = NODE_BY_ID.get("metalSoundSource");
-        world.currentNodeId = source.id;
-        world.exploredNodes.add(source.id);
-        renderWorld();
-        focusCameraOnNode(source);
-        showSliceFollowup("metalSoundSource", source, true);
-      }
-    } }],
-  });
-}
-
-function showSliceRevisit(eventId) {
-  const progress = world.eventStates[eventId];
-  if (!progress) return false;
-  if (eventId === "corpseDispute" && progress.threeCorpses) { showWorldDialogue("event_corpseDispute", "threeCorpses", { eventId }); return true; }
-  if (!progress.resolved) return false;
-  const nodeId = eventId === "fallenSurvivor" && progress.outcome === "fallen_rescue" ? "rescuedRevisit" : "revisit";
-  showWorldDialogue(`event_${eventId}`, nodeId, { eventId });
-  return true;
-}
-
-function showSliceFollowup(dialogueId, node, alreadyPaidMistDamage = false) {
-  let damage = 0;
-  if (dialogueId === "metalSoundSource" && !getFlag("visitedMetalSource")) {
-    const safe = getFlag("knowsMistRhythm") || getFlag("mistSafeDay") === world.day || alreadyPaidMistDamage;
-    if (!safe) { damage = Math.min(6, Math.max(0, world.hp - 1)); world.hp -= damage; }
-    setFlag("visitedMetalSource", true);
-  }
-  showWorldDialogue(dialogueId, null, { location: node, damage });
-}
-
-function leaveThomas() {
-  if (!getFlag("thomasKilled")) setFlag("thomasFled", true);
-  setFlag("thomasStayed", false);
-}
-
-function addEncounterThreat(event, nodeId, releaseDay = 0) {
-  const id = `${event.id}_monster`;
-  world.threats[id] = { id, enemyId: event.enemyId, nodeId, releaseDay };
-}
-
-async function submitEventAction(eventId, placements) {
-  if (V06_EVENT_IDS.has(eventId) || (eventId === "thomasCrossroads" && v06UsesSiteEntry(NODE_BY_ID.get(world.eventStates[eventId]?.nodeId)))) return submitV06Action(eventId, placements);
-  if (SLICE_EVENT_IDS.has(eventId)) return submitSliceEventAction(eventId, placements);
-  if (!activeActionEvent || activeActionEvent.eventId !== eventId || activeActionEvent.submitting) return;
-  const event = window.ActionEventData.get(eventId);
-  const progress = world.eventStates[eventId];
-  const match = window.ActionEventRuntime.match(event, progress.stage, placements, eventResources(), evaluateWorldCondition);
-  if (!match.valid) throw new Error(match.ambiguous ? "组合结果存在歧义，请检查配置" : "资源或组合已失效");
-  const battleAction = ["kill_thomas", "kill_thomas_and_attack_dung", "attack_dung", "observe_infected", "protect_thomas"].includes(match.recipe.action);
-  if (battleAction && !progress.prepaid && !canSpendStamina()) throw new Error("战斗需要 1 点体力");
-  activeActionEvent.submitting = true;
-  // Rollback is scoped to this submission. Earlier observation and fatigue remain in the snapshot.
-  const snapshot = structuredClone({
-    deck: world.deck, inventory: world.inventory, flags: world.flags, knowledge: world.knowledge,
-    eventStates: world.eventStates, threats: world.threats, stamina: world.stamina, hp: world.hp,
-  });
-  for (const resource of match.chosen) {
-    if (resource.kind === "card") world.deck.find((card) => card.instanceId === resource.instanceId).fatigue++;
-    if (resource.kind === "item") removeItem(resource.id);
-  }
-  const recipe = match.recipe;
-  if (!applyDialogueEffects(recipe.effects || [])) {
-    Object.assign(world, snapshot);
-    activeActionEvent.submitting = false;
-    throw new Error("后果所需的物品不足，本次行动已撤销");
-  }
-  if (recipe.action === "observe_dung") {
-    setFlag("thomasInfected", true);
-    world.knowledge.dungLore = true;
-    setFlag("knowsDungLore", true);
-    progress.stage = recipe.next;
-  } else if (["kill_thomas", "kill_thomas_and_attack_dung", "observe_infected"].includes(recipe.action)) {
-    setFlag("thomasKilled", true);
-    if (recipe.action === "observe_infected") setFlag("thomasInfectedCorpse", true);
-  } else if (!recipe.action && recipe.next) {
-    progress.stage = recipe.next;
   }
   window.ActionEventPanel.close();
   showActionResult(recipe, {
     kicker: "行动结果", title: event.name, allowClose: false,
-    options: [{ label: battleAction ? "面对粪怪" : "继续", close: false, action: async () => {
-      // The same result button cannot launch two battles or pay costs twice.
-      if (!activeActionEvent || activeActionEvent.continuing) return;
-      activeActionEvent.continuing = true;
-      elsWorld.modal.classList.add("hidden");
-      if (recipe.action === "observe_dung" || (!recipe.action && recipe.next)) {
-        openActionEvent(eventId, NODE_BY_ID.get(progress.nodeId));
-        return;
-      }
-      if (battleAction) {
-        const battle = await runBattle(event.enemyId, `${eventId}_monster`, {
-          prepaid: progress.prepaid, openingDelay: ["attack_dung", "kill_thomas_and_attack_dung"].includes(recipe.action) ? 4 : 0,
-          onResult: (result) => {
-            if (result.result === "Win" && recipe.action === "protect_thomas") {
-              setFlag("thomasStayed", true);
-              setFlag("thomasFled", false);
-            } else leaveThomas();
-            if (result.result === "Escape") addEncounterThreat(event, progress.nodeId);
-            completeActionEvent(eventId);
-          },
-        });
-        if (!battle) {
-          Object.assign(world, snapshot);
-          activeActionEvent = { eventId, nodeId: progress.nodeId, submitting: false };
-          showWorldModal({
-            kicker: "战斗未开始", title: "本次行动已撤销", bodyText: "本次疲劳、物品与剧情变化已恢复。此前完成的行动仍然保留。请检查战斗数据或图形加速后重试。", allowClose: false,
-            options: [{ label: "返回行动选择", action: () => openActionEvent(eventId, NODE_BY_ID.get(progress.nodeId)) }],
-          });
-        } else if (battle.result === "Win" && getFlag("thomasStayed")) showNpcDialogue("thomas");
-        return;
-      }
-      if (recipe.action === "lure_dung") addEncounterThreat(event, event.lureNodeId);
-      if (recipe.action === "trap_dung") addEncounterThreat(event, progress.nodeId, world.day + 1);
-      if (["lure_dung", "trap_dung"].includes(recipe.action)) leaveThomas();
-      completeActionEvent(eventId);
+    options: [{ label: "继续", action: () => {
+      if (recipe.next) openActionEvent(eventId, NODE_BY_ID.get(progress.nodeId), progress.prepaid);
+      else { completeActionEvent(eventId); closeWorldModal(); }
     } }],
-  });
+  }, { eventId });
 }
 
 function sacrificeOption(partId, action) {
@@ -1325,10 +1172,8 @@ function showSacrificeMenu(npcId) {
   });
 }
 
-function showHut() { showWorldDialogue("hut"); }
-
 function showLongRestPrompt() {
-  if (world.hp <= 0 || getFlag("becameDung") || v06EndingActive) return;
+  if (world.hp <= 0 || getFlag("becameDung")) return;
   if (activeActionEvent || isWorldShopOpen() || !isWorldActive()) return;
   showWorldModal({
     kicker: "固有操作 · 长休",
@@ -1343,13 +1188,12 @@ function showLongRestPrompt() {
 }
 
 function longRest() {
-  if (activeActionEvent || v06EndingActive || world.hp <= 0 || getFlag("becameDung")) return;
+  if (activeActionEvent || world.hp <= 0 || getFlag("becameDung")) return;
   if (world.day >= 5) {
     setFlag("becameDung", true);
     showWorldDialogue("ending_dung");
     return;
   }
-  const releasedThreat = Object.values(world.threats).some((threat) => threat.releaseDay === world.day + 1);
   world.day++;
   world.deck.forEach((card) => { card.fatigue = 0; });
   world.hp = world.maxHp;
@@ -1361,18 +1205,12 @@ function longRest() {
   showWorldModal({
     kicker: "时间推进",
     title: `第 ${world.day} 天`,
-    body: `伤口完全闭合，体力恢复到 ${world.maxStamina} 点，卡牌疲劳清空。${releasedThreat ? "被困的怪物已挣脱。" : ""}艾迪换了货，幸存者离极限更近了一天。世界中的死人和已经搜过的地方仍保持原样。`,
+    body: `伤口完全闭合，体力恢复到 ${world.maxStamina} 点，卡牌疲劳清空。艾迪换了货，幸存者离极限更近了一天。世界中的死人和已经搜过的地方仍保持原样。`,
   });
 }
 
-function showGate() { showWorldDialogue("gate"); }
-
-function showChurch() { showWorldDialogue("church"); }
-
-function showStartNode() { showWorldDialogue("start"); }
-
 function interactWithCurrentNode() {
-  if (!isWorldActive() || activeWorldScene || world.hp <= 0 || getFlag("becameDung") || v06EndingActive) return;
+  if (!isWorldActive() || activeWorldScene || world.hp <= 0 || getFlag("becameDung")) return;
   const node = getCurrentNode();
   if (!node || interactionLocked || !isNodeAvailable(node)) return;
   return triggerNodeEvent(node);
@@ -1463,10 +1301,6 @@ function applyDefeatRewards(sourceId) {
     if (getFlag("bellKilled")) return;
     setFlag("bellKilled", true);
     addItem("freshFlesh");
-  } else if (sourceId === "gate") {
-    setFlag("guardKilled", true);
-    setFlag("bridgeOpened", true);
-    addItem("shield");
   } else {
     setFlag(`${sourceId}Killed`, true);
   }
@@ -1483,9 +1317,14 @@ function refreshWorldSceneAfterOverlay() {
 }
 
 function sceneNpcPresent(unit, nodeId) {
+  if (unit.npcModelId) {
+    const npc = world.npcs[unit.npcModelId];
+    return npc?.hp > 0 && npc.locationNodeId === nodeId;
+  }
   if (unit.interaction.kind !== "npc") return true;
   const npcId = unit.interaction.dialogueId;
   const location = getNpcLocationForToday(npcId);
+  if (Object.hasOwn(world.npcs, npcId)) return location === nodeId;
   return !getFlag(`${npcId}Killed`) && (!location || location === nodeId);
 }
 
@@ -1495,13 +1334,17 @@ function checkpointWorldScene(session, result) {
   for (const [id, count] of Object.entries(result.itemsUsed)) removeItem(id, count);
   if (result.won) world.battlesWon++;
   for (const actor of result.units) {
+    const unit = session.units.get(actor.id);
+    if (unit?.npcModelId) {
+      if (unit.npcModelId === "lucy") commitLucyBattle(actor);
+      else commitNpcBattle(world.npcs[unit.npcModelId], actor);
+      continue;
+    }
     const firstDefeat = actor.hp === 0 && session.saved[actor.id] !== 0;
     session.saved[actor.id] = actor.hp;
-    const unit = session.units.get(actor.id);
     if (firstDefeat && !actor.namedBattle && unit?.interaction?.kind === "npc") {
       const npcId = unit.interaction.dialogueId;
       applyDefeatRewards(npcId);
-      if (npcId === "genichiro") applyGenichiroDefeat();
     }
   }
   renderWorld();
@@ -1518,7 +1361,12 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
   }
   const spent = enemy && !arrivalPaid;
   if (spent) spendStamina();
-  const units = scene.units.filter((unit) => saved[unit.id] !== 0 && sceneNpcPresent(unit, node.id));
+  const units = scene.units.filter((unit) => sceneNpcPresent(unit, node.id) && (unit.npcModelId || saved[unit.id] !== 0))
+    .map((unit) => {
+      const npc = unit.npcModelId && world.npcs[unit.npcModelId];
+      if (!npc) return { ...unit, hp: saved[unit.id] };
+      return { ...window.BattleSceneData.resolveUnit(unit, world.npcs), ...npcBattleState(npc) };
+    });
   const session = { saved, units: new Map(units.map((unit) => [unit.id, unit])), actorId: null };
   activeWorldScene = session;
   interactionLocked = true;
@@ -1528,8 +1376,10 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
       locationLabel: node.label, playerHp: world.hp, playerMaxHp: world.maxHp,
       items: world.inventory, cardInstances: world.deck,
       scene: {
-        enemy, units: units.map((unit) => ({ ...unit, hp: saved[unit.id] })),
+        enemy, units,
         readPlayer: () => ({ hp: world.hp, maxHp: world.maxHp, items: world.inventory, deck: world.deck }),
+        readNpc: (id) => npcBattleState(world.npcs[id]),
+        readNpcStance: (unit) => unit?.interaction?.kind === "npc" ? getFlag(`${unit.interaction.dialogueId}Stance`) : undefined,
         damageMultiplier: (id) => world.knowledge.dungLore && ["dungling", "dung_swarm"].includes(id) ? 1.15 : 1,
         isOverlayOpen, onCheckpoint: (checkpoint) => checkpointWorldScene(session, checkpoint),
         onInteract: (unit) => {
@@ -1585,7 +1435,6 @@ async function startNewRun() {
   }
   world = createInitialWorld();
   resetWorldShop();
-  v06EndingActive = false;
   activeActionEvent = null;
   window.ActionEventPanel.close();
   currentTarget = null;
@@ -1617,16 +1466,17 @@ window.WorldGame = Object.freeze({
   addItem,
   getBattleDeck: () => world.deck.map((card) => card.cardId),
   getCombatModifiers: getCombatModifiersForBattle,
+  getNpcState: (id) => Object.hasOwn(world.npcs, id) ? npcStateSnapshot(world.npcs[id]) : null,
   getState: () => ({
     battlesWon: world.battlesWon,
     day: world.day,
     deck: world.deck.map((card) => ({ ...card })),
     knowledge: { ...world.knowledge },
     eventStates: structuredClone(world.eventStates),
-    threats: structuredClone(world.threats),
     hp: world.hp,
     maxHp: world.maxHp,
-    flags: { ...world.flags },
+    flags: worldFlagsSnapshot(),
+    npcs: Object.fromEntries(Object.values(world.npcs).map((npc) => [npc.id, npcStateSnapshot(npc)])),
     inventory: { ...world.inventory },
     sacrificed: { ...world.sacrificed },
     currentNodeId: world.currentNodeId,

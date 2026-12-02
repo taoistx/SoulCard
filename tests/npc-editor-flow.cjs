@@ -60,7 +60,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     const exported = await page.evaluate(() => JSON.parse(JSON.stringify(current())));
     assert.equal(exported.id, "chris");
     assert.equal(exported.nodes.root.options[0].effects[1].key, "helpedChris");
-    await page.selectOption("#npcSelect", "thomas");
+    await page.selectOption("#npcSelect", "lucy");
     await page.click("#validateButton");
     assert.match(await page.locator("#inspector").innerText(), /检查：0 错误，0 警告/);
     assert.deepEqual(errors, []);

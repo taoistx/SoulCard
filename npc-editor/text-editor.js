@@ -10,7 +10,7 @@ async function initializeTextEditor() {
   const folding = createDialogueFolding(input, $("#textLineNumbers"), (text) => {
     state().text = text;
     changed();
-  });
+  }, { optionListMarker: Text.optionListMarker, belongsToHeader: (_header, line) => /^(?:#|@\s*(?:shop|attitude)[\t ]|[+＋－]|-(?!>))/u.test(line) });
   const workspace = $("#textWorkspace"), diagnostics = $("#textDiagnostics"), draftDialog = $("#textDraftDialog");
   const sheetTabs = [...document.querySelectorAll("#textSheetTabs [role=tab]")];
   const jsonPreview = $("#textJsonPreview");
@@ -47,6 +47,7 @@ async function initializeTextEditor() {
   const state = () => drafts[currentId];
   const draftFormat = (draft) => { try { return JSON.parse(draft.config).syntaxVersion; } catch { return null; } };
   const hasDraft = () => Boolean(state()?.dirty);
+  const needsOptionLists = () => folderMode && current()?.kind === "npc" && !current().optionLists;
   const completion = createDialogueCompletion(input, $("#textReferenceCompletion"), current,
     () => draftFormat(state()), (edit) => folding.updateFromInput(edit));
   function jsonLineNumbers(entry) {
@@ -125,7 +126,7 @@ async function initializeTextEditor() {
       if (parts.config.dialogue.editor?.textAuthoring) parts.config.dialogue.editor.textAuthoring.flagAliases = harmonize(aliases, parts.config.dialogue.editor.textAuthoring.flagAliases);
       source = Text.combine(parts.text, parts.config);
     }
-    const result = await Text.compile(source, current(), aliases);
+    const result = await Text.compile(source, current(), aliases, { groupOptions: needsOptionLists() });
     if (folderMode) {
       const config = JSON.parse(draft.config);
       const labels = new Map(Object.entries(aliases).map(([name, key]) => [key, name]));
@@ -152,9 +153,9 @@ async function initializeTextEditor() {
     return result;
   }
   function draftStatus() {
-    $("#textDraftState").textContent = hasDraft() ? "文本草稿尚未转换 · 编辑完成后点击“转换并应用 JSON”；当前 JSON 保持不变" : "文本与当前 JSON 一致 · 修改文本后可手动转换";
+    $("#textDraftState").textContent = hasDraft() ? "文本草稿尚未转换 · 编辑完成后点击“转换并应用 JSON”；当前 JSON 保持不变" : needsOptionLists() ? "点击“转换并应用 JSON”为现有选项生成选项组 ID" : "文本与当前 JSON 一致 · 修改文本后可手动转换";
     $("#textModeButton").textContent = hasDraft() ? "文本模式 · 有草稿" : "文本模式";
-    $("#applyTextButton").disabled = busy || savingAliases || !hasDraft();
+    $("#applyTextButton").disabled = busy || savingAliases || !(hasDraft() || needsOptionLists());
     $("#acceptAliasesButton").disabled = busy || savingAliases;
   }
   function references() {
@@ -229,7 +230,7 @@ async function initializeTextEditor() {
       rememberedAliases = { ...result.registry };
       drafts[currentId] = makeDraft();
       const submitted = JSON.parse(draftSnapshot);
-      if (window.DialogueEditorEnvironment?.sampleOnly && [3, 4].includes(draftFormat(submitted))) drafts[currentId].text = submitted.text;
+      if (window.DialogueEditorEnvironment?.sampleOnly && [3, 4].includes(draftFormat(submitted))) drafts[currentId].text = result.text ?? submitted.text;
       if (!folderMode) aliasTransactions.set(snapshot(), { before: aliasesBefore, after: aliasesAfter, previous: original });
       recordHistory(); persistDraft(); save(); renderAll();
       report(result.diagnostics);

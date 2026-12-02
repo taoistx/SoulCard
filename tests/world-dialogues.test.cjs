@@ -13,10 +13,10 @@ const documents = Object.fromEntries(Object.entries(manifest.dialogues).map(([id
 const condition = (key, value) => ({ mode: "all", clauses: [{ source: "flag", key, operator: "eq", value }] });
 
 test("every world tree is registered, validates, and has resolvable actions and entries", () => {
-  const files = ["world-dialogues", "npc-dialogues"].flatMap((directory) =>
+  const files = [["world-dialogues", ""], ["world-dialogues/runtime", "runtime/"], ["npc-dialogues", "../npc-dialogues/"]].flatMap(([directory, prefix]) =>
     fs.readdirSync(path.join(root, directory))
       .filter((file) => file.endsWith(".json") && json(`${directory}/${file}`).kind === "world")
-      .map((file) => directory === "world-dialogues" ? file : `../npc-dialogues/${file}`));
+      .map((file) => `${prefix}${file}`));
   assert.deepEqual(files.sort(), Object.values(manifest.dialogues).map((file) => decodeURIComponent(file)).sort());
   assert.equal(new Set(Object.values(manifest.dialogues)).size, Object.keys(documents).length);
   for (const [id, document] of Object.entries(documents)) {
@@ -40,17 +40,23 @@ with TemporaryDirectory() as temporary:
     world_folder = root / "world-dialogues"
     npc_folder.mkdir()
     world_folder.mkdir()
+    runtime_folder = world_folder / "runtime"
+    runtime_folder.mkdir()
+    archive_folder = world_folder / "archive"
+    archive_folder.mkdir()
     write_json(npc_folder / "manifest.json", {"schemaVersion": 1, "dialogues": {"missing": "gone.json"}})
     write_json(npc_folder / "new actor.json", {"id": "actor", "nodes": {"root": {}}})
     write_json(npc_folder / "scene.json", {"id": "place", "kind": "world", "nodes": {"root": {}}})
     write_json(world_folder / "legacy.json", {"id": "legacy", "kind": "world", "nodes": {"root": {}}})
+    write_json(runtime_folder / "game result.json", {"id": "result", "kind": "world", "nodes": {"root": {}}})
+    write_json(archive_folder / "retired.json", {"id": "retired", "kind": "world", "nodes": {"root": {}}})
     write_json(npc_folder / "flag-mappings.json", {"aliases": {}})
 
     npc_index = refresh_project_dialogue_index(root, "npc")
     assert npc_index["dialogues"] == {"actor": "new%20actor.json"}
     assert json.loads((npc_folder / "manifest.json").read_bytes()) == npc_index
     world_index = refresh_project_dialogue_index(root, "world")
-    assert world_index["dialogues"] == {"place": "../npc-dialogues/scene.json", "legacy": "legacy.json"}
+    assert world_index["dialogues"] == {"place": "../npc-dialogues/scene.json", "legacy": "legacy.json", "result": "runtime/game%20result.json"}
 
     (npc_folder / "new actor.json").unlink()
     (npc_folder / "scene.json").rename(npc_folder / "renamed.json")
@@ -108,10 +114,10 @@ test("world loader freezes data and rejects missing files, bad IDs, paths and in
   }
   const loaded = await load();
   assert.ok(Object.isFrozen(loaded.getAll()));
-  assert.ok(Object.isFrozen(loaded.get("site_start").nodes.root));
+  assert.ok(Object.isFrozen(loaded.get("site_node").nodes.root));
   assert.equal(loaded.get("missing"), null);
-  await assert.rejects(load({ "world-dialogues/site_start.json": "missing" }), /site_start.json.*404/);
-  await assert.rejects(load({ "world-dialogues/site_start.json": "invalid" }), /site_start.json.*JSON/);
-  await assert.rejects(load({ "world-dialogues/site_start.json": { ...documents.site_start, id: "wrong" } }), /ID/);
-  await assert.rejects(load({ "world-dialogues/manifest.json": { schemaVersion: 1, dialogues: { site_start: "site_start.json", duplicate: "site_start.json" } } }), /重复/);
+  await assert.rejects(load({ "world-dialogues/runtime/site_node.json": "missing" }), /site_node.json.*404/);
+  await assert.rejects(load({ "world-dialogues/runtime/site_node.json": "invalid" }), /site_node.json.*JSON/);
+  await assert.rejects(load({ "world-dialogues/runtime/site_node.json": { ...documents.site_node, id: "wrong" } }), /ID/);
+  await assert.rejects(load({ "world-dialogues/manifest.json": { schemaVersion: 1, dialogues: { site_node: "runtime/site_node.json", duplicate: "runtime/site_node.json" } } }), /重复/);
 });

@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three.module.js";
 
 const UNIT_ART = new Map([
   ["eddie", "eddie"],
-  ["thomas", "lucy"],
+  ["lucy", "lucy"],
   ["dungling", "dungling"],
   ["dung_swarm", "dungling"],
 ]);

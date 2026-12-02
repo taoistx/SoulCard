@@ -1,7 +1,7 @@
 "use strict";
 
 // 玩家初始牌组配置：修改 count 就能调整对应卡牌数量。
-// cardId 必须使用 game.js 里 CARD_LIBRARY 的 id。
+// cardId 必须使用 card-catalog.js 里 CARD_LIBRARY 的 id。
 window.PLAYER_DECK_CONFIG = [
   { cardId: "quick", count: 2 }, // 短促刺击
   { cardId: "thrust", count: 2 }, // 穿甲突刺

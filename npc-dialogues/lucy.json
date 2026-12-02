@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "id": "lucy",
+  "name": "lucy",
+  "start": {
+    "default": "root",
+    "rules": [
+      {
+        "when": {
+          "mode": "all",
+          "clauses": [
+            {
+              "source": "flag",
+              "key": "lucyWound",
+              "operator": "eq",
+              "value": "treated"
+            }
+          ]
+        },
+        "node": "root"
+      },
+      {
+        "when": {
+          "mode": "all",
+          "clauses": [
+            {
+              "source": "flag",
+              "key": "lucyInfected",
+              "operator": "eq",
+              "value": true
+            }
+          ]
+        },
+        "node": "infected"
+      }
+    ]
+  },
+  "nodes": {
+    "root": {
+      "body": {
+        "default": "她扶着完整的堤边，终于喘匀了气。“再往后一步就是断口……谢谢。”她看看岸台的火，又望向高处。“我不想一个人留在这儿。营地需要人做事吗？你要上山，我也得先收拾一下。”",
+        "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyResentful",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "她记得自己逃出险地时你没有出手。“我能走，不代表我忘了那一次。”"
+          },
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyWound",
+                  "operator": "eq",
+                  "value": "treated"
+                }
+              ]
+            },
+            "text": "包扎压住了伤口。她试着站稳：“这次能自己走了。告诉我哪条路可走。”"
+          },
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyPrepared",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "她把实物和你说过的路况反复核对。“不是因为不怕，我只是准备了能用的东西。”"
+          },
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyTravelled",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "“贴到铁壁后，我一路沿有脚印的硬处走。”她把行囊靠在身旁。“营地、棚子、台子……总得找个我能待下去的地方。”"
+          }
+        ]
+      },
+      "options": [
+        {
+          "id": "camp",
+          "label": "告诉她岸台营地的打捞活计",
+          "hint": "决定去向；下一次长休后按行程移动",
+          "action": "v06_lucy_camp",
+          "next": "departure"
+        },
+        {
+          "id": "climb",
+          "label": "告诉她自己要上山",
+          "hint": "决定去向；下一次长休后按行程移动",
+          "action": "v06_lucy_climb",
+          "next": "departure"
+        },
+        {
+          "id": "bandage",
+          "label": "用韧膜包扎她的伤口",
+          "hint": "韧膜 -1；恢复全部生命，完成行路准备",
+          "action": "v06_lucy_bandage",
+          "next": "root"
+        },
+        {
+          "id": "supply",
+          "label": "给她留包扎材料",
+          "hint": "韧膜 -1；她受伤时会在长休后自行包扎",
+          "action": "v06_lucy_supply",
+          "next": "root"
+        },
+        {
+          "id": "protection",
+          "label": "交给她一套实际防护",
+          "hint": "移交防护；若正在穿戴会卸下",
+          "action": "v06_lucy_protection",
+          "next": "root"
+        },
+        {
+          "id": "ask",
+          "label": "问她还能否撑住",
+          "hint": "",
+          "next": "infected"
+        }
+      ]
+    },
+    "infected": {
+      "body": "她按着甲缝：“先别让我一个人待着。”孢子造成的伤害还在，鼓励不能代替包扎。",
+      "options": [
+        {
+          "id": "back",
+          "label": "返回",
+          "hint": "",
+          "next": "root"
+        }
+      ]
+    },
+    "departure": {
+      "body": "她把散开的行囊重新扎紧。“我记住了。先把东西收好，再沿堤走。要是到得早，我会留点痕迹。”",
+      "options": [
+        {
+          "id": "back",
+          "label": "再说几句",
+          "next": "root"
+        }
+      ]
+    }
+  }
+}

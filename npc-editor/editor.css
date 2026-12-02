@@ -151,6 +151,9 @@ label { color:#6e6278; font-weight:600; }
 .brand p,.panel-kicker { color:#e9378d; font-weight:800; }
 .brand h1 { color:#2c2338; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-weight:800; letter-spacing:-.04em; }
 .editor-header nav a:first-child { color:#5d3bd7; background:#f1edff; border-color:#d5c9ff; }
+#sandboxButton { background:#b51f68; border-color:#b51f68; color:#fff; }
+#sandboxButton:hover { background:#991452; border-color:#991452; }
+#sandboxButton:focus-visible { outline-color:#b51f68; }
 .dirty-state { padding:6px 9px; border-radius:999px; color:#8b8191; background:#f3edf4; font-weight:700; }
 .dirty-state.saved { color:#087b5b; background:#dff9ef; }
 .panel { background:rgba(255,255,255,.93); }

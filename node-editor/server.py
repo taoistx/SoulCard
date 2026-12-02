@@ -11,13 +11,14 @@ from urllib.request import urlopen
 import webbrowser
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from dialogue_editor_server import DialogueEditorHandler, DIALOGUE_ID, LOCK, digest, scan_dialogue_documents, write_json
+from dialogue_editor_server import DialogueEditorHandler, DIALOGUE_ID, LOCK, digest, project_dialogue_index, write_json
 
 
 ROOT = Path(__file__).resolve().parent.parent
 WORLD_MAP = ROOT / "world-map.js"
 WORLD_EVENTS = ROOT / "world-events.js"
 SCENES = ROOT / "battle-scenes" / "scenes.json"
+NPC_MODELS = ROOT / "npc-data" / "models.json"
 SCENE_API = "/__node_editor/battle_scenes"
 PORT = 8765
 
@@ -54,13 +55,8 @@ def check_scenes(bundle):
     battle_folder = ROOT / "battle-data"
     manifest = json.loads((battle_folder / "manifest.json").read_bytes())
     combatants = {key: json.loads((battle_folder / path).read_bytes()) for key, path in manifest["combatants"].items()}
-    dialogues = {"npc": set(), "world": set()}
-    for folder in ("npc-dialogues", "world-dialogues"):
-        for entry in scan_dialogue_documents(ROOT / folder)[0]:
-            script = entry["dialogue"]
-            kind = script.get("kind", "npc")
-            if kind == "world" or (kind == "npc" and folder == "npc-dialogues"):
-                dialogues[kind].add(script["id"])
+    models = json.loads(NPC_MODELS.read_bytes())["models"]
+    dialogues = {kind: project_dialogue_index(ROOT, kind)["dialogues"] for kind in ("npc", "world")}
     scene_ids = set()
     for scene in bundle["scenes"]:
         if not isinstance(scene, dict) or not valid_id(scene.get("id")) or scene["id"] in scene_ids:
@@ -69,12 +65,24 @@ def check_scenes(bundle):
         if not isinstance(scene.get("name"), str) or not scene["name"].strip() or not isinstance(scene.get("units"), list):
             raise ValueError(f"{scene['id']} 缺少名称或单位列表")
         unit_ids = {"player"}
+        model_ids = set()
         def check_unit(unit, enemy=False):
             if not isinstance(unit, dict) or not valid_id(unit.get("id")) or unit["id"] in unit_ids or unit["id"].startswith("groundItem"):
                 raise ValueError(f"{scene['id']} 的单位 ID 无效或重复")
             unit_ids.add(unit["id"])
             label = f"{scene['id']} / {unit['id']}"
-            config = combatants.get(unit.get("combatantId"))
+            model = None
+            if "npcModelId" in unit:
+                model_id = unit["npcModelId"]
+                if enemy or not valid_id(model_id) or model_id not in models:
+                    raise ValueError(f"{label} 引用了无效 NPC 数据模型")
+                if model_id in model_ids:
+                    raise ValueError(f"{label} 重复引用 NPC 数据模型")
+                if "combatantId" in unit or "maxHp" in unit:
+                    raise ValueError(f"{label} 的角色和最大 HP 由 NPC 数据模型提供")
+                model_ids.add(model_id)
+                model = models[model_id]
+            config = combatants.get(model["combatantId"] if model else unit.get("combatantId"))
             if not config or (enemy and not config["combatEnabled"]) or (not enemy and config.get("group")):
                 raise ValueError(f"{label} 引用了无效角色")
             position = unit.get("position")
@@ -88,16 +96,16 @@ def check_scenes(bundle):
             if enemy:
                 return
             reaction = unit.get("reaction")
-            hp = unit.get("maxHp")
+            hp = model["maxHp"] if model else unit.get("maxHp")
             if reaction not in ("ignore", "neutral", "retaliate"):
                 raise ValueError(f"{label} 缺少受击反应")
-            if "maxHp" in unit and (type(hp) is not int or not 1 <= hp <= 9007199254740991):
+            if (model or "maxHp" in unit) and (type(hp) is not int or not 1 <= hp <= 9007199254740991):
                 raise ValueError(f"{label} 的 HP 必须是正整数")
             if reaction == "neutral" and not config.get("stats") and hp is None:
                 raise ValueError(f"{label} 缺少有效 HP")
-            if reaction == "retaliate" and (not config["combatEnabled"] or not config["skills"]):
+            if reaction == "retaliate" and (not config["combatEnabled"] or not config["skills"] or (model and not model["skillIds"])):
                 raise ValueError(f"{label} 缺少战斗技能")
-            interaction = unit.get("interaction")
+            interaction = unit.get("interaction", {"kind": "npc", "dialogueId": model["dialogueId"]} if model else None)
             if not isinstance(interaction, dict):
                 raise ValueError(f"{label} 缺少点击交互")
             kind = interaction.get("kind")

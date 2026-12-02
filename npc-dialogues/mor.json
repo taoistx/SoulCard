@@ -1,71 +1,234 @@
 {
   "schemaVersion": 1,
-  "id": "mor",
-  "name": "莫尔",
+  "kind": "npc",
+  "id": "mor_frist",
+  "name": "灰袍人 莫尔",
   "start": {
     "default": "root",
     "rules": []
   },
+  "editor": {
+    "textAuthoring": {
+      "nextNodeSerial": 9,
+      "syntaxVersion": 4,
+      "optionListDeclarations": {
+        "morChoices": "root"
+      }
+    },
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      },
+      "textNode1": {
+        "x": 380,
+        "y": 60
+      },
+      "textNode2": {
+        "x": 700,
+        "y": 60
+      },
+      "textNode3": {
+        "x": 60,
+        "y": 290
+      },
+      "textNode4": {
+        "x": 380,
+        "y": 290
+      },
+      "textNode5": {
+        "x": 700,
+        "y": 60
+      },
+      "textNode6": {
+        "x": 380,
+        "y": 290
+      },
+      "textNode7": {
+        "x": 60,
+        "y": 520
+      },
+      "textNode8": {
+        "x": 700,
+        "y": 520
+      }
+    }
+  },
   "nodes": {
     "root": {
-      "body": {
-        "default": "莫尔在收肉棚门口接过一只空筐，转头向你招手。“去教堂？我走过铁壁那段。给一份肉，告诉你怎么少踩几脚软泥。”",
-        "variants": [
-          {
-            "when": {
-              "mode": "all",
-              "clauses": [
-                {
-                  "source": "flag",
-                  "key": "morChallenged",
-                  "operator": "eq",
-                  "value": true
-                }
-              ]
-            },
-            "text": "“我说的是贴壁能落脚，没说怪物今天不在那儿吃东西。”他把空筐推回棚下。"
-          },
-          {
-            "when": {
-              "mode": "all",
-              "clauses": [
-                {
-                  "source": "flag",
-                  "key": "morTipOutdated",
-                  "operator": "eq",
-                  "value": true
-                }
-              ]
-            },
-            "text": "“上面有人看见新擦痕，我也正在问。”他的旧路线不是今天的安全承诺。"
-          }
-        ]
-      },
+      "body": "“嗨，之前没见过你，最近才坠入的吧？来，过来烤烤火，祛一下湿气。”在乱石角落处，一个穿着灰色长袍的人坐在用石头砌成的篝火前向你招手。\n\n“这里的人都叫我领路人莫尔”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "metMorGuide",
+          "value": true
+        }
+      ],
+      "optionList": "morChoices"
+    },
+    "textNode1": {
+      "body": "“比如……我们在附近建立了一个幸存者的社区，你感兴趣的话，我可以带你过去。”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "knowsMorSurvivorCommunity",
+          "value": true
+        }
+      ],
+      "optionList": "textNode1Choices"
+    },
+    "textNode5": {
+      "effects": [],
+      "body": "“比如……我们在附近建立了一个幸存者的社区，你感兴趣的话，我可以带你过去。”",
+      "optionList": "morChoices"
+    },
+    "textNode2": {
+      "body": "这附近有一处幸存者的社区，那里有人已经待很久了，他们肯定知道这个世界更多的秘密",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "knowsMorSurvivorCommunity",
+          "value": true
+        }
+      ],
+      "optionList": "textNode2Choices"
+    },
+    "textNode6": {
+      "effects": [],
+      "body": "这附近有一处幸存者的社区，那里有人已经待很久了，他们肯定知道这个世界更多的秘密",
+      "optionList": "morChoices"
+    },
+    "textNode3": {
+      "body": "没问题。我知道怎么走，你跟我来就好",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "knowsMorChurchRoute",
+          "value": true
+        }
+      ],
+      "optionList": "textNode3Choices"
+    },
+    "textNode7": {
+      "effects": [],
+      "body": "没问题。我知道怎么走，你跟我来就好",
+      "optionList": "morChoices"
+    },
+    "textNode4": {
+      "effects": [],
+      "body": "啊……其实，我在这里也挺久的了，受到过很多帮助。所以，也想帮助其他人。",
+      "optionList": "textNode4Choices"
+    },
+    "textNode8": {
+      "effects": [],
+      "body": "啊……其实，我在这里也挺久的了，受到过很多帮助。所以，也想帮助其他人。",
+      "optionList": "morChoices"
+    }
+  },
+  "optionLists": {
+    "morChoices": {
       "options": [
         {
-          "id": "buy",
-          "label": "付一份鲜肉买旧路况",
-          "hint": "鲜肉 -1；本局一次，不直接开启捷径",
-          "action": "v06_mor_buy",
-          "next": "tip"
+          "id": "choice1",
+          "label": "领路人？你能领到哪？",
+          "next": "textNode1"
         },
         {
-          "id": "challenge",
-          "label": "指出亲见的路况已经变了",
-          "hint": "需要实际观察证据",
-          "action": "v06_mor_challenge",
-          "next": "root"
+          "id": "choice2",
+          "label": "你知道怎么离开这个鬼地方吗？",
+          "next": "textNode2"
+        },
+        {
+          "id": "choice3",
+          "label": "能带我去山顶的教堂吗？",
+          "next": "textNode3"
+        },
+        {
+          "id": "choice4",
+          "label": "给人领路对你有什么好处吗？",
+          "next": "textNode4",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "morSuspicionNoticed",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "领地对白已录入，待接入跟随动作",
+          "id": "choice5",
+          "label": "跟他走",
+          "visibleWhen": {
+            "mode": "any",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "knowsMorSurvivorCommunity",
+                "operator": "eq",
+                "value": true
+              },
+              {
+                "source": "flag",
+                "key": "knowsMorChurchRoute",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "choice6",
+          "label": "我还有别的事，下回见"
         }
       ]
     },
-    "tip": {
-      "body": "“从擦刀的凹缝上去，看铁壁脚下的铆钉边。那是半埋的检修槽，斜着通向平台。入口有没有堵，得你自己看。”",
+    "textNode1Choices": {
       "options": [
         {
-          "id": "back",
+          "id": "choice1",
           "label": "返回",
-          "hint": "",
-          "next": "root"
+          "next": "textNode5"
+        }
+      ]
+    },
+    "textNode2Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "返回",
+          "next": "textNode6"
+        }
+      ]
+    },
+    "textNode3Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "返回",
+          "next": "textNode7"
+        }
+      ]
+    },
+    "textNode4Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "返回",
+          "next": "textNode8"
         }
       ]
     }

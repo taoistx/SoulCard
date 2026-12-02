@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lucy",
+  "combatEnabled": false,
+  "displayName": "lucy",
+  "role": "路口的幸存者",
+  "intro": "受惊的女人仍在寻找能依靠的去处。",
+  "stats": null,
+  "skills": []
+}

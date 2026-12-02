@@ -1,15 +1,58 @@
 {
   "schemaVersion": 1,
+  "kind": "npc",
   "id": "emperor",
-  "name": "小皇帝",
+  "name": "领地 小皇帝",
   "start": {
     "default": "root",
     "rules": []
   },
+  "editor": {
+    "textAuthoring": {
+      "nextNodeSerial": 9,
+      "syntaxVersion": 4,
+      "optionListDeclarations": {
+        "emperorResponseChoices": "textNode2"
+      }
+    },
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      },
+      "textNode1": {
+        "x": 380,
+        "y": 60
+      },
+      "textNode2": {
+        "x": 700,
+        "y": 60
+      },
+      "textNode3": {
+        "x": 60,
+        "y": 290
+      },
+      "textNode4": {
+        "x": 380,
+        "y": 290
+      },
+      "textNode5": {
+        "x": 700,
+        "y": 290
+      },
+      "textNode6": {
+        "x": 60,
+        "y": 520
+      },
+      "textNode7": {
+        "x": 380,
+        "y": 520
+      }
+    }
+  },
   "nodes": {
     "root": {
       "body": {
-        "default": "“肉放里面，壳扔外头！”小皇帝站在干处指使搬运的人，随即转向你。“这棚里的肉归我分，别堵着搬东西的人。”",
         "variants": [
           {
             "when": {
@@ -17,41 +60,175 @@
               "clauses": [
                 {
                   "source": "flag",
-                  "key": "emperorWasteMoved",
+                  "key": "emperorTerritoryIntruder",
                   "operator": "eq",
                   "value": true
-                }
-              ]
-            },
-            "text": "废料被移进无人壳坑，作业位安静了一些。他仍照样收贡。"
-          },
-          {
-            "when": {
-              "mode": "all",
-              "clauses": [
+                },
                 {
                   "source": "flag",
-                  "key": "emperorGuardsAdded",
-                  "operator": "eq",
+                  "key": "lucyCaptured",
+                  "operator": "ne",
                   "value": true
                 }
               ]
             },
-            "text": "他又加派了人：“把路守住，谁也不许少交。”"
+            "text": "“吵什么？！”一把尖锐又沙哑的声音压倒了一切。\n沸腾的打手们安静下来。\n\n一个巨大的身影从阴影处浮现——这比所有路上见过的怪物更加骇人。然而所有打手都臣服与它，这个东西似乎就是这个“社区”的头目。"
           }
-        ]
+        ],
+        "default": "“吵什么？！”一把尖锐又沙哑的声音压倒了一切。\n沸腾的打手们安静下来。\n\n一个巨大的身影从阴影处浮现——这比所有路上见过的怪物更加骇人。然而所有打手都臣服与它，这个东西似乎就是这个“社区”的头目。"
       },
+      "effects": [],
+      "optionList": "rootChoices"
+    },
+    "textNode1": {
+      "body": "你还没搞清楚什么回事，身体就已被撕开，随后无数类似蠕虫的东西四面八方淹来，感官仿似离开身体，一切都没入了黑暗…………",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "diedToMutatedEmperor",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    },
+    "textNode2": {
+      "effects": [],
+      "body": "巨大的头目挪动到你面前，居高临下地端详着你，“你，以后跟我。”",
+      "optionList": "emperorResponseChoices"
+    },
+    "textNode3": {
+      "effects": [],
+      "body": "突然从底下窜出数跟像蜈蚣一样的肢体把你卷起到半空。\n“凭我撕碎你像玩一样！！！”恶狠狠地盯着你，“你只是稍微有点本事，还没有资格和我谈条件！！”",
+      "optionList": "emperorResponseChoices"
+    },
+    "textNode4": {
+      "body": "头目注意到你皮肤上的异常斑纹，“呵呵，有趣，看来你喝了不少黑水，最多只能活5天了。”\n“帮我去山里的菌孢丛林里杀一个有一条手臂长着环肢的女人，把她的头带来给我，我可以让你活下去。”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "winnieAssassinationOffered",
+          "value": true
+        }
+      ],
+      "optionList": "textNode4Choices"
+    },
+    "textNode5": {
+      "effects": [],
+      "body": "“那种的货色不值得我出手！！！”怪物狰狞地咆哮到，“而你也只是个垃圾！”",
+      "optionList": "closeChoices"
+    },
+    "textNode6": {
+      "effects": [],
+      "body": "“还敢讨价还价？”对方眯着眼睛看着你，“……反正也就5天，看你有没有那本事。”",
+      "optionList": "closeChoices"
+    },
+    "textNode7": {
+      "effects": [],
+      "body": "“往山上雾气最浓的那片菌丛里找，找不到，就等着变成怪物吧。”",
+      "optionList": "closeChoices"
+    }
+  },
+  "optionLists": {
+    "rootChoices": {
       "options": [
         {
-          "id": "waste",
-          "label": "用伎俩将废料搬到无人壳坑",
-          "hint": "实际伎俩卡副本疲劳 +1；只改变此地",
-          "action": "v06_emperor_waste"
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "死亡演出待接入结局流程",
+          "id": "choice1",
+          "label": "攻击这个怪物",
+          "next": "textNode1"
         },
         {
-          "id": "refuse",
-          "label": "拒绝并离开",
-          "hint": ""
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "脱身用的计时刻卡牌交互待接入",
+          "id": "choice2",
+          "label": "趁着打手们分神的时机，逃跑"
+        },
+        {
+          "id": "choice3",
+          "label": "静观其变",
+          "next": "textNode2"
+        },
+        {
+          "id": "choice4",
+          "label": "离开"
+        }
+      ]
+    },
+    "closeChoices": {
+      "options": [
+        {
+          "id": "leave",
+          "label": "离开"
+        }
+      ]
+    },
+    "emperorResponseChoices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "凭什么？",
+          "next": "textNode3"
+        },
+        {
+          "id": "choice2",
+          "label": "我喝入了黑水，可能活不了几天了",
+          "next": "textNode4"
+        },
+        {
+          "id": "choice3",
+          "label": "同意",
+          "next": "textNode4"
+        }
+      ]
+    },
+    "textNode4Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "你这么厉害，怎么自己不去？",
+          "next": "textNode5"
+        },
+        {
+          "id": "choice2",
+          "label": "我成功的话，能放了那个女孩吗？",
+          "next": "textNode6",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "lucyCaptured",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "choice3",
+          "label": "怎么找到你说的那个人？",
+          "next": "textNode7"
+        },
+        {
+          "id": "choice4",
+          "label": "离开"
         }
       ]
     }

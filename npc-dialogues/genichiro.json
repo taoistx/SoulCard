@@ -1,15 +1,63 @@
 {
   "schemaVersion": 1,
-  "id": "genichiro",
+  "id": "genichiro_frist",
   "name": "玄一螂",
   "start": {
     "default": "root",
     "rules": []
   },
+  "kind": "npc",
+  "editor": {
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      },
+      "protection": {
+        "x": 380,
+        "y": 60
+      },
+      "textNode1": {
+        "x": 700,
+        "y": 60
+      },
+      "textNode2": {
+        "x": 60,
+        "y": 290
+      },
+      "textNode3": {
+        "x": 380,
+        "y": 290
+      },
+      "textNode4": {
+        "x": 700,
+        "y": 290
+      },
+      "textNode5": {
+        "x": 60,
+        "y": 520
+      },
+      "textNode6": {
+        "x": 380,
+        "y": 520
+      },
+      "textNode7": {
+        "x": 700,
+        "y": 520
+      },
+      "textNode8": {
+        "x": 60,
+        "y": 750
+      }
+    },
+    "textAuthoring": {
+      "nextNodeSerial": 11,
+      "syntaxVersion": 4
+    }
+  },
   "nodes": {
     "root": {
       "body": {
-        "default": "武士坐在避风凹里，把刀上的碎屑擦净。“上面先是菌坡，再是怪物挤着的窄路。我歇好就走，去山腰检修台落脚。”",
         "variants": [
           {
             "when": {
@@ -67,52 +115,175 @@
             },
             "text": "“你也上来了。我沿铁壁走，过狭道后才歇下。”他指向更高的石阶。“新绑带还没沾灰，上面有人修路。”"
           }
-        ]
+        ],
+        "default": "路边菌石遮蔽处，传来磨刀的声音。顺着声音找过去，见到了一个武士。\n他的营地。\n和散落在他身边的尸块。\n\n“什么人？”他也发现了你，并警惕地握紧了刀柄。"
       },
+      "effects": [],
+      "optionList": "rootChoices"
+    },
+    "protection": {
+      "effects": [],
+      "body": "他仔细地观察了你一番，神情渐渐平缓下来。\n“也是黑水边那老者跟你说山顶能回去吧。”",
+      "optionList": "protectionChoices"
+    },
+    "textNode1": {
+      "effects": [],
+      "body": "弦一螂，坠入这里之前，是藩区最强的剑士。如果你有兴趣的话，我可以教你一些用剑的技巧（+剑士弦一郎）",
+      "optionList": "protectionChoices"
+    },
+    "textNode2": {
+      "effects": [],
+      "body": "“找寻回去的方法。”他停顿了一下，看向你，“我并不相信那老者的话，如果山顶真能回去，那老者为什么自己不去？而只是不断让其他人去送命。”",
+      "optionList": "textNode2Choices"
+    },
+    "textNode3": {
+      "effects": [],
+      "body": "“嗯”，他点了点头，若有所思地继续磨刀（弦一螂上山）",
+      "optionList": "protectionChoices"
+    },
+    "textNode4": {
+      "effects": [],
+      "body": "他嘴角轻微地耷拉了一下，然后又低头重复那机械性的动作（弦一螂上山）",
+      "optionList": "protectionChoices"
+    },
+    "textNode5": {
+      "effects": [],
+      "body": "“嗯”，他对你的认可似乎感到满意，低头继续磨刀（弦一螂继续留在原地）",
+      "optionList": "protectionChoices"
+    },
+    "textNode6": {
+      "effects": [],
+      "body": "“见过那东西吗？”他偏头抬了抬下巴，你顺着看过去，见到一些怪物的尸块，“再往山上走，有更多，而且有浓雾。在那雾里呆久了，我们也会变成这样”\n看来，要想顺利走到山顶，你还需要找到防护毒雾的方法（知识：孢子雾）\n不过，你继续观察那些尸块，除了有怪物的，似乎还有不少还是正常人的肢体。眼前这个人真的信得过吗？",
+      "optionList": "protectionChoices"
+    },
+    "textNode7": {
+      "effects": [],
+      "body": "他轻叹一口气，“还没有。”眼神也黯淡了下去。",
+      "optionList": "protectionChoices"
+    },
+    "textNode8": {
+      "effects": [],
+      "body": "他察觉到你身上不同寻常的转变，转身就逃，很快身影就消失在了菌丛中"
+    }
+  },
+  "optionLists": {
+    "rootChoices": {
       "options": [
         {
-          "id": "inspect",
-          "label": "主动细察他的装备",
-          "hint": "",
+          "id": "choice1",
+          "label": "冷静，我只是上山路过！",
           "next": "protection"
         },
         {
-          "id": "exposure",
-          "label": "告诉他自己受蚀的经历",
-          "hint": "需要玩家实际受过侵蚀",
-          "action": "v06_genichiro_exposure",
-          "next": "protection"
+          "id": "choice2",
+          "label": "你想找死？",
+          "next": "textNode8"
         },
         {
-          "id": "supply",
-          "label": "给他留一片包扎材料",
-          "hint": "韧膜 -1；日后实际使用才算治疗",
-          "action": "v06_genichiro_supply",
-          "next": "root"
+          "id": "choice3",
+          "label": "攻击",
+          "stance": "hostile"
         },
         {
-          "id": "bandage",
-          "label": "包扎他当前的伤口",
-          "hint": "韧膜 -1",
-          "action": "v06_genichiro_bandage",
-          "next": "root"
+          "id": "choice4",
+          "label": "我想学习用剑技巧",
+          "next": "root",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "storyFlag_239078256e114c0eca53c4509cb01115cce10ac2d019a62885896a8176827977",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
         },
         {
-          "id": "fight",
-          "label": "挑战他，夺取他的东西",
-          "hint": "胜利意味着真正杀死他；首访复用探索费用，重访另需1体力",
-          "action": "v06_genichiro_fight"
+          "id": "choice5",
+          "label": "艾迪说，曾经山顶上的教堂有人会下来告诉大家能回去，但后来那些人就没出现过了",
+          "next": "root",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "storyFlag_10e1306ae2afa87867f1b4b3754834b578018865f4c0bddd4d768f20af1d6351",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "choice6",
+          "label": "离开"
         }
       ]
     },
-    "protection": {
-      "body": "他露出旧鸟嘴罩的接缝：“戴好整套才挡这段雾。它不挡刀，也不能替你多争一天。”",
+    "protectionChoices": {
       "options": [
         {
-          "id": "back",
-          "label": "返回",
-          "hint": "",
-          "next": "root"
+          "id": "choice1",
+          "label": "你是谁？",
+          "next": "textNode1"
+        },
+        {
+          "id": "choice2",
+          "label": "你在这里做什么？",
+          "next": "textNode2",
+          "effects": [
+            {
+              "type": "setFlag",
+              "key": "storyFlag_c6716486cfe137ccfb8ddbfe973d48a7479738a34460fa6885c4ba4c20bb101e",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "choice3",
+          "label": "是的。你知道山上是什么情况吗？",
+          "next": "textNode6"
+        },
+        {
+          "id": "choice4",
+          "label": "你找到了其他回去的方法了吗",
+          "next": "textNode7",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "storyFlag_c6716486cfe137ccfb8ddbfe973d48a7479738a34460fa6885c4ba4c20bb101e",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "choice5",
+          "label": "离开"
+        }
+      ]
+    },
+    "textNode2Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "也许只是他已经没有能力上山？但无伦怎样，只要有可能，我还是要试试。",
+          "next": "textNode3"
+        },
+        {
+          "id": "choice2",
+          "label": "你说的确实有道理……但一直待在这个腐烂的地方，也不过是等死而已",
+          "next": "textNode4"
+        },
+        {
+          "id": "choice3",
+          "label": "确实很可疑",
+          "next": "textNode5"
         }
       ]
     }

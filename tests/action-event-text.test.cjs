@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { parse, serialize, outline } = require("../action-event-editor/event-text.js");
 const { validate } = require("../action-events.js");
-const sample = require("../action-events/metal-in-mist.json");
+const sample = require("../action-events/archive/metal-in-mist.json");
 
 test("all existing game events round-trip through editable text with their fields and matcher order intact", () => {
   const directory = path.join(__dirname, "..", "action-events");

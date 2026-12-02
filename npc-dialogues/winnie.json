@@ -1,64 +1,508 @@
 {
   "schemaVersion": 1,
-  "id": "winnie",
-  "name": "温妮",
+  "kind": "npc",
+  "id": "winnie_first",
+  "name": "初见温妮",
   "start": {
     "default": "root",
     "rules": []
   },
+  "editor": {
+    "textAuthoring": {
+      "nextNodeSerial": 24,
+      "syntaxVersion": 4,
+      "optionListDeclarations": {
+        "winnieChoices": "textNode1",
+        "winnieIdentityChoices": "textNode5"
+      }
+    },
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      },
+      "textNode1": {
+        "x": 380,
+        "y": 60
+      },
+      "textNode2": {
+        "x": 700,
+        "y": 60
+      },
+      "textNode3": {
+        "x": 60,
+        "y": 290
+      },
+      "textNode4": {
+        "x": 380,
+        "y": 290
+      },
+      "textNode5": {
+        "x": 700,
+        "y": 290
+      },
+      "textNode6": {
+        "x": 60,
+        "y": 520
+      },
+      "textNode7": {
+        "x": 380,
+        "y": 520
+      },
+      "textNode8": {
+        "x": 700,
+        "y": 520
+      },
+      "textNode9": {
+        "x": 60,
+        "y": 750
+      },
+      "textNode10": {
+        "x": 380,
+        "y": 750
+      },
+      "textNode11": {
+        "x": 700,
+        "y": 750
+      },
+      "textNode12": {
+        "x": 60,
+        "y": 980
+      },
+      "textNode13": {
+        "x": 380,
+        "y": 980
+      },
+      "textNode14": {
+        "x": 700,
+        "y": 980
+      },
+      "textNode15": {
+        "x": 60,
+        "y": 1210
+      },
+      "textNode16": {
+        "x": 380,
+        "y": 1210
+      },
+      "textNode17": {
+        "x": 700,
+        "y": 1210
+      },
+      "textNode18": {
+        "x": 60,
+        "y": 1440
+      },
+      "textNode19": {
+        "x": 380,
+        "y": 1440
+      },
+      "textNode20": {
+        "x": 700,
+        "y": 1440
+      },
+      "textNode21": {
+        "x": 60,
+        "y": 1670
+      },
+      "textNode22": {
+        "x": 380,
+        "y": 1670
+      },
+      "textNode23": {
+        "x": 700,
+        "y": 1670
+      }
+    }
+  },
   "nodes": {
     "root": {
-      "body": {
-        "default": "温妮从废料中抽出一条筋膜，缺损的肢体稳住另一头。“舍掉的地方不会长回来。”她看向你的手。“但换来的本事，能让我继续干这个。”",
-        "variants": [
-          {
-            "when": {
-              "mode": "all",
-              "clauses": [
-                {
-                  "source": "flag",
-                  "key": "winnieTrading",
-                  "operator": "eq",
-                  "value": true
-                }
-              ]
-            },
-            "text": "她忙着和皇帝手下谈交易。“我又不是在这儿专门等你。”"
-          },
-          {
-            "when": {
-              "mode": "all",
-              "clauses": [
-                {
-                  "source": "flag",
-                  "key": "winnieSacrificeTaught",
-                  "operator": "eq",
-                  "value": true
-                }
-              ]
-            },
-            "text": "“代价你已经见过。做不做是你的事，别来让我替你后悔。”"
-          }
-        ]
-      },
+      "effects": [],
+      "body": "三只深度变异怪物朝你围了过来，突然，一条迅疾的环节异肢横驰而过，三只怪物被撕成了碎雾。\n\n在怪物的残渣散去后，你看到是一名皮肤白皙的漂亮女子，右臂上连接刚才的异肢。\n\n她似笑非笑地看着你，“你好啊，坠入者”。",
+      "optionList": "rootChoices"
+    },
+    "textNode1": {
+      "effects": [],
+      "body": "“怎么了？吓到啦？”她踱着步慢慢靠近，不断上下地打量你，“你是新来的吗？能给我讲讲……原本的世界都发生了什么趣事了吗？”",
+      "optionList": "winnieChoices"
+    },
+    "textNode2": {
+      "effects": [],
+      "body": "“这么紧张？我又不会吃了你，”她看着你谨慎的样子，微微地笑着，异肢上的手指却不自觉地翻腾着，“也许吧……”",
+      "optionList": "winnieChoices"
+    },
+    "textNode3": {
+      "effects": [],
+      "body": "“怎么了？吓到啦？”她踱着步慢慢靠近，不断上下地打量你，“你是新来的吗？能给我讲讲……原本的世界都发生了什么趣事了吗？”",
+      "optionList": "winnieChoices"
+    },
+    "textNode4": {
+      "effects": [],
+      "body": "她歪着头看着你，静静地听你说完，然后轻轻笑了笑，“哟，刚刚还一副要拼命的样子，这会儿倒有心情逗我开心啦？”",
+      "optionList": "winnieChoices"
+    },
+    "textNode5": {
+      "effects": [],
+      "body": "“我叫温妮……啊，好像已经很久没做过自我介绍了。确实已经在这个世界待了挺久的了。”",
+      "optionList": "winnieIdentityChoices"
+    },
+    "textNode6": {
+      "effects": [],
+      "body": "“原本的世界有什么值得眷恋的吗？”她说着向你展示着自己的异肢，每一个环节的甲壳都因为快速的抖动发出咔咔的声响，“想要得到这种力量吗？这是只有在这个世界才可以拥有的自由。”",
+      "optionList": "textNode6Choices"
+    },
+    "textNode7": {
+      "body": "“哎呀，我只是想听听故事而已，你怎么还较起真来了？”她有些扫兴地摆了摆手，“算了，不玩啦，下回再吃了你。”说完，她转身跃入到菌丛中，很快不见了踪影。",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "winnieHonestPerson",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    },
+    "textNode8": {
+      "body": "“原来的生活啊……”她抬眼望天，挑了挑眉毛，“没想到你还挺无趣的……那祝你好运吧，”说完，她转身就跳入到菌丛里，很快就不见了踪影。",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "winnieHonestPerson",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    },
+    "textNode9": {
+      "effects": [],
+      "body": "“哦？这么干脆？”温妮一下子来了兴致，“那你得先找到我。等我们下次见面，我再告诉你。”说完，她转身跃入菌丛，很快不见了踪影。",
+      "optionList": "closeChoices"
+    },
+    "textNode10": {
+      "effects": [],
+      "body": "“我对那里不感兴趣”，你察觉到她脸上露出厌恶的表情。",
+      "optionList": "winnieIdentityChoices"
+    },
+    "textNode11": {
+      "effects": [],
+      "body": "“嗯…？在这待久了，总会有些变化的，不用在意”，她似乎对这个话题不感兴趣。",
+      "optionList": "winnieIdentityChoices"
+    },
+    "textNode12": {
+      "effects": [],
+      "body": "“我叫温妮……啊，好像已经很久没做过自我介绍了。确实已经在这个世界待了挺久的了。”",
+      "optionList": "winnieChoices"
+    },
+    "textNode13": {
+      "effects": [],
+      "body": "“嗯嗯，我想应该是的。那怎么样？你要杀我吗？”她依然一副轻松自在的样子，似乎没有感到紧张。",
+      "optionList": "textNode13Choices"
+    },
+    "textNode14": {
+      "effects": [],
+      "body": "“很好，那我就夸你一句好孩子吧。”",
+      "optionList": "winnieChoices"
+    },
+    "textNode15": {
+      "effects": [],
+      "body": "“噗……哈哈哈哈！”温妮突然笑出了声，甚至不得不用左手捂住嘴巴。\n“拿这种事骗你来送死？哈哈……他倒是越来越有出息了。”\n\n她想了一下，然后说：“那我也给你个选择吧，把它杀了，我也治好你。”",
+      "optionList": "textNode15Choices"
+    },
+    "textNode16": {
+      "body": "“我告诉你一个位置，你可以在那找到他那藏在地下，又胖又没用的躯体，然后发挥你创意就可以了。”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "knowsEmperorWeakPoint",
+          "value": true
+        }
+      ],
+      "optionList": "winnieChoices"
+    },
+    "textNode17": {
+      "body": "“也许哦”，她依然表现得漫不经心，“你要再赌一次吗？”\n“不过嘛……”，她打了个哈欠，然后泄了气似的，“算了，你太较真了，不好玩。”\n说完，她转身跃入菌丛，很快不见了踪影。",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "winnieHonestPerson",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    },
+    "textNode18": {
+      "body": "“哎呀，你还真会挑啊。”温妮盯着你，活动了一下异肢，“那我就吃掉你吧。”\t\n胜利",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "wonWinnieHead",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    },
+    "textNode19": {
+      "body": "“我告诉你一个位置，你可以在那找到他那藏在地下，又胖又没用的躯体，然后发挥你创意就可以了。”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "knowsEmperorWeakPoint",
+          "value": true
+        }
+      ],
+      "optionList": "winnieChoices"
+    },
+    "textNode20": {
+      "body": "胜利",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "wonWinnieHead",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    },
+    "textNode21": {
+      "body": "胜利",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "wonWinnieHead",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    },
+    "textNode22": {
+      "effects": [],
+      "body": "“嗯，是个有礼貌的人啊。”她踱着步慢慢靠近，不断上下地打量你，“你是新来的吗？能给我讲讲……原本的世界都发生了什么趣事了吗？”",
+      "optionList": "winnieChoices"
+    },
+    "textNode23": {
+      "body": "对方并没有任何追赶的意思，只是默默目送你离开了她视线范围。",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "winnieCoward",
+          "value": true
+        }
+      ],
+      "optionList": "closeChoices"
+    }
+  },
+  "optionLists": {
+    "rootChoices": {
       "options": [
         {
-          "id": "teach",
-          "label": "问她献祭的步骤与代价",
-          "hint": "",
-          "action": "v06_winnie_teach",
-          "next": "demonstration"
+          "id": "choice1",
+          "label": "做好战斗准备",
+          "next": "textNode1"
+        },
+        {
+          "id": "choice2",
+          "label": "“你好啊。” 你也尝试友好地打招呼",
+          "next": "textNode22"
+        },
+        {
+          "id": "choice3",
+          "label": "快速逃离",
+          "next": "textNode23"
         }
       ]
     },
-    "demonstration": {
-      "body": "她用缺损后得到的力量稳住抖动的废壳，腾出手抽走筋膜，随后指给你看那块永久缺失的身体。“先想好拿哪儿换。别等使上力了，才问能不能长回来。”",
+    "winnieChoices": {
       "options": [
         {
-          "id": "back",
+          "id": "choice1",
+          "label": "慢慢后退，保持距离",
+          "next": "textNode2"
+        },
+        {
+          "id": "choice2",
+          "label": "讲一些关于你生活工作中的日常见闻",
+          "next": "textNode3"
+        },
+        {
+          "id": "choice3",
+          "label": "胡编一些奇闻趣事",
+          "next": "textNode4"
+        },
+        {
+          "id": "choice4",
+          "label": "你是谁？已经在这里存活很久了？",
+          "next": "textNode5"
+        },
+        {
+          "id": "choice5",
+          "label": "在山谷那边有一只巨大怪物说让我杀一个有环肢的女人，它指的就是你吗？",
+          "next": "textNode13",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "winnieAssassinationOffered",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接温妮战斗与胜利掉落",
+          "id": "choice6",
+          "label": "你意识到这就是头目的刺杀目标，发起偷袭",
+          "next": "textNode21",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "winnieAssassinationOffered",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "choice7",
+          "label": "离开"
+        }
+      ]
+    },
+    "winnieIdentityChoices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "你知道怎样返回原本的世界吗?",
+          "next": "textNode6"
+        },
+        {
+          "id": "choice2",
+          "label": "你知道关于教堂的事吗？",
+          "next": "textNode10",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "storyFlag_10e1306ae2afa87867f1b4b3754834b578018865f4c0bddd4d768f20af1d6351",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "choice3",
+          "label": "展示自己皮肤上的黑纹，“你知道我身上的感染怎么能治好吗？”",
+          "next": "textNode11"
+        },
+        {
+          "id": "choice4",
           "label": "返回",
-          "hint": "",
-          "next": "root"
+          "next": "textNode12"
+        }
+      ]
+    },
+    "textNode6Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "你不想回去吗？你刚才也在打听原本世界的事情",
+          "next": "textNode7"
+        },
+        {
+          "id": "choice2",
+          "label": "不，我只想回到原本的世界，原来的生活。",
+          "next": "textNode8"
+        },
+        {
+          "id": "choice3",
+          "label": "想！请务必告诉我",
+          "next": "textNode9"
+        }
+      ]
+    },
+    "closeChoices": {
+      "options": [
+        {
+          "id": "leave",
+          "label": "离开"
+        }
+      ]
+    },
+    "textNode13Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "不，我不打算听那东西的摆布",
+          "next": "textNode14"
+        },
+        {
+          "id": "choice2",
+          "label": "我身上出现了黑纹，那东西说杀了你就能治好我",
+          "next": "textNode15"
+        },
+        {
+          "id": "choice3",
+          "label": "比起杀你，我倒更想知道怎么对付那个怪物",
+          "next": "textNode19"
+        },
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接温妮战斗与胜利掉落",
+          "id": "choice4",
+          "label": "发起攻击",
+          "next": "textNode20"
+        }
+      ]
+    },
+    "textNode15Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "我非常乐意，但没把握对付那个大怪物",
+          "next": "textNode16"
+        },
+        {
+          "id": "choice2",
+          "label": "你是愚弄我吗？",
+          "next": "textNode17"
+        },
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接温妮战斗与胜利掉落",
+          "id": "choice3",
+          "label": "不，还是你看起来更好对付",
+          "next": "textNode18"
         }
       ]
     }

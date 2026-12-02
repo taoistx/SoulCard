@@ -36,15 +36,6 @@ function createState(overrides = {}) {
   };
 }
 
-const bellState = createState();
-assert.equal(Runtime.resolveStart(dialogues.bell, bellState.context), "hostile");
-bellState.state.sacrificed = { head: true, brain: true };
-assert.equal(Runtime.resolveStart(dialogues.bell, bellState.context), "recognized");
-
-const chrisState = createState({ day: 4, flags: {}, inventory: { mistWrapMaterial: 1 }, sacrificed: {} });
-assert.match(Runtime.resolveNode(dialogues.chris, "root", chrisState.context).body, /明天我就上山/);
-assert.equal(Runtime.resolveNode(dialogues.chris, "root", chrisState.context).options[0].enabled, true);
-
 const eddieState = createState({ day: 2, flags: {}, inventory: { freshFlesh: 1 }, sacrificed: {} });
 const eddieNode = Runtime.resolveNode(dialogues.eddie, "root", eddieState.context);
 assert.ok(eddieNode.options.some((option) => option.next && dialogues.eddie.nodes[option.next]));
@@ -56,11 +47,11 @@ assert.equal(Runtime.renderTemplate("{{dailyStockName}} · 第 {{day}} 天", edd
 assert.equal(Runtime.applyEffects([{ type: "setFlag", key: "visitedDay{{day}}", value: true }], eddieState.context), true);
 assert.equal(eddieState.state.flags.visitedDay2, true);
 
-const thomasState = createState();
-assert.equal(Runtime.resolveStart(dialogues.thomas, thomasState.context), "root");
-thomasState.state.flags.thomasInfected = true;
-assert.equal(Runtime.resolveStart(dialogues.thomas, thomasState.context), "infected");
-assert.match(Runtime.resolveNode(dialogues.thomas, "infected", thomasState.context).body, /孢子/);
+const lucyState = createState();
+assert.equal(Runtime.resolveStart(dialogues.lucy, lucyState.context), "root");
+lucyState.state.flags.lucyInfected = true;
+assert.equal(Runtime.resolveStart(dialogues.lucy, lucyState.context), "infected");
+assert.match(Runtime.resolveNode(dialogues.lucy, "infected", lucyState.context).body, /孢子/);
 
 const atomicState = createState({ inventory: { freshFlesh: 1 } });
 assert.equal(Runtime.applyEffects([{ type: "removeItem", itemId: "freshFlesh", amount: 1 }, { type: "removeItem", itemId: "freshFlesh", amount: 1 }, { type: "setFlag", key: "bad", value: true }], atomicState.context), false);

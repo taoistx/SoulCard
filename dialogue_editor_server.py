@@ -19,7 +19,8 @@ PROJECT_DIALOGUE_INDEXES = {
     "/npc-dialogues/manifest.json": "npc",
     "/world-dialogues/manifest.json": "world",
 }
-PROJECT_DIALOGUE_FOLDERS = {"npc-dialogues", "world-dialogues"}
+WORLD_RUNTIME_FOLDER = "world-dialogues/runtime"
+PROJECT_DIALOGUE_FOLDERS = {"npc-dialogues", "world-dialogues", WORLD_RUNTIME_FOLDER}
 
 
 def digest(data):
@@ -80,21 +81,28 @@ def scan_dialogue_documents(folder):
     return files, skipped
 
 
-def refresh_project_dialogue_index(root, kind):
+def project_dialogue_index(root, kind):
     npc_folder = root / "npc-dialogues"
-    index_folder = root / ("world-dialogues" if kind == "world" else "npc-dialogues")
-    folders = [npc_folder, index_folder] if kind == "world" else [npc_folder]
+    folders = [(npc_folder, "")]
+    if kind == "world":
+        folders = [(npc_folder, "../npc-dialogues/"), (root / "world-dialogues", "")]
+        runtime_folder = root / WORLD_RUNTIME_FOLDER
+        if runtime_folder.is_dir() and not runtime_folder.is_symlink():
+            folders.append((runtime_folder, "runtime/"))
     dialogues = {}
-    for folder in folders:
+    for folder, prefix in folders:
         files, _ = scan_dialogue_documents(folder)
         for entry in files:
             dialogue = entry["dialogue"]
             dialogue_id = dialogue["id"]
             if dialogue.get("kind", "npc") == kind and isinstance(dialogue_id, str) and DIALOGUE_ID.fullmatch(dialogue_id):
-                prefix = "" if folder == index_folder else "../npc-dialogues/"
                 dialogues.setdefault(dialogue_id, prefix + quote(entry["file"]))
+    return {"schemaVersion": 1, "dialogues": dialogues}
 
-    index = {"schemaVersion": 1, "dialogues": dialogues}
+
+def refresh_project_dialogue_index(root, kind):
+    index = project_dialogue_index(root, kind)
+    index_folder = root / ("world-dialogues" if kind == "world" else "npc-dialogues")
     snapshot = index_folder / "manifest.json"
     try:
         previous = json.loads(snapshot.read_bytes())
@@ -294,7 +302,7 @@ class DialogueEditorHandler(SimpleHTTPRequestHandler):
                 if payload.get("revision") != revision:
                     return self.reply_json({"error": "文件已被其他编辑器修改或同名文件已存在。请先保留草稿，再重新读取文件夹。"}, 409)
                 revision = write_json(target, dialogue)
-                if folder.parent == ROOT and folder.name in PROJECT_DIALOGUE_FOLDERS:
+                if folder in (ROOT / directory for directory in PROJECT_DIALOGUE_FOLDERS):
                     kinds = ("npc", "world") if folder.name == "npc-dialogues" else ("world",)
                     for kind in kinds:
                         try:

@@ -2,13 +2,10 @@
   "schemaVersion": 1,
   "dialogues": {
     "eddie": "eddie.json",
-    "chris": "chris.json",
-    "bell": "bell.json",
-    "thomas": "thomas.json",
-    "genichiro": "genichiro.json",
-    "winnie": "winnie.json",
-    "mor": "mor.json",
     "emperor": "emperor.json",
-    "hollan": "hollan.json"
+    "genichiro_frist": "genichiro.json",
+    "lucy": "lucy.json",
+    "mor_frist": "mor.json",
+    "winnie_first": "winnie.json"
   }
 }

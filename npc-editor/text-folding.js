@@ -5,6 +5,7 @@ function createDialogueFolding(input, gutter, onChange, {
   allowFlatReply = true,
   indentDepth = (indent) => indent.includes("\t") ? indent.length : indent.length / 4,
   belongsToHeader = () => false,
+  optionListMarker = () => null,
 } = {}) {
   const rowHeight = 23;
   const highlights = document.querySelector("#textScopeHighlights");
@@ -21,18 +22,36 @@ function createDialogueFolding(input, gutter, onChange, {
       const indent = line.match(/^[\t ]*/u)[0];
       return [{ index, depth: indentDepth(indent), text: line.slice(indent.length) }];
     });
+    const groups = [];
+    for (const token of tokens) {
+      const marker = optionListMarker(token.text);
+      if (marker && !marker[2]) {
+        token.groupBoundary = true;
+        groups.push({ id: marker[1], opener: token, depth: null });
+      } else if (marker) {
+        token.groupBoundary = true;
+        if (groups.at(-1)?.id === marker[1]) {
+          const group = groups.pop();
+          token.depth = group.depth ?? group.opener.depth;
+        }
+      } else if (groups.at(-1)?.depth === null && isFoldHeader(token.text, token.depth)) {
+        const group = groups.at(-1);
+        group.depth = token.depth;
+        group.opener.depth = token.depth;
+      }
+    }
     const result = new Map();
     for (let i = 0; i < tokens.length; i++) {
       const { index, depth, text } = tokens[i];
       if (!isFoldHeader(text, depth)) continue;
       let j = i + 1;
       // Plain text also accepts a same-level reply or @ reference after an option.
-      const flatReply = allowFlatReply && tokens[j]?.depth === depth && !/^(》|@(?:node|option)\s)/u.test(tokens[j].text);
+      const flatReply = allowFlatReply && tokens[j]?.depth === depth && !tokens[j].groupBoundary && !/^(》|@(?:node|option)\s)/u.test(tokens[j].text);
       while (j < tokens.length) {
         const next = tokens[j];
         if (next.depth === depth && belongsToHeader(text.trimEnd(), next.text.trimEnd())) { j++; continue; }
         if (next.depth <= depth) {
-          if (next.depth < depth || !flatReply || /^(》|@(?:node|option)\s)/u.test(next.text)) break;
+          if (next.depth < depth || next.groupBoundary || !flatReply || /^(》|@(?:node|option)\s)/u.test(next.text)) break;
           if (next.text.startsWith("@")) { j++; break; }
         }
         j++;

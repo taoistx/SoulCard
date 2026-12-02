@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "models": {
+    "lucy": {
+      "name": "露西",
+      "combatantId": "lucy",
+      "dialogueId": "lucy",
+      "maxHp": 16,
+      "initialNodeId": "crossroads",
+      "initialFlags": {
+        "plan": "none",
+        "rescue": "unresolved",
+        "wound": "none",
+        "prepared": false
+      },
+      "skillIds": [],
+      "skills": [
+        {
+          "id": "lucy_flee",
+          "name": "逃跑",
+          "action": "flee",
+          "windup": 6
+        }
+      ],
+      "abilities": {
+        "canEatFlesh": true,
+        "supportBuildsTrust": true
+      }
+    }
+  }
+}

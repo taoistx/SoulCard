@@ -5,12 +5,12 @@ const h = (tag, className, text) => { const element = document.createElement(tag
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 let DIALOGUES = {};
-const KIND_NAMES = { scene: "战斗场景", dialogue: "世界对话", battle: "战斗" };
-const LEGACY_KIND_NAMES = { npc: "旧版 NPC 对话", action: "旧版行动事件" };
+const KIND_NAMES = { scene: "战斗场景", dialogue: "世界对话", npc: "NPC 对话", battle: "战斗" };
+const LEGACY_KIND_NAMES = { action: "旧版行动事件" };
 const els = {
   app: $("#eventEditorApp"), setList: $("#eventSetList"), entryList: $("#eventEntryList"), setTitle: $("#setTitle"), inspector: $("#inspector"), inspectorKind: $("#inspectorKind"),
   selectionStatus: $("#selectionStatus"), feedback: $("#feedback"), dirty: $("#dirtyState"), create: $("#newSetButton"), duplicate: $("#duplicateSetButton"), remove: $("#deleteSetButton"),
-  undo: $("#undoButton"), redo: $("#redoButton"), validate: $("#validateButton"), save: $("#saveButton"), addScene: $("#addSceneButton"), addDialogue: $("#addDialogueButton"), addBattle: $("#addBattleButton"),
+  undo: $("#undoButton"), redo: $("#redoButton"), validate: $("#validateButton"), save: $("#saveButton"), addScene: $("#addSceneButton"), addDialogue: $("#addDialogueButton"), addNpc: $("#addNpcButton"), addBattle: $("#addBattleButton"),
 };
 
 let bundle = null;
@@ -30,9 +30,13 @@ function currentSet() { return bundle.eventSets[currentSetId]; }
 function currentEntry() { return Number.isInteger(selectedEntryIndex) ? currentSet()?.entries?.[selectedEntryIndex] || null : null; }
 function mapReferences(setId) { return (window.WORLD_MAP_BUNDLE?.map?.nodes || []).filter((node) => node.eventSetId === setId).map((node) => node.id); }
 function showFeedback(message, isError = false) { clearTimeout(feedbackTimer); els.feedback.textContent = message; els.feedback.classList.toggle("error", isError); feedbackTimer = setTimeout(() => { els.feedback.textContent = ""; els.feedback.classList.remove("error"); }, 4200); }
-function persistDraft() { sessionStorage.setItem("event-set-editor-draft", snapshot()); }
+function persistDraft() {
+  const current = snapshot();
+  if (current === cleanSnapshot) sessionStorage.removeItem("event-set-editor-draft");
+  else sessionStorage.setItem("event-set-editor-draft", current);
+}
 function updateHistoryUi() { els.undo.disabled = historyIndex <= 0; els.redo.disabled = historyIndex < 0 || historyIndex >= history.length - 1; const clean = snapshot() === cleanSnapshot; els.dirty.textContent = clean ? "已保存" : "未保存"; els.dirty.classList.toggle("saved", clean); }
-function resetHistory() { history = [snapshot()]; historyIndex = 0; cleanSnapshot = history[0]; updateHistoryUi(); }
+function resetHistory(savedBundle) { history = [snapshot()]; historyIndex = 0; cleanSnapshot = JSON.stringify(savedBundle); persistDraft(); updateHistoryUi(); }
 function recordHistory() { const next = snapshot(); if (next === history[historyIndex]) return; history = history.slice(0, historyIndex + 1); history.push(next); if (history.length > 100) history.shift(); else historyIndex++; persistDraft(); updateHistoryUi(); }
 function mutate(change) { change(); recordHistory(); renderAll(); }
 function restoreHistory(index) { if (index < 0 || index >= history.length) return; historyIndex = index; bundle = JSON.parse(history[index]); if (!bundle.eventSets[currentSetId]) currentSetId = Object.keys(bundle.eventSets)[0]; if (!currentEntry()) selectedEntryIndex = null; persistDraft(); renderAll(); updateHistoryUi(); }
@@ -92,6 +96,7 @@ function makeEntry(kind, id, weight = 1, when) {
   if (when) entry.when = when;
   if (kind === "scene") entry.battleSceneId = "";
   if (kind === "dialogue") entry.dialogueId = Object.keys(DIALOGUES)[0];
+  if (kind === "npc") entry.npcId = npcIds[0] || "";
   if (kind === "battle") entry.enemyId = enemyIds[0] || "dungling";
   return entry;
 }
@@ -109,7 +114,7 @@ function renderEntryInspector() {
   }), { wide: true });
   if (legacyKind) {
     typeField.querySelector("option").disabled = true;
-    fields.appendChild(h("p", "subtle wide", `${legacyKind} · ${entry.npcId || entry.actionEventId}`));
+    fields.appendChild(h("p", "subtle wide", `${legacyKind} · ${entry.actionEventId}`));
   }
   fields.appendChild(typeField);
   if (entry.kind === "scene") {
@@ -121,10 +126,18 @@ function renderEntryInspector() {
   if (entry.kind === "dialogue") {
     const link = h("a", "", "在对话编辑器中打开");
     const file = window.WorldDialogueData.getManifest().dialogues[entry.dialogueId];
-    const folder = typeof file === "string" && file.startsWith("../npc-dialogues/") ? "npc-dialogues" : "world-dialogues";
-    link.href = `../npc-editor/index.html?kind=world&id=${encodeURIComponent(entry.dialogueId)}&projectFolder=${folder}`;
+    let folder = "world-dialogues";
+    if (file?.startsWith("../npc-dialogues/")) folder = "npc-dialogues";
+    if (file?.startsWith("runtime/")) folder = "world-dialogues/runtime";
+    link.href = `../npc-editor/index.html?kind=world&id=${encodeURIComponent(entry.dialogueId)}&projectFolder=${encodeURIComponent(folder)}`;
     fields.appendChild(link);
     fields.appendChild(makeSelect("世界对话", entry.dialogueId, Object.entries(DIALOGUES).map(([id, name]) => [id, `${name} · ${id}`]), (value) => mutate(() => { entry.dialogueId = value; }), { wide: true }));
+  }
+  if (entry.kind === "npc") {
+    const npcChoices = npcIds.map((id) => [id, `${window.NpcDialogueData.get(id).name} · ${id}`]);
+    if (!entry.npcId) npcChoices.unshift(["", "请选择 NPC 对话"]);
+    else if (!npcIds.includes(entry.npcId)) npcChoices.unshift([entry.npcId, `未找到 · ${entry.npcId}`]);
+    fields.appendChild(makeSelect("NPC 对话", entry.npcId || "", npcChoices, (value) => mutate(() => { entry.npcId = value; }), { wide: true }));
   }
   if (entry.kind === "battle") {
     fields.appendChild(makeSelect("敌人", entry.enemyId, enemyIds.map((id) => [id, id]), (value) => mutate(() => { entry.enemyId = value; })));
@@ -167,7 +180,7 @@ function validationResult() {
       if (ids.has(entry.id)) errors.push(`${path}.id 重复`); ids.add(entry.id);
       if (!Object.hasOwn(KIND_NAMES, entry.kind) && !Object.hasOwn(LEGACY_KIND_NAMES, entry.kind)) errors.push(`${path}.kind 无效`);
       if (!Number.isFinite(entry.weight) || entry.weight <= 0) errors.push(`${path}.weight 必须大于 0`);
-      if (entry.kind === "npc" && !npcIds.includes(entry.npcId)) errors.push(`${path} 引用了未知 NPC：${entry.npcId}`);
+      if (entry.kind === "npc" && !npcIds.includes(entry.npcId)) errors.push(`${path} · ${entry.npcId ? `未知 NPC 对话 ${entry.npcId}` : "请选择 NPC 对话"}`);
       if (entry.kind === "dialogue" && !Object.hasOwn(DIALOGUES, entry.dialogueId)) errors.push(`${path} 引用了未知世界对话：${entry.dialogueId}`);
       if (entry.kind === "battle" && !enemyIds.includes(entry.enemyId)) errors.push(`${path} 引用了未知敌人：${entry.enemyId}`);
       if (entry.kind === "action" && !window.ActionEventData.get(entry.actionEventId)) errors.push(`${path} 引用了未知行动事件`);
@@ -182,10 +195,20 @@ function validationResult() {
 function showValidation() { const result = validationResult(); const card = h("section", "card"); card.appendChild(h("h4", "", `检查：${result.errors.length} 错误，${result.warnings.length} 警告`)); const list = h("ul", "validation-list"); result.errors.forEach((message) => list.appendChild(h("li", "error", `错误：${message}`))); result.warnings.forEach((message) => list.appendChild(h("li", "warning", `警告：${message}`))); if (!result.errors.length && !result.warnings.length) list.appendChild(h("li", "", "配置完整，可以保存。")); card.appendChild(list); els.inspector.prepend(card); showFeedback(result.errors.length ? "存在阻止保存的错误" : result.warnings.length ? "结构通过，但有警告" : "检查通过", Boolean(result.errors.length)); return result; }
 
 async function save() {
+  if (els.save.disabled) return;
   selectedEntryIndex = null; renderAll(); const result = showValidation(); if (result.errors.length) return;
+  const savedSnapshot = snapshot();
   const source = `"use strict";\n\n// 由事件集编辑器导出。事件集可被任意数量的地图节点复用。\nwindow.WORLD_EVENT_SET_BUNDLE = ${JSON.stringify(bundle, null, 2)};\n`;
-  try { const response = await fetch("/__node_editor/save_world_events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source }) }); if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`); cleanSnapshot = snapshot(); updateHistoryUi(); showFeedback("已保存 world-events.js"); }
+  els.save.disabled = true;
+  try {
+    const response = await fetch("/__node_editor/save_world_events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source }) });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`);
+    cleanSnapshot = savedSnapshot;
+    persistDraft(); updateHistoryUi();
+    showFeedback(snapshot() === cleanSnapshot ? "已保存 world-events.js" : "保存完成，之后的改动仍未保存");
+  }
   catch (error) { showFeedback(`保存失败：${error.message}`, true); }
+  finally { els.save.disabled = false; }
 }
 
 async function refreshBattleScenes() {
@@ -205,14 +228,16 @@ async function initialize() {
     const npc = window.NpcDialogueData.getManifest();
     const battle = await fetch("../battle-data/manifest.json", { cache: "no-store" }).then((r) => r.json());
     npcIds = Object.keys(npc.dialogues || {}); enemyIds = Object.keys(battle.combatants || {});
-    const saved = sessionStorage.getItem("event-set-editor-draft"); let source = window.WORLD_EVENT_SET_BUNDLE;
-    if (saved) { try { const parsed = JSON.parse(saved); if (parsed?.schemaVersion === 1) source = parsed; } catch {} }
-    bundle = clone(source); currentSetId = Object.keys(bundle.eventSets)[0]; resetHistory(); renderAll(); els.app.classList.remove("is-loading");
+    const savedBundle = window.WORLD_EVENT_SET_BUNDLE;
+    const draft = sessionStorage.getItem("event-set-editor-draft"); let source = savedBundle;
+    if (draft) { try { const parsed = JSON.parse(draft); if (parsed?.schemaVersion === 1) source = parsed; } catch {} }
+    bundle = clone(source); currentSetId = Object.keys(bundle.eventSets)[0]; resetHistory(savedBundle); renderAll(); els.app.classList.remove("is-loading");
   } catch (error) { els.dirty.textContent = "载入失败"; showFeedback(error.message, true); console.error(error); }
 }
 
 els.create.addEventListener("click", addSet); els.duplicate.addEventListener("click", duplicateSet); els.remove.addEventListener("click", deleteSet);
 els.addScene.addEventListener("click", () => addEntry("scene")); els.addDialogue.addEventListener("click", () => addEntry("dialogue")); els.addBattle.addEventListener("click", () => addEntry("battle"));
+els.addNpc.addEventListener("click", () => addEntry("npc"));
 els.undo.addEventListener("click", () => restoreHistory(historyIndex - 1)); els.redo.addEventListener("click", () => restoreHistory(historyIndex + 1)); els.validate.addEventListener("click", () => { renderAll(); showValidation(); }); els.save.addEventListener("click", save);
 document.addEventListener("keydown", (event) => { if (event.ctrlKey && event.key.toLowerCase() === "z") { event.preventDefault(); restoreHistory(historyIndex - 1); } if (event.ctrlKey && event.key.toLowerCase() === "y") { event.preventDefault(); restoreHistory(historyIndex + 1); } });
 window.addEventListener("beforeunload", (event) => { if (snapshot() !== cleanSnapshot) { event.preventDefault(); event.returnValue = ""; } });

@@ -56,8 +56,9 @@ const assert = require("node:assert/strict");
 
     await page.goto(new URL("/node-editor/index.html", origin).href);
     await page.locator("#nodeList button").filter({ hasText: "岸台营地" }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll("select option")].some((option) => option.value === "eddieCamp"));
-    assert.equal(await page.locator('select:has(option[value="eddieCamp"])').inputValue(), "eddieCamp");
+    const mapScene = page.locator('select:has(option[value="eddieCamp"])');
+    await mapScene.selectOption("eddieCamp");
+    assert.equal(await mapScene.inputValue(), "eddieCamp");
     for (const name of ["index.html", "events.html"]) {
       await page.goto(new URL("/node-editor/" + name, origin).href);
       assert.equal(await page.locator("header nav a").count(), 2);
@@ -65,25 +66,32 @@ const assert = require("node:assert/strict");
     }
 
     await page.locator("#eventSetList button").filter({ hasText: "eddieMeeting" }).click();
-    assert.equal(await page.locator("#addNpcButton, #addActionButton").count(), 0);
+    assert.equal(await page.locator("#addActionButton").count(), 0);
+    const kind = page.locator('#inspector select:has(option[value="npc"])');
     await page.locator("#addSceneButton").click();
-    assert.equal(await page.locator('#inspector select').first().inputValue(), "scene");
+    assert.equal(await kind.inputValue(), "scene");
     assert.equal(await page.locator('#inspector select:has(option[value="eddieCamp"])').inputValue(), "");
     await page.locator("#undoButton").click();
-    await page.locator("#eventEntryList button").filter({ hasText: "旧版 NPC 对话" }).click();
-    const kind = page.locator("#inspector select").first();
-    assert.deepEqual(await kind.locator("option:enabled").evaluateAll((options) => options.map((option) => option.value)), ["scene", "dialogue", "battle"]);
-    await kind.selectOption("scene");
-    await page.locator('#inspector select:has(option[value="eddieCamp"])').selectOption("eddieCamp");
-    let exportedEvents;
+
+    await page.locator("#eventEntryList button").filter({ hasText: "战斗场景" }).click();
+    await page.getByRole("button", { name: "删除元素" }).click();
+    await page.locator("#addNpcButton").click();
+    assert.equal(await kind.inputValue(), "npc");
+    assert.deepEqual(await kind.locator("option:enabled").evaluateAll((options) => options.map((option) => option.value)), ["scene", "dialogue", "npc", "battle"]);
+    const npc = page.locator('#inspector select:has(option[value="mor_frist"])');
+    await npc.selectOption({ label: "灰袍人 莫尔 · mor_frist" });
+    assert.equal(await npc.inputValue(), "mor_frist");
+
+    let exportedEvents, eventWrites = 0;
     await page.route("**/__node_editor/save_world_events", async (route) => {
       exportedEvents = route.request().postDataJSON().source;
+      eventWrites++;
       await route.fulfill({ json: { ok: true } });
     });
     await page.locator("#saveButton").click();
     await page.waitForFunction(() => document.querySelector("#dirtyState").textContent === "已保存");
-    const entry = JSON.parse(exportedEvents.match(/window\.WORLD_EVENT_SET_BUNDLE\s*=\s*(\{[\s\S]*\});/)[1]).eventSets.eddieMeeting.entries[0];
-    assert.deepEqual(entry, { id: "eddie", kind: "scene", weight: 1, battleSceneId: "eddieCamp" });
+    const campEntries = () => JSON.parse(exportedEvents.match(/window\.WORLD_EVENT_SET_BUNDLE\s*=\s*(\{[\s\S]*\});/)[1]).eventSets.eddieMeeting.entries;
+    assert.deepEqual(campEntries(), [{ id: "npc", kind: "npc", weight: 1, npcId: "mor_frist" }]);
 
     // Exercise the exported event-set reference without a direct node binding.
     await page.route(/\/world-map\.js(?:\?|$)/, async (route) => {
@@ -91,6 +99,22 @@ const assert = require("node:assert/strict");
       await route.fulfill({ response, body: `${await response.text()}\ndelete window.WORLD_MAP_BUNDLE.map.nodes.find(node => node.id === "eddie").battleSceneId;` });
     });
     await page.route(/\/world-events\.js(?:\?|$)/, (route) => route.fulfill({ contentType: "text/javascript", body: exportedEvents }));
+    await fresh();
+    await move("eddie");
+    await page.getByRole("button", { name: "向灰袍人 莫尔献祭身体" }).waitFor();
+    assert.equal(await page.evaluate(() => Boolean(activeBattle)), false);
+
+    await page.goto(new URL("/node-editor/events.html", origin).href);
+    await page.locator("#eventSetList button").filter({ hasText: "eddieMeeting" }).click();
+    await page.locator("#eventEntryList button").filter({ hasText: "NPC 对话" }).click();
+    assert.equal(await npc.inputValue(), "mor_frist");
+    await kind.selectOption("scene");
+    await page.locator('#inspector select:has(option[value="eddieCamp"])').selectOption("eddieCamp");
+    await page.locator("#saveButton").click();
+    await page.waitForFunction(() => document.querySelector("#dirtyState").textContent === "已保存");
+    assert.equal(eventWrites, 2);
+    assert.deepEqual(campEntries(), [{ id: "npc", kind: "scene", weight: 1, battleSceneId: "eddieCamp" }]);
+
     await fresh();
     await move("eddie");
     await page.waitForFunction(() => activeBattle?.scene && state.active);
@@ -103,6 +127,6 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => activeBattle?.scene && state.active);
     await page.locator('[data-battle-actor="eddie"] .unit-status').waitFor();
     assert.deepEqual(errors, []);
-    console.log("PASS 3D editing, map binding, event-set scene export and runtime entry");
+    console.log("PASS 3D editing, map binding, and NPC/scene event-set export and runtime entry");
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

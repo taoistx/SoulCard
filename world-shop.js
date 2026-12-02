@@ -17,8 +17,8 @@ let selectedShopOffer = null;
 function isWorldShopOpen() { return activeWorldShop !== null; }
 
 function canAccessWorldShop(shopId) {
-  const shop = WORLD_SHOPS[shopId];
-  return Boolean(shop && (isWorldActive() || activeWorldScene) && world.hp > 0 && !v06EndingActive && !activeActionEvent
+  const shop = Object.hasOwn(WORLD_SHOPS, shopId) ? WORLD_SHOPS[shopId] : null;
+  return Boolean(shop && (isWorldActive() || activeWorldScene) && world.hp > 0 && !activeActionEvent
     && !getFlag("becameDung") && !getFlag(`${shop.npcId}Killed`) && world.currentNodeId === shop.nodeId);
 }
 

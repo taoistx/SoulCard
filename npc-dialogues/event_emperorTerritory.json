@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "event_emperorTerritory",
+  "name": "领地对话",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "editor": {
+    "textAuthoring": {
+      "nextNodeSerial": 6,
+      "syntaxVersion": 4
+    }
+  },
+  "nodes": {
+    "root": {
+      "body": {
+        "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyCaptured",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "你们来到一面巨大的石壁出，这个石壁不同寻常的地方在于，石头上有多凹陷，凹陷上都有着说不出是什么材质的黑色覆盖。\n\n莫尔向着石壁，发出类似 kaVVVga 的奇怪叫声。不一会儿，随着一阵震动，其中一个黑色覆盖向上打开。\n\n而最骇人的是，覆盖的内部是由看起来类似环节动物的躯干的东西在驱动。\n\n”来吧，跟我来“莫尔说到。\n\n\n穿过凹口的通道，原来这石壁的围合内，是一个巨大的环形空间，有着各种错落的棚屋，嘈杂的人声，牢笼……\n尸块，\n骸骨，\n和无数兴奋的目光。\n\n“哈哈哈，又有鲜肉！”\n“好样的莫尔”\n“大丰收啊”\n四周盘踞这各式接着义肢的打手。\n\n这看起来并不是一个什么友善的“社区”\n\n“救救我，救救我！！”你听到一个熟悉的声音，望过去，在附近一个简陋的木笼子里，你看到了露西"
+          }
+        ],
+        "default": "你们来到一面巨大的石壁出，这个石壁不同寻常的地方在于，石头上有多凹陷，凹陷上都有着说不出是什么材质的黑色覆盖。\n\n莫尔向着石壁，发出类似 kaVVVga 的奇怪叫声。不一会儿，随着一阵震动，其中一个黑色覆盖向上打开。\n\n而最骇人的是，覆盖的内部是由看起来类似环节动物的躯干的东西在驱动。\n\n”来吧，跟我来“莫尔说到。\n\n\n穿过凹口的通道，原来这石壁的围合内，是一个巨大的环形空间，有着各种错落的棚屋，嘈杂的人声，牢笼……\n尸块，\n骸骨，\n和无数兴奋的目光。\n\n“哈哈哈，又有鲜肉！”\n“好样的莫尔”\n“大丰收啊”\n四周盘踞这各式接着义肢的打手。\n\n这看起来并不是一个什么友善的“社区”"
+      },
+      "optionList": "rootChoices"
+    },
+    "textNode1": {
+      "body": "胜利",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "emperorTerritoryIntruder",
+          "value": true
+        }
+      ],
+      "optionList": "textNode1Choices"
+    },
+    "textNode2": {
+      "body": "你转过身，刚才的通道已经没有了亮光，覆盖已经闭上。而各式接着义肢武器的人已经把你包围",
+      "optionList": "textNode2Choices"
+    },
+    "textNode3": {
+      "body": "胜利",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "emperorTerritoryIntruder",
+          "value": true
+        }
+      ],
+      "optionList": "textNode3Choices"
+    },
+    "textNode4": {
+      "body": "“嗨，别怕，”莫尔满脸蔑笑地对你说，“也许领主看上你了，让你当打手，就不用当食物了。跟他们走就是”。说完，几个接着义肢武器的人就过来把你围起来。而莫尔则走向另外一侧通道，领了一袋子布料已经浸成暗红的东西，准备离去",
+      "optionList": "textNode4Choices"
+    },
+    "textNode5": {
+      "body": "胜利",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "emperorTerritoryIntruder",
+          "value": true
+        }
+      ],
+      "optionList": "textNode5Choices"
+    }
+  },
+  "optionLists": {
+    "rootChoices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接领地守卫战斗",
+          "id": "choice1",
+          "label": "攻击围过来的打手",
+          "next": "textNode1"
+        },
+        {
+          "id": "choice2",
+          "label": "逃跑",
+          "next": "textNode2"
+        },
+        {
+          "id": "choice3",
+          "label": "静观其变",
+          "next": "textNode4"
+        }
+      ]
+    },
+    "textNode1Choices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接守卫战斗结果与对应的小皇帝入口",
+          "id": "choice1",
+          "label": "继续"
+        }
+      ]
+    },
+    "textNode2Choices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接领地守卫战斗",
+          "id": "choice1",
+          "label": "战斗",
+          "next": "textNode3"
+        },
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接守卫战斗结果与对应的小皇帝入口",
+          "id": "choice2",
+          "label": "继续",
+          "effects": [
+            {
+              "type": "setFlag",
+              "key": "emperorTerritorySurvivor",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "textNode3Choices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接守卫战斗结果与对应的小皇帝入口",
+          "id": "choice1",
+          "label": "继续"
+        }
+      ]
+    },
+    "textNode4Choices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接领地守卫战斗",
+          "id": "choice1",
+          "label": "战斗",
+          "next": "textNode5"
+        },
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接守卫战斗结果与对应的小皇帝入口",
+          "id": "choice2",
+          "label": "继续",
+          "effects": [
+            {
+              "type": "setFlag",
+              "key": "emperorTerritorySurvivor",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "textNode5Choices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "待接守卫战斗结果与对应的小皇帝入口",
+          "id": "choice1",
+          "label": "继续"
+        }
+      ]
+    }
+  }
+}

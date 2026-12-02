@@ -148,3 +148,65 @@ test("# calls reject invalid placement, unknown IDs, duplicates and shop continu
     assert.match(r.diagnostics[0].message, message);
   }
 });
+
+
+test("named groups attach to their own nodes with flush-left nested markers", async () => {
+  const source = [
+    "你好", "[reply]", "》你好", "\t哈哈哈，真有缘", "[followUp]",
+    "\t》确实有缘", "\t》回到开场", "\t@root", "[followUp end]", "》你不好",
+    "》再见", "[reply end]",
+  ].join("\n");
+  const base = { schemaVersion: 1, id: "named", name: "命名测试", start: { default: "root" }, nodes: { root: { options: [] } } };
+  const result = await Text.compile(source, base);
+  assert.ok(result.dialogue, JSON.stringify(result.diagnostics));
+  const { dialogue: d } = result;
+  assert.equal(d.nodes.root.body, "你好");
+  assert.equal(d.nodes.root.optionList, "reply");
+  assert.deepEqual(d.optionLists.reply.options.map((o) => o.label), ["你好", "你不好", "再见"]);
+  const nested = d.nodes[d.optionLists.reply.options[0].next];
+  assert.equal(nested.body, "哈哈哈，真有缘");
+  assert.equal(nested.optionList, "followUp");
+  assert.equal(d.optionLists.followUp.options[1].next, "root");
+  assert.deepEqual(d.editor.textAuthoring.optionListDeclarations, { reply: "root", followUp: d.optionLists.reply.options[0].next });
+
+  const encoded = Text.serialize(d);
+  assert.match(Text.split(encoded).text, /^你好\n\[reply\]/u);
+  assert.match(Text.split(encoded).text, /\n {4}\[followUp end\]/u);
+  assert.deepEqual((await Text.compile(encoded, d)).dialogue, d);
+});
+
+test("forward references to a named group preserve the declared owner during export", async () => {
+  const base = sample();
+  const source = [
+    "\\[note]", "[menu]", "》先借用", "    @reply", "》定义处",
+    "    原正文", "    [reply]", "    》继续", "    [reply end]", "[menu end]",
+  ].join("\n");
+  const result = await Text.compile(source, base);
+  assert.ok(result.dialogue, JSON.stringify(result.diagnostics));
+  const { dialogue: d } = result;
+  const [borrowed, owner] = d.optionLists.menu.options.map((o) => o.next);
+  assert.equal(d.nodes[borrowed].body, "[note]");
+  assert.equal(d.nodes[borrowed].optionList, "reply");
+  assert.equal(d.editor.textAuthoring.optionListDeclarations.reply, owner);
+  const text = Text.split(Text.serialize(d)).text;
+  assert.match(text, /原正文\n {4}\[reply\]/u);
+  assert.match(text, /先借用[\s\S]+@ reply/u);
+  assert.deepEqual((await Text.compile(Text.serialize(d), d)).dialogue, d);
+});
+
+test("named group delimiter errors identify the edited line", async () => {
+  const d = sample();
+  for (const [source, line, message] of [
+    ["你好\n[reply]\n》确认\n[other end]", 4, /不匹配/u],
+    ["你好\n[reply]\n》确认", 2, /缺少/u],
+    ["你好\n[reply]\n[reply end]", 2, /缺少.*选项/u],
+    ["你好\n[reply]\n》确认\n[reply end]\n[reply]\n》离开\n[reply end]", 5, /重复定义/u],
+    ["你好\n[root]\n》确认\n[root end]", 2, /同时用于/u],
+    ["你好\n[reply]\n》确认\n[reply end]\n》离开", 5, /所有选项/u],
+  ]) {
+    const result = await Text.compile(source, d);
+    assert.equal(result.dialogue, null);
+    assert.equal(result.diagnostics[0].line, line);
+    assert.match(result.diagnostics[0].message, message);
+  }
+});

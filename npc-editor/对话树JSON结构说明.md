@@ -28,7 +28,7 @@ Dialogue
 │     └─ options[]: Option
 │        ├─ id / label / hint
 │        ├─ visibleWhen / enabledWhen
-│        ├─ effects[] / action / repeat
+│        ├─ effects[] / action
 │        └─ next → NodeID
 └─ editor: 编辑器元数据
 ```
@@ -153,14 +153,15 @@ start.rules?: Array<{ when?: Condition | null, node: NodeID }>
 | `enabledWhen` | Condition，可选 | 假时保留展示但禁用 |
 | `effects` | Effect[]，可选 | 选择成功时执行 |
 | `action` | string，可选 | 宿主动作 ID |
+| `shopId` | string，可选 | 打开指定商店。商店选项在此处结束 |
+| `stance` | string，可选 | 当前 NPC 的立场，可用 `hostile`、`friendly`、`neutral` |
 | `next` | NodeID，可选 | 目标节点 |
-| `repeat` | string，可选 | 宿主选项展开扩展；当前允许值由校验器限定 |
 
 条件缺失或为 `null` 时为真。展示和点击时都应读取最新状态重新判断条件。
 
-没有 `next` 和 `action` 时，普通分支结束。有 `action` 而没有 `next` 时，后续流程可能由动作接管，不能一律视为立即关闭。
+没有 `next`、`action` 或 `shopId` 时，普通分支结束。有 `action` 而没有 `next` 时，后续流程可能由动作接管，不能一律视为立即关闭。
 
-`repeat` 的展开、动作可用性以及额外按钮均不由共享节点解析器实现，需要宿主适配。
+动作可用性以及额外按钮均不由共享节点解析器实现，需要宿主适配。
 
 ## 6. 条件数据结构
 
@@ -212,19 +213,22 @@ JSON 直接保存运算树，没有字符串运算优先级问题。
 | `type` | 字段 | 操作 |
 | --- | --- | --- |
 | `setFlag` | `key: string`、`value: JSONValue` | 将指定键设为给定值 |
+| `removeFlag` | `key: string` | 删除指定键 |
+| `addCard` | `cardId: string`、`amount?: number` | 增加指定数量的卡牌副本 |
+| `removeCard` | `cardId: string`、`amount?: number` | 移除指定数量的卡牌副本 |
 | `addItem` | `itemId: string`、`amount?: number` | 增加指定数量 |
 | `removeItem` | `itemId: string`、`amount?: number` | 移除指定数量 |
 
-`effects` 按数组顺序执行。同一键多次赋值时以后面的结果为准。`setFlag` 必须带 `value`，设为 `false` 不表示删除；当前没有通用删除键效果。
+`effects` 按数组顺序执行。同一键多次赋值时以后面的结果为准。`setFlag` 必须带 `value`，包含 `false` 在内的值均保存在指定键上。
 
 共享 `applyEffects` 的执行步骤为：
 
 1. 解析字段中的模板引用。
-2. 累计整批 `removeItem`，基于执行前状态检查数量。
+2. 累计整批 `removeItem` 和 `removeCard`，基于执行前状态检查数量。
 3. 检查通过后按数组顺序调用宿主写接口。
 4. 返回执行结果，不自动跳转。
 
-前面的 `addItem` 不参与本批移除预检查。该实现不提供完整事务回滚，宿主回调中途失败时，已有写入可能保留。需要事务保证时应在适配层实现。
+移除数量以执行前的库存和牌组为准。该实现不提供完整事务回滚，宿主回调中途失败时，已有写入可能保留。需要事务保证时应在适配层实现。
 
 ## 8. 文本与模板
 

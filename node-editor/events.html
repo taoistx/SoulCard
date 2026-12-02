@@ -25,10 +25,18 @@
       <div class="editor-layout event-editor-layout">
         <aside class="panel navigator-panel">
           <section><p class="panel-kicker">事件集</p><div id="eventSetList" class="node-list"></div></section>
-          <section><p class="panel-kicker">说明</p><p class="help">地图节点只引用事件集 ID。单元素事件集必定命中；多元素按权重随机，结果按节点锁定到当天结束。</p></section>
+          <section><p class="panel-kicker">说明</p><p class="help">保存后，事件集会出现在地图节点编辑器的「事件集」下拉框中。单元素事件集必定命中；多元素按权重随机，结果按节点锁定到当天结束。</p></section>
         </aside>
         <section class="event-entry-column">
-          <header class="event-entry-header"><div><p class="panel-kicker">事件元素</p><h2 id="setTitle">—</h2></div><div class="row-actions"><button id="addSceneButton" type="button">＋ 战斗场景</button><button id="addDialogueButton" type="button">＋ 世界对话</button><button id="addBattleButton" type="button">＋ 战斗</button></div></header>
+          <header class="event-entry-header">
+            <div><p class="panel-kicker">事件元素</p><h2 id="setTitle">—</h2></div>
+            <div class="row-actions">
+              <button id="addSceneButton" type="button">＋ 战斗场景</button>
+              <button id="addDialogueButton" type="button">＋ 世界对话</button>
+              <button id="addNpcButton" type="button">＋ NPC 对话</button>
+              <button id="addBattleButton" type="button">＋ 战斗</button>
+            </div>
+          </header>
           <div id="eventEntryList" class="event-entry-list"></div>
           <footer class="graph-status"><span id="selectionStatus">事件集</span><span id="feedback" role="status"></span></footer>
         </section>

@@ -5,13 +5,13 @@ const Field = require("../battle-field.js");
 function roster(participants = []) {
   return Field.initialize({ hp: 66, maxHp: 66 }, { hp: 78, maxHp: 78, intents: [{ countdown: 2 }] },
     { id: "dungling", displayName: "粪怪" }, {
-      opponent: { stance: "neutral", targetId: "thomas", acceptsFlesh: true },
-      participants: [{ id: "thomas", hp: 16, maxHp: 16, intents: [{ action: "flee", countdown: 4 }] }, ...participants],
+      opponent: { stance: "neutral", targetId: "lucy", acceptsFlesh: true },
+      participants: [{ id: "lucy", hp: 16, maxHp: 16, intents: [{ action: "flee", countdown: 4 }] }, ...participants],
     });
 }
 
 test("hostility tests all present actors independently of their current target", () => {
-  const actors = roster([{ id: "guard", hp: 4, stance: "hostile", targetId: "thomas", joinAt: 2 }]);
+  const actors = roster([{ id: "guard", hp: 4, stance: "hostile", targetId: "lucy", joinAt: 2 }]);
   const [, monster, lucy, guard] = actors;
   assert.deepEqual(Field.hostiles(actors), []);
   monster.stance = "hostile";

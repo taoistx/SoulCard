@@ -1,4 +1,25 @@
 {
   "eddieMet": "eddieMet",
-  "交易知识": "storyFlag_5ee56f094639b74d894bd178217070b0e09fd1839095adc6f1ee799b52996b48"
+  "交易知识": "storyFlag_5ee56f094639b74d894bd178217070b0e09fd1839095adc6f1ee799b52996b48",
+  "知识：剑士弦一郎": "storyFlag_40708238b2db28277674a4dafd42e5959655b8537ca71282cdadfe9e5b5a7632",
+  "知识：来自教堂的人": "storyFlag_1387125c9549db8c522f35b0a2700ec63fd84e38c240d79826caf3df4ce2c857",
+  "剑士弦一郎": "storyFlag_239078256e114c0eca53c4509cb01115cce10ac2d019a62885896a8176827977",
+  "来自教堂的人": "storyFlag_10e1306ae2afa87867f1b4b3754834b578018865f4c0bddd4d768f20af1d6351",
+  "回家之道": "storyFlag_c6716486cfe137ccfb8ddbfe973d48a7479738a34460fa6885c4ba4c20bb101e",
+  "同行意愿": "storyFlag_fa860c8c36ccb4072accaed6729e30e9b4671edd56f0c556f610af36e362bdb0",
+  "刺杀适应者": "winnieAssassinationOffered",
+  "对抗小皇帝的知识": "knowsEmperorWeakPoint",
+  "老实人": "winnieHonestPerson",
+  "胆小鬼": "winnieCoward",
+  "获得温妮的头": "wonWinnieHead",
+  "教堂的人": "heardMorDiscussChurch",
+  "艾迪的期望": "knowsEddieWish",
+  "领路人莫尔": "metMorGuide",
+  "露西被捉": "lucyCaptured",
+  "领地闯入者": "emperorTerritoryIntruder",
+  "领地幸存者": "emperorTerritorySurvivor",
+  "变异帝皇": "diedToMutatedEmperor",
+  "幸存者社区": "knowsMorSurvivorCommunity",
+  "教堂的路": "knowsMorChurchRoute",
+  "察觉": "morSuspicionNoticed"
 }

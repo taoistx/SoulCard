@@ -109,13 +109,14 @@ test("escaped Flag names, repeated names, group negation and effect order", asyn
   const result = await Text.compile("场景\n》（道路\\/感染&道路\\/感染）重复（+道路\\/感染）（-道路\\/感染）\n    回复\n    （+道路\\/感染）", base);
   assert.ok(result.dialogue, JSON.stringify(result.diagnostics));
   assert.equal(Object.keys(result.registry).length, 1);
-  assert.deepEqual(result.dialogue.nodes.root.options[0].effects.map((e) => e.value), [true, false]);
+  const key = result.registry["道路/感染"];
+  assert.deepEqual(result.dialogue.nodes.root.options[0].effects, [{ type: "setFlag", key, value: true }, { type: "removeFlag", key }]);
   const back = await Text.compile(Text.serialize(result.dialogue), base);
   assert.ok(back.dialogue, JSON.stringify(back.diagnostics));
   assert.deepEqual(back.dialogue, result.dialogue);
 });
 
-for (const directory of ["npc-dialogues", "world-dialogues"]) {
+for (const directory of ["npc-dialogues", "world-dialogues", "world-dialogues/runtime"]) {
   for (const file of fs.readdirSync(path.join(__dirname, "..", directory)).filter((s) => s.endsWith(".json") && !["manifest.json", "flag-mappings.json"].includes(s))) {
     test(`lossless round trip ${directory}/${file}`, async () => {
       const d = JSON.parse(fs.readFileSync(path.join(__dirname, "..", directory, file), "utf8"));

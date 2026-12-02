@@ -7,11 +7,19 @@
   const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const own = (v, k) => Object.hasOwn(v, k);
   const idPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+  const optionListMarker = (line) => /^\[([^\s[\]]+)(?:[\t ]+(end))?\][\t ]*$/u.exec(line);
   const fail = (message, line = 1, column = 1) => { throw Object.assign(new Error(message), { line, column }); };
   const decode = (s) => s === "\\" ? "" : s.replace(/\\(.)/gu, "$1");
   const escapeName = (s) => s.replace(/[\\!！&＆/／()（）+\-]/gu, "\\$&");
-  const escapeText = (s) => s === "" ? "\\" : s.replace(/[\\()（）]/gu, "\\$&").replace(/^(》|@|#|->)/u, "\\$1").replace(/^[ \t]+|[ \t]+$/gu, (space) => space.replace(/./gu, "\\$&"));
+  const effectSign = /^[+\-＋－]/u;
+  const escapeText = (s) => s === "" ? "\\" : s.replace(/[\\()（）]/gu, "\\$&").replace(/^(》|@|#|\[|[+\-＋－])/u, "\\$1").replace(/^[ \t]+|[ \t]+$/gu, (space) => space.replace(/./gu, "\\$&"));
   const knownAction = (id, kind) => own(kind === "world" ? global.WorldDialogueCatalog?.actions || {} : Runtime.catalog.actions, id);
+  const resources = {
+    card: typeof CARD_LIBRARY !== "undefined" ? CARD_LIBRARY : typeof require === "function" ? require("../card-catalog.js") : {},
+    item: typeof ITEM_LIBRARY !== "undefined" ? ITEM_LIBRARY : typeof require === "function" ? require("../item-catalog.js") : {},
+  };
+  const optionCommand = /^(?:#|@\s*(?:shop|attitude)[\t ]+\S)/u;
+  const standaloneEffect = (value) => !value.startsWith("->") && effectSign.test(value);
   const defaultText = (v) => typeof v === "string" ? v : v?.default || "";
   const open = (c) => c === "(" || c === "（";
   const close = (c) => c === ")" || c === "）";
@@ -88,6 +96,22 @@
     fail("缺少右括号", token.line, token.column + start);
   }
 
+  function readEffect(raw, token, offset = 0) {
+    const add = raw[0] === "+" || raw[0] === "＋";
+    const value = raw.slice(1).trim();
+    const prefix = /^(flag|card|item)\s*[:：]/u.exec(value);
+    const kind = prefix?.[1] || "flag";
+    const name = decode(value.slice(prefix?.[0].length || 0)).trim();
+    if (!name) fail(`${kind} 效果缺少名称`, token.line, token.column + offset);
+    if (kind === "flag") return { flagName: name, add };
+    const catalog = resources[kind];
+    const matches = own(catalog, name) ? [name] : Object.keys(catalog).filter((id) => catalog[id].name === name);
+    if (matches.length !== 1) fail(matches.length ? `名称重复，请使用 ID：${name}` : `未知${kind === "card" ? "卡牌" : "物品"}：${name}`, token.line, token.column + offset);
+    return kind === "card"
+      ? { type: add ? "addCard" : "removeCard", cardId: matches[0], amount: 1 }
+      : { type: add ? "addItem" : "removeItem", itemId: matches[0], amount: 1 };
+  }
+
   function effectsAndLabel(s, token) {
     const effects = []; let end = s.length;
     // Only unescaped, balanced trailing (+name)/(-name) groups are effects.
@@ -98,10 +122,8 @@
     }
     for (let i = groups.length - 1; i >= 0; i--) {
       const g = groups[i];
-      if (s.slice(g.end, end).trim() || !/^[+\-＋－]/u.test(g.text.trim())) break;
-      const raw = g.text.trim(), name = decode(raw.slice(1)).trim();
-      if (!name) fail("Flag 效果缺少名称", token.line, token.column + g.start);
-      effects.unshift({ flagName: name, value: raw[0] === "+" || raw[0] === "＋", line: token.line }); end = g.start;
+      if (s.slice(g.end, end).trim() || !effectSign.test(g.text.trim())) break;
+      effects.unshift(readEffect(g.text.trim(), token, g.start)); end = g.start;
     }
     let label = s.slice(0, end);
     while (/\s$/u.test(label)) {
@@ -111,6 +133,12 @@
     }
     return { label: decode(label), effects };
   }
+
+  const bodyEffects = (token) => {
+    if (standaloneEffect(token.value)) return [readEffect(token.value, token)];
+    const parsed = effectsAndLabel(token.value, token);
+    return parsed.label === "" ? parsed.effects : [];
+  };
 
   function split(source) {
     const lines = source.replace(/\r\n?/gu, "\n").split("\n");
@@ -176,7 +204,8 @@
       const initialAliases = JSON.stringify(aliases);
       const resolveFlag = async (name) => {
         if (!own(aliases, name)) {
-          const key = await flagKey(name);
+          if (Object.values(aliases).includes(name)) return name;
+          const key = idPattern.test(name) && !own(Object.prototype, name) ? name : await flagKey(name);
           if (own(aliases, name)) return aliases[name];
           if (Object.values(aliases).includes(key)) fail(`生成的 Flag 字段冲突：${name}`);
           aliases[name] = key;
@@ -186,7 +215,11 @@
       const resolveExpression = async (entry) => entry.flagName
         ? { source: "flag", key: await resolveFlag(entry.flagName), operator: "eq", value: true }
         : { mode: entry.mode, clauses: await Promise.all(entry.clauses.map(resolveExpression)) };
-      const resolveEffects = async (entries) => Promise.all(entries.map(async (e) => ({ type: "setFlag", key: await resolveFlag(e.flagName), value: e.value })));
+      const resolveEffects = async (entries) => Promise.all(entries.map(async (e) => {
+        if (!e.flagName) return e;
+        const key = await resolveFlag(e.flagName);
+        return e.add ? { type: "setFlag", key, value: true } : { type: "removeFlag", key };
+      }));
       const raw = text.replace(/\r/gu, "").split("\n");
       const titleIndex = raw.findIndex((s) => s.trim());
       if (titleIndex < 0) fail("请输入场景标题");
@@ -223,13 +256,13 @@
         while (index < tokens.length) {
           const t = tokens[index];
           if (t.depth < depth || t.depth === depth && t.value.startsWith("@node ")) break;
-          if (t.value.startsWith("#")) fail("#调用必须紧跟在对应选项下一行，并与选项同级缩进", t.line, t.column);
+          if (optionCommand.test(t.value)) fail("指令应紧跟在对应选项之后", t.line, t.column);
           if (t.depth === depth && !t.value.startsWith("@option ") && !t.value.startsWith("》")) {
             if (optionPhase) fail("正文不能出现在同级回答之后；请缩进到对应回答下", t.line, t.column);
             if (t.value.startsWith("->")) fail("跳转只能放在回答的下一级，且不能同时附带正文", t.line, t.column);
             if (t.value.startsWith("@")) fail("未知辅助标记", t.line, t.column);
-            const parsed = effectsAndLabel(t.value, t);
-            if (parsed.effects.length && parsed.label === "") effects.push(...parsed.effects);
+            const entryEffects = bodyEffects(t);
+            if (entryEffects.length) effects.push(...entryEffects);
             else {
               if (lastBodyLine !== null) for (let line = lastBodyLine + 1; line < t.line; line++) paragraphs.push("");
               paragraphs.push(decode(t.value)); lastBodyLine = t.line;
@@ -263,19 +296,37 @@
             if (own(option, "visibleWhen")) fail("显示条件在正文和高级配置中重复定义", t.line, t.column);
             option._condition = condition;
           }
+          let shopCommand, namedCall;
+          while (tokens[index] && (optionCommand.test(tokens[index].value) || standaloneEffect(tokens[index].value)) && tokens[index].depth >= optionDepth) {
+            const call = tokens[index++];
+            if (standaloneEffect(call.value)) { parsed.effects.push(readEffect(call.value, call)); continue; }
+            if (call.value.startsWith("#")) {
+              if (namedCall) fail("每个选项只能写一个 #调用", call.line, call.column);
+              namedCall = call;
+              if (call.depth !== optionDepth || call.line !== optionToken.line + 1) fail("#调用必须紧跟在对应选项下一行，并与选项同级缩进", call.line, call.column);
+              const action = call.value.slice(1).trim();
+              if (!idPattern.test(action)) fail("# 后需要一个调用 ID，例如 #shop_eddie", call.line, call.column);
+              if (!knownAction(action, config.dialogue.kind)) fail("未登记的调用：" + action, call.line, call.column);
+              if (own(option, "action")) fail("同一选项的调用重复定义", call.line, call.column);
+              option.action = action;
+              if (action === "shop_eddie") shopCommand = call;
+              continue;
+            }
+            const [command, value, extra] = call.value.slice(1).trim().split(/\s+/u);
+            const field = command === "shop" ? "shopId" : "stance";
+            if (own(option, field)) fail(`同一选项的 @${command} 重复定义`, call.line, call.column);
+            if (!value || extra) fail(`@${command} 需要一个参数`, call.line, call.column);
+            if (command === "shop") {
+              if (!idPattern.test(value)) fail("@shop 后需要商店 ID，例如 @shop eddie", call.line, call.column);
+              shopCommand = call;
+            } else if (config.dialogue.kind === "world" || !own(Runtime.catalog.stances, value)) {
+              fail("@attitude 只用于 NPC 选项，立场为 hostile、friendly 或 neutral", call.line, call.column);
+            }
+            option[field] = value;
+          }
           if (parsed.effects.length) {
             if (own(option, "effects")) fail("选项效果在正文和高级配置中重复定义", t.line, t.column);
             option._effects = parsed.effects;
-          }
-          const call = tokens[index];
-          if (call?.value.startsWith("#") && call.depth >= optionDepth) {
-            if (call.depth !== optionDepth || call.line !== optionToken.line + 1) fail("#调用必须紧跟在对应选项下一行，并与选项同级缩进", call.line, call.column);
-            const action = call.value.slice(1).trim();
-            if (!idPattern.test(action)) fail("# 后需要一个调用 ID，例如 #shop_eddie", call.line, call.column);
-            if (!knownAction(action, config.dialogue.kind)) fail("未登记的调用：" + action, call.line, call.column);
-            if (own(option, "action")) fail("同一选项的调用在正文和高级配置中重复定义", call.line, call.column);
-            option.action = action;
-            index++;
           }
           if (tokens[index]?.depth > optionDepth) {
             const child = tokens[index];
@@ -285,7 +336,7 @@
               if (tokens[index]?.depth > optionDepth) fail("跳转不能同时附带正文或其他子级", tokens[index].line, tokens[index].column);
             } else option.next = readNode(optionDepth + 1);
           }
-          if (call?.value.startsWith("#") && option.action === "shop_eddie" && option.next) fail("打开商店的选项不能同时进入后续对白", call.line, call.column);
+          if (shopCommand && (option.next || option.shopId && option.action)) fail("打开商店的选项不能同时配置具名动作或后续对白", shopCommand.line, shopCommand.column);
           options.push(option);
         }
         if (paragraphs.length) { const body = paragraphs.join("\n"); if (object(node.body)) node.body.default = body; else node.body = body; }
@@ -350,17 +401,21 @@
     if (!plain && object(dialogue.optionLists)) fail("独立选项组请使用新版文本导出");
     const typed = plain && object(dialogue.optionLists);
     const listConfig = typed ? { optionLists: clone(dialogue.optionLists), referenceNodes: clone(dialogue.nodes), nodeLists: {}, listOwners: {} } : null;
+    const declarations = typed ? dialogue.editor?.textAuthoring?.optionListDeclarations : null;
     if (typed) {
       const original = dialogue;
       dialogue = clone(dialogue); delete dialogue.optionLists;
       dialogue.editor ||= {}; dialogue.editor.textAuthoring ||= {};
       dialogue.editor.textAuthoring.optionSources = {};
+      for (const [listId, nodeId] of Object.entries(declarations || {})) {
+        if (dialogue.nodes[nodeId]?.optionList === listId) listConfig.listOwners[listId] = nodeId;
+      }
       for (const [id, node] of Object.entries(dialogue.nodes)) {
         node.options = clone(Runtime.getNodeOptions(original, original.nodes[id]));
         if (node.optionList) {
           listConfig.nodeLists[id] = node.optionList;
-          if (!listConfig.listOwners[node.optionList]) listConfig.listOwners[node.optionList] = id;
-          else dialogue.editor.textAuthoring.optionSources[id] = node.optionList;
+          listConfig.listOwners[node.optionList] ||= id;
+          if (listConfig.listOwners[node.optionList] !== id) dialogue.editor.textAuthoring.optionSources[id] = node.optionList;
         }
         delete node.optionList;
       }
@@ -380,8 +435,19 @@
       return children.length === 1 ? children[0] : `（${children.join(entry.mode === "all" ? "&" : "/")}）`;
     }
     function effects(entries) {
-      if (!Array.isArray(entries) || !entries.length || entries.some((e) => e.type !== "setFlag" || typeof e.value !== "boolean" || Object.keys(e).some((k) => !["type", "key", "value"].includes(k)))) return null;
-      return entries.map((e) => `（${e.value ? "+" : "-"}${nameOf(e.key)}）`).join("");
+      if (!Array.isArray(entries) || !entries.length) return null;
+      const shown = entries.map((e) => {
+        const only = (...keys) => Object.keys(e).every((key) => key === "type" || keys.includes(key));
+        if (e.type === "setFlag" && e.value === true && only("key", "value") || e.type === "removeFlag" && only("key")) {
+          const name = nameOf(e.key);
+          return `${e.type === "setFlag" ? "+" : "-"}${/^(?:flag|card|item)\s*[:：]/u.test(name) ? "flag:" : ""}${name}`;
+        }
+        const match = /^(add|remove)(Card|Item)$/u.exec(e.type);
+        if (!match) return null;
+        const kind = match[2].toLowerCase(), field = `${kind}Id`;
+        return e.amount === 1 && only(field, "amount") && own(resources[kind], e[field]) ? `${match[1] === "add" ? "+" : "-"}${kind}:${e[field]}` : null;
+      });
+      return shown.includes(null) ? null : shown.map((effect) => `（${effect}）`).join("");
     }
     const config = { version: 1, dialogue: clone(dialogue), nodeOrder: Object.keys(dialogue.nodes), nodes: {}, options: {}, flagAliases: {}, conditionTemplates: {}, missingLabels: {} };
     if (plain) { config.syntaxVersion = 3; config.plainBindings = []; }
@@ -403,6 +469,9 @@
       if (own(node, "options")) node.options = [];
       const optionSource = dialogue.editor?.textAuthoring?.optionSources?.[id];
       if (plain && optionSource) { put(depth, `@ ${optionSource}`); return; }
+      const declared = typed && options.length && listConfig.nodeLists[id];
+      const named = declared && own(declarations || {}, declared);
+      if (named) put(depth, `[${declared}]`);
       for (const [optionIndex, originalOption] of options.entries()) {
         const option = clone(originalOption), optionDepth = plain ? depth : depth === 0 ? 0 : depth + 1;
         config.options[id][option.id] = option;
@@ -420,11 +489,14 @@
           put(optionDepth, "#" + originalOption.action);
           delete option.action;
         }
+        if (originalOption.shopId) { put(optionDepth, `@shop ${originalOption.shopId}`); delete option.shopId; }
+        if (originalOption.stance) { put(optionDepth, `@attitude ${originalOption.stance}`); delete option.stance; }
         if (originalOption.next) {
           if (seen.has(originalOption.next) || !plain && optionDepth + 1 > 60) put(plain ? optionDepth : optionDepth + 1, `${plain ? "@ " : "-> "}${originalOption.next}`);
           else emit(originalOption.next, optionDepth + 1, `${path}.${optionIndex}`);
         }
       }
+      if (named) put(depth, `[${declared} end]`);
     }
     emit(dialogue.start.default, 0);
     for (const id of Object.keys(dialogue.nodes)) if (!seen.has(id)) {
@@ -439,7 +511,7 @@
     return combine(lines.join("\n"), config);
   }
 
-  async function compilePlain(source, baseDialogue, registry = {}) {
+  async function compilePlain(source, baseDialogue, registry = {}, { groupOptions = false } = {}) {
     let lineMap = [];
     try {
       const parts = split(source), config = clone(parts.config || {
@@ -457,24 +529,49 @@
         for (const metadata of Object.values(config.nodes)) delete metadata.optionList;
       }
       const sameLevel = config.syntaxVersion !== 2;
-      const tokens = [];
+      const tokens = [], declarations = new Map(), groups = [];
       for (const [i, raw] of parts.text.replace(/\r/gu, "").split("\n").entries()) {
         if (!raw.trim()) continue;
         const prefix = raw.match(/^[\t ]*/u)[0], value = raw.slice(prefix.length);
-        const reference = value.startsWith("@");
+        const line = i + 1, column = prefix.length + 1;
+        const marker = optionListMarker(value);
+        if (marker) {
+          const [, id, end] = marker;
+          if (!idPattern.test(id) || own(Object.prototype, id) || id === "prototype") fail(`选项组 ID 无效：${id}`, line, column);
+          if (end) {
+            if (groups.at(-1)?.id !== id) fail(`[${id} end] 与当前选项组不匹配`, line, column);
+            groups.pop();
+          } else {
+            if (declarations.has(id)) fail(`选项组重复定义：${id}`, line, column);
+            if (own(baseDialogue.nodes || {}, id) || own(referenceNodes, id)) fail(`ID ${id} 同时用于 node 和 optionList`, line, column);
+            const group = { id, line, column, firstOption: null, owner: null };
+            declarations.set(id, group);
+            listIds.add(id);
+            groups.push(group);
+          }
+          continue;
+        }
+        const reference = value.startsWith("@") && !optionCommand.test(value);
         if (!reference && (prefix.includes("\t") && prefix.includes(" ") || !prefix.includes("\t") && prefix.length % 4)) fail("缩进必须使用 Tab 或每级四个空格", i + 1);
         const depth = prefix.includes("\t") ? prefix.length : prefix.length / 4;
         if (depth > 64) fail("分支缩进不能超过 64 层", i + 1);
-        tokens.push({ value, depth, line: i + 1, column: prefix.length + 1, reference });
+        const token = { value, depth, line, column, reference, group: groups.at(-1) };
+        if (value.startsWith("》") && token.group) token.group.firstOption ||= token;
+        tokens.push(token);
       }
+      const unclosed = groups.at(-1);
+      if (unclosed) fail(`[${unclosed.id}] 缺少 [${unclosed.id} end]`, unclosed.line, unclosed.column);
+      for (const group of declarations.values()) if (!group.firstOption) fail(`选项组 ${group.id} 缺少 》开头的选项`, group.line, group.column);
+      const grouped = typed || groupOptions || declarations.size > 0;
+      const isListReference = (ref) => grouped && listIds.has(ref.target);
       if (!tokens.length) fail("请输入正文或回答选项");
       const ast = []; let at = 0;
       function readNode(depth, path, bodyDepth = depth) {
-        const node = { depth, path, lines: [], options: [], reference: null, line: tokens[at]?.line || 1 };
+        const node = { depth, path, lines: [], options: [], reference: null, line: tokens[at]?.line || 1, column: tokens[at]?.column || 1 };
         ast.push(node); let optionPhase = false;
         while (at < tokens.length) {
           const t = tokens[at];
-          if (t.value.startsWith("#") && t.depth >= bodyDepth) fail("#调用必须紧跟在对应选项下一行，并与选项同级缩进", t.line, t.column);
+          if (optionCommand.test(t.value) && t.depth >= bodyDepth) fail("指令应紧跟在对应选项之后", t.line, t.column);
           if (t.reference) {
             if (Number.isInteger(t.depth) && t.depth < bodyDepth) break;
             const match = t.value.match(/^@\s*([A-Za-z][A-Za-z0-9_-]*)\s*$/u);
@@ -488,21 +585,23 @@
             if (t.depth < optionDepth) break;
             if (t.depth !== optionDepth) fail("选项必须与所属正文同级缩进；只有选项的后续回复才增加一级缩进", t.line, t.column);
             optionPhase = true; at++;
-            const option = { token: t, child: null };
+            const option = { token: t, child: null, commands: [] };
             node.options.push(option);
-            const call = tokens[at];
-            if (call?.value.startsWith("#") && call.depth >= optionDepth) {
-              if (call.depth !== optionDepth || call.line !== t.line + 1) fail("#调用必须紧跟在对应选项下一行，并与选项同级缩进", call.line, call.column);
-              option.call = call;
-              at++;
+            while (tokens[at] && (optionCommand.test(tokens[at].value) || standaloneEffect(tokens[at].value)) && tokens[at].depth >= optionDepth) {
+              const call = tokens[at++];
+              if (call.value.startsWith("#")) {
+                if (option.commands.some((entry) => entry.value.startsWith("#"))) fail("每个选项只能写一个 #调用", call.line, call.column);
+                if (call.depth !== optionDepth || call.line !== t.line + 1) fail("#调用必须紧跟在对应选项下一行，并与选项同级缩进", call.line, call.column);
+              }
+              if (call.depth > optionDepth + 1) fail("选项指令只能同级或增加一级缩进", call.line, call.column);
+              option.commands.push(call);
             }
             const next = tokens[at];
-            if (next?.value.startsWith("#") && next.depth >= optionDepth) fail("每个选项只能写一个 #调用", next.line, next.column);
             if (next && (next.reference ? next.depth >= optionDepth : next.depth > optionDepth || !next.value.startsWith("》") && next.depth === optionDepth)) {
               if (!next.reference && next.depth > optionDepth + 1) fail("回答下的回复正文只能增加一级缩进", next.line, next.column);
               option.child = readNode(optionDepth + 1, `${path}.${node.options.length - 1}`, next.depth === optionDepth ? optionDepth : optionDepth + 1);
-              if (typed && option.child.reference && listIds.has(option.child.reference.target) && !option.child.lines.length) {
-                option.child.lines = node.lines.filter((line) => { const p = effectsAndLabel(line.value, line); return p.label || !p.effects.length; }).map((line) => ({ ...line }));
+              if (option.child.reference && isListReference(option.child.reference) && !option.child.lines.length) {
+                option.child.lines = node.lines.filter((line) => !bodyEffects(line).length).map((line) => ({ ...line }));
               }
             }
             continue;
@@ -517,20 +616,26 @@
       }
       const root = readNode(0, "root");
       if (at < tokens.length) fail("跳转后不能再附加当前节点的正文或选项", tokens[at].line, tokens[at].column);
+      for (const node of ast) {
+        const declaration = node.options.find(({ token }) => token.group?.firstOption === token)?.token.group;
+        if (!declaration) continue;
+        const outside = node.options.find(({ token }) => token.group !== declaration);
+        if (outside) fail(`同一节点的所有选项必须位于 [${declaration.id}] 内`, outside.token.line, outside.token.column);
+        declaration.owner = node;
+      }
       const bodyOf = (node) => {
         const lines = []; let last = null;
         for (const t of node.lines) {
-          const parsed = effectsAndLabel(t.value, t);
-          if (parsed.effects.length && parsed.label === "") continue;
+          if (bodyEffects(t).length) continue;
           if (last !== null) for (let line = last + 1; line < t.line; line++) lines.push("");
           lines.push(decode(t.value)); last = t.line;
         }
         return lines.join("\n");
       };
-      const direct = (node) => node !== root && node.reference && (typed ? !listIds.has(node.reference.target) : !node.lines.length && !node.options.length);
+      const direct = (node) => node !== root && node.reference && !isListReference(node.reference) && (typed || !node.lines.length && !node.options.length);
       const rootRedirect = typed && root.reference && !listIds.has(root.reference.target);
       const bindings = Array.isArray(config.plainBindings) ? config.plainBindings : [];
-      const used = new Set(), reserved = new Set([...Object.keys(baseDialogue.nodes || {}), ...(typed ? listIds : [])]);
+      const used = new Set(), reserved = new Set([...Object.keys(baseDialogue.nodes || {}), ...(grouped ? listIds : [])]);
       const assign = (node, binding) => { node.id = binding.id; used.add(binding.id); };
       const actual = ast.filter((n) => !direct(n) && !(n === root && rootRedirect));
       root.id = config.dialogue.start?.default || "root"; used.add(root.id);
@@ -548,14 +653,14 @@
         else { do { node.id = `textNode${serial++}`; } while (used.has(node.id) || reserved.has(node.id)); used.add(node.id); }
       }
       for (const node of ast) {
-        if (node.reference && !used.has(node.reference.target) && !(typed && (listIds.has(node.reference.target) || own(referenceNodes, node.reference.target)))) fail(`跳转指向未知节点或选项组：${node.reference.target}。请在左侧目录查看 ID。`, node.reference.line, node.reference.column);
+        if (node.reference && !used.has(node.reference.target) && !isListReference(node.reference) && !(typed && own(referenceNodes, node.reference.target))) fail(`跳转指向未知节点或选项组：${node.reference.target}。请在左侧目录查看 ID。`, node.reference.line, node.reference.column);
       }
       const inherited = Object.create(null), hidden = [];
       const put = (value, token) => { hidden.push(value); lineMap.push({ line: token?.line || 1, delta: (token?.column || 1) - (value.match(/^ */u)[0].length + 1) }); };
       put(escapeText(config.dialogue.name || baseDialogue.name), null);
       function emit(node, legacyDepth = 0) {
         put(`${"    ".repeat(legacyDepth)}@node ${node.id}`, node);
-        if (Array.isArray(config.nodes[node.id]?.effects) && !config.nodes[node.id].effects.length && node.lines.some((t) => { const p = effectsAndLabel(t.value, t); return p.effects.length && !p.label; })) delete config.nodes[node.id].effects;
+        if (Array.isArray(config.nodes[node.id]?.effects) && !config.nodes[node.id].effects.length && node.lines.some((t) => bodyEffects(t).length)) delete config.nodes[node.id].effects;
         let last = null;
         for (const t of node.lines) {
           if (last !== null) for (let line = last + 1; line < t.line; line++) put("", { ...t, line });
@@ -583,11 +688,11 @@
           if (!idPattern.test(id) || optionIds.has(id)) { let n = i + 1; do { id = `choice${n++}`; } while (optionIds.has(id)); }
           optionIds.add(id);
           const optionEffects = effectsAndLabel(option.token.value.slice(1), option.token).effects;
-          if (optionEffects.length && Array.isArray(config.options[node.id]?.[id]?.effects) && !config.options[node.id][id].effects.length) delete config.options[node.id][id].effects;
+          if ((optionEffects.length || option.commands.some((call) => standaloneEffect(call.value))) && Array.isArray(config.options[node.id]?.[id]?.effects) && !config.options[node.id][id].effects.length) delete config.options[node.id][id].effects;
           const depth = legacyDepth === 0 ? 0 : legacyDepth + 1;
           put(`${"    ".repeat(depth)}@option ${id}`, option.token);
           put(`${"    ".repeat(depth)}${option.token.value}`, option.token);
-          if (option.call) put("    ".repeat(depth) + option.call.value, option.call);
+          for (const call of option.commands) put("    ".repeat(depth) + call.value, call);
           if (option.child) {
             if (direct(option.child)) put(`${"    ".repeat(depth + 1)}-> ${option.child.reference.target}`, option.child.reference);
             else emit(option.child, depth + 1);
@@ -603,6 +708,7 @@
       function copyOptions(id) {
         if (resolved.has(id) || !inherited[id]) return;
         const ref = inherited[id];
+        if (isListReference(ref)) return;
         if (resolving.has(id)) fail("选项复用形成循环，必须有一个实际提供选项的节点", ref.line, ref.column);
         resolving.add(id); copyOptions(ref.target);
         nodes[id].options = clone(nodes[ref.target].options || []);
@@ -610,21 +716,26 @@
       }
       if (!typed) Object.keys(inherited).forEach(copyOptions);
       result.dialogue.nodes = Object.fromEntries(actual.map((node) => [node.id, nodes[node.id]]));
-      if (typed) {
+      if (grouped) {
         const lists = Object.create(null), nodeLists = config.nodeLists || {};
         const occupied = new Set([...Object.keys(result.dialogue.nodes), ...Object.keys(referenceNodes), ...listIds]);
+        const declaredByNode = new Map([...declarations.values()].map((group) => [group.owner.id, group]));
         function storeOptions(id, node) {
           const options = node.options || [];
           delete node.options;
-          if (inherited[id]) { node.optionList = inherited[id].target; return; }
-          let listId = nodeLists[id] || baseDialogue.nodes?.[id]?.optionList;
+          if (inherited[id]) {
+            if (isListReference(inherited[id])) node.optionList = inherited[id].target;
+            return;
+          }
+          const declaration = declaredByNode.get(id);
+          let listId = declaration?.id || nodeLists[id] || baseDialogue.nodes?.[id]?.optionList;
           if (!listId && !options.length) return;
           // Editing a reference into local choices creates an independent group.
-          if (!listId || config.listOwners?.[listId] && config.listOwners[listId] !== id) {
+          if (!declaration && (!listId || declarations.has(listId) || config.listOwners?.[listId] && config.listOwners[listId] !== id)) {
             const stem = `${id}Choices`; listId = stem; let serial = 2;
             while (occupied.has(listId)) listId = `${stem}${serial++}`;
           }
-          if (own(result.dialogue.nodes, listId)) fail(`ID ${listId} 同时用于 node 和 optionList`);
+          if (own(result.dialogue.nodes, listId)) fail(`ID ${listId} 同时用于 node 和 optionList`, declaration?.line, declaration?.column);
           occupied.add(listId);
           lists[listId] = { ...clone(listDefinitions[listId] || {}), options };
           node.optionList = listId;
@@ -637,6 +748,18 @@
             if (!listDefinitions[node.optionList]) fail(`未知选项组：${node.optionList}`);
             lists[node.optionList] = clone(listDefinitions[node.optionList]);
           }
+        }
+        if (!typed && Object.keys(inherited).length) {
+          const lines = parts.text.split("\n");
+          for (const [id, ref] of Object.entries(inherited)) {
+            if (isListReference(ref)) continue;
+            let target = ref.target;
+            while (inherited[target] && !isListReference(inherited[target])) target = inherited[target].target;
+            const listId = result.dialogue.nodes[target].optionList;
+            if (listId) result.dialogue.nodes[id].optionList = listId;
+            lines[ref.line - 1] = listId ? `${lines[ref.line - 1].slice(0, ref.column - 1)}@${listId}` : "";
+          }
+          result.text = lines.join("\n");
         }
         // References may target existing content whose definition was removed from
         // the visible prose. Keep only the referenced nodes and their dependencies.
@@ -684,22 +807,31 @@
       }
       result.dialogue.editor ||= {}; result.dialogue.editor.textAuthoring ||= {};
       result.dialogue.editor.textAuthoring.nextNodeSerial = serial;
-      result.dialogue.editor.textAuthoring.syntaxVersion = typed ? 4 : 3;
-      result.dialogue.editor.textAuthoring.flagAliases ||= {};
+      const authoring = result.dialogue.editor.textAuthoring;
+      authoring.syntaxVersion = grouped ? 4 : 3;
+      authoring.flagAliases ||= {};
+      if (declarations.size) authoring.optionListDeclarations = Object.fromEntries([...declarations].map(([id, group]) => [id, group.owner.id]));
+      else delete authoring.optionListDeclarations;
       const checked = Runtime.validateDialogue(result.dialogue);
       if (checked.errors.length) fail(checked.errors.join("；"));
       const replaced = typed ? ast.filter((node) => (direct(node) || node === root && rootRedirect) && node.lines.length).map((node) => ({ severity: "warning", message: `@${node.reference.target} 进入目标 node，前面的临时正文和进入效果不执行；保留正文请引用 optionList ID。`, line: node.reference.line, column: node.reference.column })) : [];
-      result.diagnostics = [...replaced, ...checked.warnings.map((message) => ({ severity: "warning", message, line: 1, column: 1 }))];
+      const nodeLocations = new Map(actual.map((node) => [node.id, node]));
+      const warnings = checked.warnings.map((message) => {
+        const id = /^节点 (\S+) /u.exec(message)?.[1];
+        const location = nodeLocations.get(id);
+        return { severity: "warning", message, line: location?.line || 1, column: location?.column || 1 };
+      });
+      result.diagnostics = [...replaced, ...warnings];
       return result;
     } catch (error) { return { dialogue: null, registry: null, diagnostics: [{ severity: "error", message: error.message, line: error.line || 1, column: error.column || 1 }] }; }
   }
 
-  async function compile(source, base, registry = {}) {
-    try { const config = split(source).config; return config && ![2, 3, 4].includes(config.syntaxVersion) ? compileLegacy(source, base, registry) : compilePlain(source, base, registry); }
+  async function compile(source, base, registry = {}, options = {}) {
+    try { const config = split(source).config; return config && ![2, 3, 4].includes(config.syntaxVersion) ? compileLegacy(source, base, registry) : compilePlain(source, base, registry, options); }
     catch (error) { return { dialogue: null, registry: null, diagnostics: [{ severity: "error", message: error.message, line: error.line || 1, column: error.column || 1 }] }; }
   }
   const serialize = (dialogue, registry = {}, { legacy = false } = {}) => serializeLegacy(dialogue, registry, { plain: object(dialogue.optionLists) || !legacy });
-  const api = Object.freeze({ compile, serialize, split, combine, parseExpression, mergeAliases, flagKey, legacy: Object.freeze({ compile: compileLegacy, serialize: serializeLegacy, split, combine, parseExpression, mergeAliases, flagKey }) });
+  const api = Object.freeze({ compile, serialize, split, combine, parseExpression, mergeAliases, flagKey, optionListMarker, legacy: Object.freeze({ compile: compileLegacy, serialize: serializeLegacy, split, combine, parseExpression, mergeAliases, flagKey }) });
   global.DialogueText = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

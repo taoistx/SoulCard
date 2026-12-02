@@ -48,6 +48,105 @@ window.WORLD_EVENT_SET_BUNDLE = {
           "weight": 1
         }
       ]
+    },
+    "flat": {
+      "name": "腐殖原野",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "dialogue",
+          "dialogueId": "site_humusFields",
+          "weight": 1
+        }
+      ]
+    },
+    "site_rockySlope": {
+      "name": "土石坡",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "dialogue",
+          "dialogueId": "site_rockySlope",
+          "weight": 1
+        }
+      ]
+    },
+    "site_mudflats": {
+      "name": "泥滩",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "dialogue",
+          "dialogueId": "site_mudflats",
+          "weight": 1
+        }
+      ]
+    },
+    "site_shadyTrail": {
+      "name": "阴暗小径",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "dialogue",
+          "dialogueId": "site_shadyTrail",
+          "weight": 1
+        }
+      ]
+    },
+    "site_caveSanctuary": {
+      "name": "洞穴庇护所",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "dialogue",
+          "dialogueId": "site_caveSanctuary",
+          "weight": 1
+        }
+      ]
+    },
+    "site_circularMountainFortress": {
+      "name": "环形山垒",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "dialogue",
+          "dialogueId": "site_circularMountainFortress",
+          "weight": 1
+        }
+      ]
+    },
+    "site_stoneMountainRoad": {
+      "name": "瘤石山路",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "dialogue",
+          "dialogueId": "site_stoneMountainRoad",
+          "weight": 1
+        }
+      ]
+    },
+    "eventSet": {
+      "name": "路人篝火",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "npc",
+          "weight": 1,
+          "npcId": "mor_frist"
+        }
+      ]
+    },
+    "eventSet2": {
+      "name": "刀声营地",
+      "entries": [
+        {
+          "id": "dialogue",
+          "kind": "npc",
+          "weight": 1,
+          "npcId": "genichiro_frist"
+        }
+      ]
     }
   }
 };

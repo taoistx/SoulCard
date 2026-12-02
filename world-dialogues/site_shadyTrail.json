@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "site_shadyTrail",
+  "name": "阴暗小径",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "nodes": {
+    "root": {
+      "body": "这是一条山岩遮挡下的小径。\n\n路两边的岩石被不知名的力量侵蚀出大小不一的孔洞，有些孔洞一眼看不到底，似乎寄宿着什么的生物，又或者能通往某个神秘的地方。",
+      "options": []
+    }
+  },
+  "editor": {
+    "obsidian": {
+      "canvas": "剧情大纲.canvas",
+      "group": "环境节点",
+      "cardId": "b7065108fd0c3fa6"
+    }
+  }
+}

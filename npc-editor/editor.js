@@ -45,7 +45,7 @@ let sandboxState = null;
 let sandboxNodeId = null;
 let savingJson = false;
 
-const itemNames = { freshFlesh: "新鲜血肉", oldKey: "老旧钥匙", ritualScrap: "秘仪残页", rustySword: "锈剑", longSword: "长剑", dagger: "剔骨匕首", greatSword: "排污双手剑", shield: "井盖盾", heavyArmor: "铸铁浴缸甲", gi: "污白道服", ladyHat: "克里斯的礼帽", mistWrapMaterial: "韧膜", eddieMistWrap: "粗糙鸟嘴防护", oldMistWrap: "旧鸟嘴防护", maintenanceHook: "检修钩" };
+const itemNames = Object.fromEntries(Object.entries(ITEM_LIBRARY).map(([id, item]) => [id, item.name]));
 const bodyNames = { leftHand: "左手", rightHand: "右手", body: "身体", head: "头", eye: "眼", heart: "心", brain: "脑" };
 
 function normalizeDialogue(dialogue) {
@@ -270,13 +270,32 @@ function effectsEditor(effects, onChange) {
   effects.forEach((effect, index) => {
     const row = h("div", "effect-row");
     const type = document.createElement("select");
-    [["setFlag", "设置 Flag"], ["addItem", "获得物品"], ["removeItem", "消耗物品"]].forEach(([id, name]) => { const option = h("option", "", name); option.value = id; option.selected = effect.type === id; type.appendChild(option); });
-    type.addEventListener("change", () => { effects[index] = type.value === "setFlag" ? { type: "setFlag", key: "storyFlag", value: true } : { type: type.value, itemId: "mistWrapMaterial", amount: 1 }; onChange(effects); });
+    const types = { setFlag: "设置 Flag", removeFlag: "删除 Flag", addItem: "获得物品", removeItem: "消耗物品", addCard: "获得卡牌", removeCard: "消耗卡牌" };
+    for (const [id, name] of Object.entries(types)) {
+      const option = h("option", "", name); option.value = id; option.selected = effect.type === id; type.appendChild(option);
+    }
+    type.addEventListener("change", () => {
+      const defaults = type.value === "setFlag" ? { key: "storyFlag", value: true } : type.value === "removeFlag" ? { key: "storyFlag" }
+        : type.value.endsWith("Card") ? { cardId: "quick", amount: 1 } : { itemId: "mistWrapMaterial", amount: 1 };
+      effects[index] = { type: type.value, ...defaults }; onChange(effects);
+    });
     row.appendChild(type);
-    const key = document.createElement("input"); key.value = effect.type === "setFlag" ? effect.key || "" : effect.itemId || ""; if (effect.type !== "setFlag") key.setAttribute("list", "itemIds");
-    key.addEventListener("change", () => { if (effect.type === "setFlag") effect.key = key.value; else effect.itemId = key.value; onChange(effects); }); row.appendChild(key);
-    const value = document.createElement("input"); value.value = effect.type === "setFlag" ? JSON.stringify(effect.value) : String(effect.amount || 1);
-    value.addEventListener("change", () => { if (effect.type === "setFlag") { try { effect.value = JSON.parse(value.value); } catch { effect.value = value.value; } } else effect.amount = Math.max(1, Number(value.value) || 1); onChange(effects); }); row.appendChild(value);
+    const field = effect.type.endsWith("Flag") ? "key" : effect.type.endsWith("Card") ? "cardId" : "itemId";
+    const key = document.createElement("input");
+    key.value = effect[field] || "";
+    if (field !== "key") key.setAttribute("list", field === "cardId" ? "cardIds" : "itemIds");
+    key.addEventListener("change", () => { effect[field] = key.value; onChange(effects); });
+    row.appendChild(key);
+    if (effect.type !== "removeFlag") {
+      const value = document.createElement("input");
+      value.value = field === "key" ? JSON.stringify(effect.value) : String(effect.amount || 1);
+      value.addEventListener("change", () => {
+        if (field === "key") { try { effect.value = JSON.parse(value.value); } catch { effect.value = value.value; } }
+        else effect.amount = Math.max(1, Number(value.value) || 1);
+        onChange(effects);
+      });
+      row.appendChild(value);
+    }
     const remove = h("button", "danger", "×"); remove.type = "button"; remove.addEventListener("click", () => { effects.splice(index, 1); onChange(effects); }); row.appendChild(remove);
     root.appendChild(row);
   });
@@ -372,9 +391,10 @@ function renderOptionInspector(node, option) {
   const fields = h("div", "field-grid");
   fields.appendChild(makeInput("选项 ID", option.id, (value) => mutate(() => { if (/^[A-Za-z][A-Za-z0-9_-]*$/.test(value) && !nodeOptions(node).some((item, i) => i !== selectedOptionIndex && item.id === value)) option.id = value; else showFeedback("选项 ID 无效或重复", true); })));
   fields.appendChild(makeSelect("下一节点", option.next || "", [["", "结束 / 不跳转"], ...Object.keys(current().nodes).map((id) => [id, id])], (value) => mutate(() => { if (value) option.next = value; else delete option.next; })));
-  if (isWorldDialogue()) fields.appendChild(makeSelect("选项来源", option.repeat || "", [["", "单个选项"], ["wasteCards", "每个可搬废料的伎俩副本"]], (value) => mutate(() => { if (value) option.repeat = value; else delete option.repeat; })));
   fields.appendChild(makeInput("具名动作", option.action || "", (value) => mutate(() => { if (value) option.action = value; else delete option.action; }), { list: "actionIds", wide: true }));
   els.inspector.appendChild(fields);
+  fields.appendChild(makeInput("商店 ID", option.shopId || "", (value) => mutate(() => { if (value) option.shopId = value; else delete option.shopId; })));
+  if (!isWorldDialogue()) fields.appendChild(makeSelect("NPC 立场", option.stance || "", [["", "无"], ...Object.entries(Runtime.catalog.stances)], (value) => mutate(() => { if (value) option.stance = value; else delete option.stance; })));
   els.inspector.appendChild(textSpecEditor("选项文字", option, "label"));
   els.inspector.appendChild(textSpecEditor("提示文字", option, "hint"));
   els.inspector.appendChild(h("h4", "", "显示条件"));
@@ -742,6 +762,14 @@ function sandboxContext() {
     ...sandboxState.context, nodeId: sandboxState.location?.id || "", nodeLabel: sandboxState.location?.label || "",
     day: sandboxState.day, dailyStockId: stockId, dailyStockName: itemNames[stockId] || stockId, sacrificedCount: Object.keys(sandboxState.sacrificed).length,
     getFlag: (key) => sandboxState.flags[key], setFlag: (key, value) => { sandboxState.flags[key] = value; },
+    removeFlag: (key) => { delete sandboxState.flags[key]; },
+    isCard: (id) => Object.hasOwn(CARD_LIBRARY, id),
+    hasCard: (id, amount) => (sandboxState.cards[id] || 0) >= amount,
+    addCard: (id, amount) => { sandboxState.cards[id] = (sandboxState.cards[id] || 0) + amount; },
+    removeCard: (id, amount) => {
+      sandboxState.cards[id] -= amount;
+      if (!sandboxState.cards[id]) delete sandboxState.cards[id];
+    },
     hasItem: (id, amount = 1) => (sandboxState.inventory[id] || 0) >= amount,
     addItem: (id, amount = 1) => { sandboxState.inventory[id] = (sandboxState.inventory[id] || 0) + amount; },
     removeItem: (id, amount = 1) => { if ((sandboxState.inventory[id] || 0) < amount) return false; sandboxState.inventory[id] -= amount; if (sandboxState.inventory[id] <= 0) delete sandboxState.inventory[id]; return true; },
@@ -749,9 +777,14 @@ function sandboxContext() {
   };
 }
 
+function sandboxResources() {
+  const { flags, inventory, cards } = sandboxState;
+  return { flags, inventory, cards };
+}
+
 function appendSandboxLog(message, before = null) {
   const lines = [message];
-  if (before) lines.push(`之前：${JSON.stringify(before)}`, `之后：${JSON.stringify({ flags: sandboxState.flags, inventory: sandboxState.inventory })}`);
+  if (before) lines.push(`之前：${JSON.stringify(before)}`, `之后：${JSON.stringify(sandboxResources())}`);
   els.sandboxLog.textContent = `${els.sandboxLog.textContent === "尚未执行剧情。" ? "" : `${els.sandboxLog.textContent}\n\n`}${lines.join("\n")}`;
 }
 
@@ -760,8 +793,11 @@ function enterSandboxNode(nodeId) {
   if (!node) return appendSandboxLog(`无法进入未知节点 ${nodeId}`);
   sandboxNodeId = nodeId;
   if (node.onEnter) appendSandboxLog(`入口动作（仅记录，游戏中会转场）：${node.onEnter}`);
-  const before = clone({ flags: sandboxState.flags, inventory: sandboxState.inventory });
-  Runtime.applyEffects(node.effects, context);
+  const before = clone(sandboxResources());
+  if (!Runtime.applyEffects(node.effects, context)) {
+    els.previewOptions.replaceChildren();
+    return appendSandboxLog(`进入失败：${nodeId} 所需卡牌或物品不足`);
+  }
   const optionNode = Runtime.resolveNode(dialogue, nodeId, sandboxContext());
   els.previewKicker.textContent = node.kicker; els.previewTitle.textContent = node.title; els.previewBody.textContent = node.body; els.previewOptions.replaceChildren();
   optionNode.options.forEach((option, index) => {
@@ -770,26 +806,29 @@ function enterSandboxNode(nodeId) {
       const raw = nodeOptions(dialogue.nodes[sandboxNodeId], dialogue).find((entry) => entry.id === option.id), fresh = sandboxContext();
       if (!Runtime.evaluateCondition(raw.visibleWhen, fresh) || !Runtime.evaluateCondition(raw.enabledWhen, fresh)) return enterSandboxNode(sandboxNodeId);
       if (raw.action) appendSandboxLog(`具名动作（仅记录）：${raw.action}`);
-      const effectBefore = clone({ flags: sandboxState.flags, inventory: sandboxState.inventory });
-      if (!Runtime.applyEffects(raw.effects || [], fresh)) return appendSandboxLog("效果执行失败：物品不足");
-      appendSandboxLog(`选择：${option.label}${raw.next ? ` → ${raw.next}` : " → 结束"}`, effectBefore);
-      if (raw.next) enterSandboxNode(raw.next); else { els.previewOptions.replaceChildren(); els.previewOptions.appendChild(h("p", "help", "该分支没有下一节点。")); }
+      const effectBefore = clone(sandboxResources());
+      if (!Runtime.applyEffects(raw.effects || [], fresh)) return appendSandboxLog("效果执行失败：卡牌或物品不足");
+      if (raw.stance) fresh.setFlag(`${dialogue.id}Stance`, raw.stance);
+      appendSandboxLog(`选择：${option.label}${raw.shopId ? ` → 商店 ${raw.shopId}` : raw.next ? ` → ${raw.next}` : " → 结束"}`, effectBefore);
+      if (raw.next) enterSandboxNode(raw.next); else { els.previewOptions.replaceChildren(); els.previewOptions.appendChild(h("p", "help", raw.shopId ? `游戏中打开商店 ${raw.shopId}。` : "该分支没有下一节点。")); }
     });
     els.previewOptions.appendChild(button);
   });
   els.previewOptions.appendChild(h("p", "help", isWorldDialogue() ? (node.allowClose ? "可离开并返回地图。" : "此节点必须选择选项，不能直接关闭。") : "World 会在这里自动追加献祭身体与离开选项。"));
-  if (JSON.stringify(before) !== JSON.stringify({ flags: sandboxState.flags, inventory: sandboxState.inventory })) appendSandboxLog(`进入节点：${nodeId}`, before);
+  if (JSON.stringify(before) !== JSON.stringify(sandboxResources())) appendSandboxLog(`进入节点：${nodeId}`, before);
 }
 
 function startSandbox() {
   try {
     const flags = JSON.parse(els.sandboxFlags.value || "{}"), inventory = JSON.parse(els.sandboxItems.value || "{}");
-    if (!flags || Array.isArray(flags) || !inventory || Array.isArray(inventory)) throw new Error("Flags 和物品必须是 JSON 对象");
+    const cards = JSON.parse($("#sandboxCards").value || "{}");
+    if ([flags, inventory, cards].some((value) => !value || typeof value !== "object" || Array.isArray(value))) throw new Error("Flags、物品和卡牌必须是 JSON 对象");
+    if (Object.entries(cards).some(([id, count]) => !Object.hasOwn(CARD_LIBRARY, id) || !Number.isSafeInteger(count) || count < 0)) throw new Error("卡牌须使用已有 ID 和非负整数张数");
     const sacrificed = {}; els.sandboxSacrifices.querySelectorAll("input:checked").forEach((input) => { sacrificed[input.value] = true; });
     const extraContext = JSON.parse($("#sandboxContext").value || "{}");
     if (!extraContext || typeof extraContext !== "object" || Array.isArray(extraContext)) throw new Error("动态上下文必须是 JSON 对象");
     for (const key of Object.keys(extraContext)) if (!Runtime.catalog.templateKeys.includes(key)) throw new Error(`未知上下文变量：${key}`);
-    sandboxState = { context: extraContext, location: window.WORLD_MAP_BUNDLE.map.nodes.find((n) => n.id === $("#sandboxLocation").value), day: Math.max(1, Math.min(5, Number(els.sandboxDay.value) || 1)), flags, inventory, sacrificed };
+    sandboxState = { context: extraContext, location: window.WORLD_MAP_BUNDLE.map.nodes.find((n) => n.id === $("#sandboxLocation").value), day: Math.max(1, Math.min(5, Number(els.sandboxDay.value) || 1)), flags, inventory, cards, sacrificed };
     els.sandboxLog.textContent = "尚未执行剧情。";
     const start = $("#sandboxEntry").value || Runtime.resolveStart(current(), sandboxContext()); appendSandboxLog(`入口判定：${start}`); enterSandboxNode(start);
   } catch (error) { els.sandboxLog.textContent = `状态错误：${error.message}`; }
@@ -842,6 +881,7 @@ async function initialize() {
 }
 
 Runtime.catalog.itemIds.forEach((id) => { const option = document.createElement("option"); option.value = id; option.label = itemNames[id] || id; $("#itemIds").appendChild(option); });
+Object.entries(CARD_LIBRARY).forEach(([id, card]) => { const option = document.createElement("option"); option.value = id; option.label = card.name; $("#cardIds").appendChild(option); });
 Object.entries({ ...Runtime.catalog.actions, ...window.WorldDialogueCatalog.actions }).forEach(([id, name]) => { const option = document.createElement("option"); option.value = id; option.label = name; $("#actionIds").appendChild(option); });
 Runtime.catalog.bodyParts.forEach((id) => { const label = h("label", ""); const input = document.createElement("input"); input.type = "checkbox"; input.value = id; label.append(input, document.createTextNode(bodyNames[id] || id)); els.sandboxSacrifices.appendChild(label); });
 

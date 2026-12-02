@@ -17,6 +17,15 @@
             "kind": "npc",
             "dialogueId": "eddie"
           }
+        },
+        {
+          "id": "lucy",
+          "npcModelId": "lucy",
+          "position": {
+            "x": 1.65,
+            "z": -3.1
+          },
+          "reaction": "neutral"
         }
       ]
     }

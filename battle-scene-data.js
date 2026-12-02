@@ -9,7 +9,14 @@
 
   function positionBounds(group) { return group ? groupBounds : bounds; }
 
-  function validate(bundle, { combatants, npc, world } = {}) {
+  function resolveUnit(unit, models) {
+    const model = models && Object.hasOwn(models, unit?.npcModelId) ? models[unit.npcModelId] : null;
+    if (!model) return unit;
+    return { ...unit, combatantId: model.combatantId, maxHp: model.maxHp,
+      interaction: unit.interaction === undefined ? { kind: "npc", dialogueId: model.dialogueId } : unit.interaction };
+  }
+
+  function validate(bundle, { combatants, npc, world, models } = {}) {
     if (bundle?.schemaVersion !== 1 || !Array.isArray(bundle.scenes)) return ["战斗场景清单格式无效"];
     const errors = [], ids = new Set();
     for (const scene of bundle.scenes) {
@@ -20,13 +27,24 @@
         errors.push(`${name} 缺少名称或单位列表`);
         continue;
       }
-      const unitIds = new Set(["player"]);
-      const checkUnit = (unit, enemy) => {
+      const unitIds = new Set(["player"]), modelIds = new Set();
+      const checkUnit = (entry, enemy) => {
+        if (entry?.npcModelId !== undefined) {
+          const label = `${name} / ${entry.id || "未命名单位"}`;
+          if (enemy || !validId(entry.npcModelId) || (models && !Object.hasOwn(models, entry.npcModelId))) {
+            errors.push(`${label} 引用了无效 NPC 数据模型`);
+          }
+          if (modelIds.has(entry.npcModelId)) errors.push(`${label} 重复引用 NPC 数据模型`);
+          if (entry.combatantId !== undefined || entry.maxHp !== undefined) errors.push(`${label} 的角色和最大 HP 由 NPC 数据模型提供`);
+          modelIds.add(entry.npcModelId);
+        }
+        const unit = resolveUnit(entry, models);
+        const unresolvedModel = !models && validId(entry?.npcModelId);
         const label = `${name} / ${unit?.id || "未命名单位"}`;
         if (!validId(unit?.id) || unitIds.has(unit.id) || unit.id.startsWith("groundItem")) errors.push(`${label} 的单位 ID 无效或重复`);
         unitIds.add(unit?.id);
         const config = (combatants && Object.hasOwn(combatants, unit?.combatantId)) ? combatants[unit.combatantId] : null;
-        if (!validId(unit?.combatantId) || (combatants && !config)) errors.push(`${label} 引用了未知角色`);
+        if (!unresolvedModel && (!validId(unit?.combatantId) || (combatants && !config))) errors.push(`${label} 引用了未知角色`);
         const { minX, maxX, minZ, maxZ } = positionBounds(enemy && config?.group);
         const { x, z } = unit?.position || {};
         if (!Number.isFinite(x) || !Number.isFinite(z) || x < minX || x > maxX || z < minZ || z > maxZ) errors.push(`${label} 的坐标超出场地范围`);
@@ -38,9 +56,10 @@
         if (!["ignore", "neutral", "retaliate"].includes(unit?.reaction)) errors.push(`${label} 缺少受击反应`);
         if (unit?.maxHp !== undefined && (!Number.isSafeInteger(unit.maxHp) || unit.maxHp < 1)) errors.push(`${label} 的 HP 必须是正整数`);
         if (unit?.reaction === "neutral" && config && !config.stats && !Number.isSafeInteger(unit.maxHp)) errors.push(`${label} 缺少有效 HP`);
-        if (unit?.reaction === "retaliate" && config && (!config.combatEnabled || !config.skills.length)) errors.push(`${label} 缺少战斗技能`);
+        const skillIds = models?.[unit?.npcModelId]?.skillIds;
+        if (unit?.reaction === "retaliate" && config && (!config.combatEnabled || !config.skills.length || skillIds?.length === 0)) errors.push(`${label} 缺少战斗技能`);
         const interaction = unit?.interaction;
-        if (interaction?.kind === "none") return;
+        if (interaction?.kind === "none" || (unresolvedModel && interaction === undefined)) return;
         const registry = interaction?.kind === "npc" ? npc : world;
         if (!["npc", "world"].includes(interaction?.kind) || !validId(interaction.dialogueId) || (registry && !Object.hasOwn(registry, interaction.dialogueId))) {
           errors.push(`${label} 引用了无效对话`);
@@ -60,5 +79,5 @@
     return bundle;
   }
 
-  window.BattleSceneData = Object.freeze({ load, validate, positionBounds });
+  window.BattleSceneData = Object.freeze({ load, validate, positionBounds, resolveUnit });
 })();

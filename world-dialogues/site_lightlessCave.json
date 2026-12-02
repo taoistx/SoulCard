@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "site_lightlessCave",
+  "name": "无光洞穴",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "nodes": {
+    "root": {
+      "body": "",
+      "options": []
+    }
+  },
+  "editor": {
+    "obsidian": {
+      "canvas": "剧情大纲.canvas",
+      "group": "环境节点",
+      "cardId": "eceae7ae71a46468"
+    }
+  }
+}

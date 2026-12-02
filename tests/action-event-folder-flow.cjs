@@ -6,7 +6,7 @@ const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const example = require("../action-event-editor/example.js");
-const native = require("../action-events/metal-in-mist.json");
+const native = require("../action-events/lucy-crossroads.json");
 const { serialize } = require("../action-event-editor/event-text.js");
 
 async function main() {
@@ -50,12 +50,12 @@ async function main() {
     const filenameIs = (name) => page.waitForFunction((value) => document.querySelector("#filename").textContent === value, name);
 
     await page.goto(base + "/action-event-editor/index.html");
-    await select.locator('option[value="metal-in-mist.json"]').waitFor({ state: "attached" });
+    await select.locator('option[value="lucy-crossroads.json"]').waitFor({ state: "attached" });
     assert.equal(await select.locator('option[value="manifest.json"]').count(), 0);
-    await select.selectOption("metal-in-mist.json");
-    await filenameIs("metal-in-mist.json");
-    assert.match(await input.inputValue(), /^@event metalInMist\n/u);
-    assert.match(await input.inputValue(), /\[opening\][\s\S]*伎俩\[focus\]》subject/u);
+    await select.selectOption("lucy-crossroads.json");
+    await filenameIs("lucy-crossroads.json");
+    assert.match(await input.inputValue(), /^@event lucyCrossroads\n/u);
+    assert.match(await input.inputValue(), /\[opening\][\s\S]*伎俩\[focus\]》monster/u);
     await page.getByRole("tab", { name: "当前 JSON" }).click();
     assert.deepEqual(JSON.parse(await page.locator("#jsonPreview").textContent()), native);
     assert.ok(await button("导出 JSON").isEnabled());
@@ -65,7 +65,7 @@ async function main() {
     await page.locator("#eventDirectory").fill(path.join(directory, "不存在"));
     await button("应用文件夹").click();
     await page.getByText(/事件 JSON 文件夹不存在/u).waitFor();
-    assert.equal(await select.inputValue(), "metal-in-mist.json");
+    assert.equal(await select.inputValue(), "lucy-crossroads.json");
     await page.locator("#eventDirectory").fill(directory);
     await button("应用文件夹").click();
     await folderDialog.waitFor({ state: "hidden" });
@@ -75,7 +75,7 @@ async function main() {
 
     await select.selectOption("正式事件.json");
     await filenameIs("正式事件.json");
-    await input.fill(serialize(native).replace("标题：菌雾里的金属声", "标题：已修改的标题"));
+    await input.fill(serialize(native).replace("标题：腐叶路口", "标题：已修改的标题"));
     await button("转换并应用").click();
     const [download] = await Promise.all([page.waitForEvent("download"), button("导出 JSON").click()]);
     assert.equal(download.suggestedFilename(), "正式事件.json");

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "event_overhearEddieMor",
+  "name": "偷听对话",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "editor": {
+    "textAuthoring": {
+      "nextNodeSerial": 2,
+      "syntaxVersion": 4
+    }
+  },
+  "nodes": {
+    "root": {
+      "body": "你在快要接近艾迪的棚架，却听到有什么人在和他说话的声音",
+      "optionList": "rootChoices"
+    },
+    "textNode1": {
+      "body": "陌生男子：还是那么喜欢让坠入者往山顶去啊，这对你有什么好处吗？\n让他们往我这来也是一条路嘛。\n\n只听到一阵阵水声，似乎艾迪只顾着打捞，并没有回答\n\n陌生男子：别这么冷漠嘛。你想想，这么久以来，我们都没亲眼见过教堂里有什么，而且这都多久没见过山上的人下来了。\n\n水声停止了，艾迪说到：我跟你只有交易，没别的话，你就走吧。\n\n陌生男子：嗨，好好好，你总会有想通的时候的，咱们下次见。",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "heardMorDiscussChurch",
+          "value": true
+        }
+      ],
+      "optionList": "textNode1Choices"
+    }
+  },
+  "optionLists": {
+    "rootChoices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "这条分支待补对白",
+          "id": "choice1",
+          "label": "过去加入对话"
+        },
+        {
+          "id": "choice2",
+          "label": "偷听他们说话",
+          "next": "textNode1"
+        },
+        {
+          "id": "choice3",
+          "label": "离开"
+        }
+      ]
+    },
+    "textNode1Choices": {
+      "options": [
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "画布上的后续卡片为空",
+          "id": "choice1",
+          "label": "跟踪莫尔"
+        },
+        {
+          "enabledWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "mode": "all",
+                "clauses": []
+              }
+            ]
+          },
+          "hint": "对应事件已录入，待接入世界事件跳转",
+          "id": "choice2",
+          "label": "质问艾迪"
+        },
+        {
+          "id": "choice3",
+          "label": "离开"
+        }
+      ]
+    }
+  }
+}

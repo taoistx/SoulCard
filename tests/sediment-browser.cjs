@@ -37,7 +37,8 @@ module.exports = async () => {
   async function action(card, slot) { await place(card, slot); await submit(); }
   async function seed(id, flags = {}, inventory = {}, hp = 66, day = 1) {
     await fresh(); await page.evaluate(({id, flags, inventory, hp, day}) => {
-      world.currentNodeId = id; world.exploredNodes.add(id); Object.assign(world.flags, flags); Object.assign(world.inventory, inventory); world.hp = hp; world.day = day;
+      world.currentNodeId = id; world.exploredNodes.add(id); Object.assign(world.inventory, inventory); world.hp = hp; world.day = day;
+      for (const [key, value] of Object.entries(flags)) writeWorldFlag(key, value);
       renderWorld(); triggerNodeEvent(getCurrentNode(), { arrivalPaid: true });
     }, {id, flags, inventory, hp, day});
   }

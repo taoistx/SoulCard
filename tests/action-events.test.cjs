@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Runtime = require("../action-events.js");
 const Cards = require("../card-instances.js");
-const event = JSON.parse(fs.readFileSync(require.resolve("../action-events/thomas-crossroads.json"), "utf8"));
+const event = JSON.parse(fs.readFileSync(require.resolve("../action-events/lucy-crossroads.json"), "utf8"));
 const catalog = {
   quick: { id: "quick", type: "attack", name: "短促刺击", damage: 6, cost: 1, bleed: 1 },
   heavy: { id: "heavy", type: "attack", name: "葬仪重斩", damage: 36, cost: 4 },
@@ -21,12 +21,12 @@ test("JSON validates and all directional recipes work", () => {
   assert.deepEqual(Runtime.validate(event), []);
   const { match } = fixture();
   for (const [placements, action] of [
-    [{ thomas: "card:battle_0" }, "kill_thomas"],
-    [{ thomas: "card:battle_0", monster: "card:battle_1" }, "kill_thomas_and_attack_dung"],
+    [{ lucy: "card:battle_0" }, "kill_lucy"],
+    [{ lucy: "card:battle_0", monster: "card:battle_1" }, "kill_lucy_and_attack_dung"],
     [{ monster: "card:battle_0" }, "attack_dung"],
     [{ monster: "card:battle_3" }, "observe_dung"],
     [{ field: "card:battle_3" }, "observe_dung"],
-    [{ thomas: "card:battle_4" }, "protect_thomas"],
+    [{ lucy: "card:battle_4" }, "protect_lucy"],
     [{ field: "card:battle_5", monster: "item:freshFlesh" }, "lure_dung"],
     [{ monster: "card:battle_5", field: "item:freshFlesh" }, "trap_dung"],
   ]) assert.equal(match(placements).recipe.action, action);
@@ -55,16 +55,16 @@ test("second observation forces battle; non-focus technique cannot observe or lu
   assert.equal(match({ field: "card:battle_3", monster: "item:freshFlesh" }).recipe.action, "observe_dung");
   assert.equal(match({ field: "card:battle_3", monster: "card:battle_4" }).valid, false);
   assert.equal(match({ monster: "card:battle_3", field: "card:battle_0" }).valid, false);
-  assert.equal(match({ thomas: "card:battle_4" }, "infected").valid, true);
+  assert.equal(match({ lucy: "card:battle_4" }, "infected").valid, true);
 });
 test("attack and defense override technique without consuming overridden resources", () => {
   const { match } = fixture();
   for (const [slots, action, cardCount] of [
-    [{ thomas: "card:battle_0", monster: "card:battle_1", field: "card:battle_3" }, "kill_thomas_and_attack_dung", 2],
-    [{ thomas: "card:battle_0", field: "card:battle_3" }, "kill_thomas", 1],
+    [{ lucy: "card:battle_0", monster: "card:battle_1", field: "card:battle_3" }, "kill_lucy_and_attack_dung", 2],
+    [{ lucy: "card:battle_0", field: "card:battle_3" }, "kill_lucy", 1],
     [{ monster: "card:battle_0", field: "card:battle_3" }, "attack_dung", 1],
-    [{ thomas: "card:battle_4", field: "card:battle_3", monster: "item:freshFlesh" }, "protect_thomas", 1],
-    [{ thomas: "card:battle_4", monster: "card:battle_0", field: "card:battle_5" }, "attack_dung", 1],
+    [{ lucy: "card:battle_4", field: "card:battle_3", monster: "item:freshFlesh" }, "protect_lucy", 1],
+    [{ lucy: "card:battle_4", monster: "card:battle_0", field: "card:battle_5" }, "attack_dung", 1],
   ]) {
     const result = match(slots);
     assert.equal(result.recipe.action, action);
@@ -75,9 +75,9 @@ test("attack and defense override technique without consuming overridden resourc
 test("duplicate instances, missing inventory, and unmatched combinations fail", () => {
   const { match } = fixture();
   for (const placements of [
-    {}, { field: "item:freshFlesh" }, { monster: "card:battle_0", thomas: "card:battle_0" },
+    {}, { field: "item:freshFlesh" }, { monster: "card:battle_0", lucy: "card:battle_0" },
     { field: "card:battle_5", monster: "item:missing" },
-    { field: "card:battle_5", monster: "item:freshFlesh", thomas: "item:freshFlesh" },
+    { field: "card:battle_5", monster: "item:freshFlesh", lucy: "item:freshFlesh" },
   ]) assert.equal(match(placements).valid, false);
 });
 test("ambiguous recipes are an error; conditions can reject a recipe", () => {
@@ -86,18 +86,18 @@ test("ambiguous recipes are an error; conditions can reject a recipe", () => {
   assert.equal(fixture().match({ monster: "card:battle_0" }, "opening", config).ambiguous, true);
   assert.equal(Runtime.match(event, "opening", { monster: "card:battle_0" }, fixture().resources, () => false).valid, false);
 });
-test("Thomas shares the common rule while keeping named target slots", () => {
+test("Lucy shares the common rule while keeping named target slots", () => {
   const { resources } = fixture();
   const config = structuredClone(event);
   config.stages.opening.recipes.push({
-    id: "test_trick", slots: { thomas: { kind: "card", category: "technique", excludeCardId: "focus" } },
+    id: "test_trick", slots: { lucy: { kind: "card", category: "technique", excludeCardId: "focus" } },
     result: "test action",
   });
-  const result = Runtime.match(config, "opening", { thomas: "card:battle_5", monster: "card:battle_3" }, resources);
+  const result = Runtime.match(config, "opening", { lucy: "card:battle_5", monster: "card:battle_3" }, resources);
   assert.equal(result.recipe.id, "test_trick");
   assert.deepEqual(result.chosen.map((resource) => resource.cardId), ["adjust"]);
-  assert.equal(Runtime.match(event, "opening", { monster: "card:battle_3", thomas: "card:battle_5" }, resources).valid, false);
-  assert.equal(Runtime.match(event, "opening", { thomas: "card:battle_0", monster: "card:battle_3" }, resources).recipe.action, "kill_thomas");
+  assert.equal(Runtime.match(event, "opening", { monster: "card:battle_3", lucy: "card:battle_5" }, resources).valid, false);
+  assert.equal(Runtime.match(event, "opening", { lucy: "card:battle_0", monster: "card:battle_3" }, resources).recipe.action, "kill_lucy");
   assert.equal(Runtime.match(event, "opening", { monster: "card:battle_0", field: "card:battle_3" }, resources).recipe.action, "attack_dung");
 });
 

@@ -162,3 +162,94 @@ test("unknown targets, reference cycles, mixed local choices and declarations fa
   }
   assert.equal(JSON.stringify(base), before);
 });
+
+test("folder NPC conversion groups inline choices and keeps legacy borrowed replies", async () => {
+  const source = [
+    "开场",
+    "》进入旧回复",
+    "    保留这段回复",
+    "    @root",
+    "》进入终点",
+    "    这段回复没有普通选项",
+    "》离开",
+  ].join("\n");
+  const result = await Text.compile(source, base, {}, { groupOptions: true });
+  assert.ok(result.dialogue, JSON.stringify(result.diagnostics));
+  const d = result.dialogue;
+  assert.equal(d.nodes.root.optionList, "rootChoices");
+  const [borrowed, terminal] = d.optionLists.rootChoices.options.map((option) => d.nodes[option.next]);
+  assert.equal(borrowed.body, "保留这段回复");
+  assert.equal(borrowed.optionList, "rootChoices");
+  assert.equal(terminal.optionList, undefined);
+  assert.ok(Object.values(d.nodes).every((node) => !Object.hasOwn(node, "options")));
+  assert.match(result.text, /保留这段回复\n    @rootChoices/u);
+  assert.deepEqual(result.diagnostics.map(({ line, column }) => [line, column]), [[6, 5]]);
+  const config = Text.split(Text.serialize(d)).config;
+  assert.deepEqual((await Text.compile(Text.combine(result.text, config), d)).dialogue, d);
+});
+
+test("shop, stance and ordered resource effects survive a typed text round trip", async () => {
+  const typed = structuredClone(base);
+  delete typed.nodes.root.options;
+  typed.optionLists = {};
+  const source = [
+    "开场", "+flag:metNpc", "》交易（-item:新鲜血肉）（+card:割裂时序）", "    @shop eddie",
+    "》和解（+谈妥）", "@attitude friendly", "    -flag:metNpc", "    +item:rottenFlesh",
+    "    -card:quick", "@root", "》恢复中立", "@attitude neutral", "》宣战", "@attitude hostile",
+  ].join("\n");
+  const result = await Text.compile(source, typed);
+  assert.ok(result.dialogue, JSON.stringify(result.diagnostics));
+  const { dialogue } = result;
+  const [shop, reconcile, neutral, hostile] = Runtime.getNodeOptions(dialogue, dialogue.nodes.root);
+  assert.equal(shop.shopId, "eddie");
+  assert.deepEqual(shop.effects, [{ type: "removeItem", itemId: "freshFlesh", amount: 1 }, { type: "addCard", cardId: "delay", amount: 1 }]);
+  assert.equal(reconcile.stance, "friendly");
+  assert.equal(reconcile.next, "root");
+  assert.equal(neutral.stance, "neutral");
+  assert.equal(hostile.stance, "hostile");
+  assert.deepEqual(reconcile.effects, [
+    { type: "setFlag", key: result.registry["谈妥"], value: true },
+    { type: "removeFlag", key: "metNpc" },
+    { type: "addItem", itemId: "rottenFlesh", amount: 1 },
+    { type: "removeCard", cardId: "quick", amount: 1 },
+  ]);
+
+  const flags = {}, cards = { quick: 0 }, inventory = { freshFlesh: 1 };
+  const context = {
+    setFlag: (id, value) => { flags[id] = value; }, removeFlag: (id) => { delete flags[id]; },
+    hasCard: (id, amount) => cards[id] >= amount, removeCard: (id, amount) => { cards[id] -= amount; },
+    addCard: (id, amount) => { cards[id] = (cards[id] || 0) + amount; },
+    hasItem: (id, amount) => inventory[id] >= amount, removeItem: (id, amount) => { inventory[id] -= amount; },
+    addItem: (id, amount) => { inventory[id] = (inventory[id] || 0) + amount; },
+  };
+  assert.equal(Runtime.applyEffects(dialogue.nodes.root.effects, context), true);
+  assert.equal(Runtime.applyEffects(reconcile.effects, context), false);
+  assert.deepEqual(flags, { metNpc: true });
+  assert.deepEqual(inventory, { freshFlesh: 1 });
+  cards.quick = 1;
+  assert.equal(Runtime.applyEffects(reconcile.effects, context), true);
+  assert.equal(Object.hasOwn(flags, "metNpc"), false);
+  assert.equal(cards.quick, 0);
+  assert.equal(Runtime.applyEffects(shop.effects, context), true);
+  assert.equal(cards.delay, 1);
+  assert.equal(inventory.freshFlesh, 0);
+
+  const encoded = Text.serialize(dialogue);
+  assert.match(Text.split(encoded).text, /@shop eddie/);
+  assert.match(Text.split(encoded).text, /@attitude friendly/);
+  assert.deepEqual((await Text.compile(encoded, dialogue)).dialogue, dialogue);
+});
+
+test("invalid option commands and resource names report their source line", async () => {
+  for (const [source, message] of [
+    ["@shop eddie\n@root", /商店.*后续对白/u],
+    ["    @attitude angry", /立场/u],
+    ["    +card:不存在的卡牌", /未知卡牌/u],
+    ["    -item:", /缺少名称/u],
+  ]) {
+    const result = await Text.compile(`开场\n》试一下\n${source}`, base);
+    assert.equal(result.dialogue, null);
+    assert.equal(result.diagnostics[0].line, 3);
+    assert.match(result.diagnostics[0].message, message);
+  }
+});
