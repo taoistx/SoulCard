@@ -62,7 +62,7 @@ const assert = require("node:assert/strict");
     for (const name of ["index.html", "events.html"]) {
       await page.goto(new URL("/node-editor/" + name, origin).href);
       assert.equal(await page.locator("header nav a").count(), 2);
-      assert.equal(await page.locator('a[href*="battle-scene-editor"], a[href*="npc-editor"], a[href*="action-event-editor"]').count(), 0);
+      assert.equal(await page.locator('a[href*="battle-scene-editor"], a[href*="npc-editor"]').count(), 0);
     }
 
     await page.locator("#eventSetList button").filter({ hasText: "eddieMeeting" }).click();

@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const Runtime = require("../action-events.js");
 const Npcs = require("../npc-dialogues.js");
 const root = path.join(__dirname, "..");
 const json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
@@ -43,13 +42,7 @@ test("current map nodes lead to the registered campsite, crossroads, humus field
   assert.equal(json(`battle-data/${json("battle-data/manifest.json").combatants[swarm.enemyId]}`).group.unitCount, 6);
 });
 
-test("all action and NPC files validate, including the explicit new actions", () => {
-  const manifest = json("action-events/manifest.json");
-  for (const [id, file] of Object.entries(manifest.events)) {
-    const event = json(`action-events/${file}`);
-    assert.equal(event.id, id);
-    assert.deepEqual(Runtime.validate(event), [], id);
-  }
+test("all NPC dialogues validate, including the explicit NPC actions", () => {
   for (const file of Object.values(json("npc-dialogues/manifest.json").dialogues)) {
     const script = json(`npc-dialogues/${decodeURIComponent(file)}`);
     const checked = Npcs.validateDialogue(script);
@@ -76,11 +69,7 @@ test("potion removed from runtime, registries, editor and all NPC content", () =
   for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(root, file), "utf8"), /healingPotion|止血瓶|止血剂/, file);
 });
 
-test("only the crossroads recipes are registered and retired dialogue files are excluded", () => {
-  const manifest = json("action-events/manifest.json");
-  assert.deepEqual(manifest.events, { lucyCrossroads: "lucy-crossroads.json" });
-  const event = json(`action-events/${manifest.events.lucyCrossroads}`);
-  assert.equal(event.enemyId, "dungling");
+test("retired dialogue files are excluded from the world manifest", () => {
   const { dialogues } = json("world-dialogues/manifest.json");
   for (const name of fs.readdirSync(path.join(root, "world-dialogues/archive"))) {
     if (!name.endsWith(".json")) continue;

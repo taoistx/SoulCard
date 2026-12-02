@@ -4,29 +4,7 @@
   "id": "site_node",
   "name": "腐叶路口",
   "start": {
-    "default": "root",
-    "rules": [
-      {
-        "when": {
-          "mode": "all",
-          "clauses": [
-            {
-              "source": "flag",
-              "key": "lucyRescue",
-              "operator": "eq",
-              "value": "unresolved"
-            },
-            {
-              "source": "flag",
-              "key": "lucyKilled",
-              "operator": "ne",
-              "value": true
-            }
-          ]
-        },
-        "node": "unresolved"
-      }
-    ]
+    "default": "root"
   },
   "nodes": {
     "battle_intro": {
@@ -225,11 +203,6 @@
       ],
       "kicker": "地点 · 沉积山",
       "title": "腐叶路口"
-    },
-    "unresolved": {
-      "body": "lucy还在断堤边挣扎。",
-      "options": [],
-      "onEnter": "open_lucyCrossroads"
     }
   },
   "entryNodes": ["battle_intro"]

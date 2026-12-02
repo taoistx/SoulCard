@@ -21,15 +21,12 @@ class NoCacheHandler(DialogueEditorHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-open", action="store_true")
-    parser.add_argument("--action-editor", action="store_true", help="Start on the action event text editor")
     args = parser.parse_args()
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), NoCacheHandler)
     host, port = server.server_address
-    page = "action-event-editor/index.html" if args.action_editor else "index.html"
-    url = f"http://{host}:{port}/{page}?launch={int(time.time())}"
-    label = "Action event editor" if args.action_editor else "Demo server"
-    print(f"{label}: {url}", flush=True)
+    url = f"http://{host}:{port}/index.html?launch={int(time.time())}"
+    print(f"Demo server: {url}", flush=True)
     print("Close this window to stop the server.", flush=True)
     if not args.no_open:
         webbrowser.open(url)

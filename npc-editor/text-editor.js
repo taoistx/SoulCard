@@ -147,7 +147,6 @@ async function initializeTextEditor() {
       if (documentKey(result.dialogue) !== currentId) throw new Error("文本模式不能修改对话类型或 ID，请使用对话与入口设置。");
       // Preserve externally used entry nodes even if they have no inbound edge.
       const entries = new Set(current().entryNodes || []);
-      if (current().kind === "world") for (const event of window.ActionEventData.list()) for (const stage of Object.values(event.stages)) for (const recipe of stage.recipes) if (recipe.resultDialogueId === current().id && recipe.resultNodeId) entries.add(recipe.resultNodeId);
       for (const id of entries) if (!result.dialogue.nodes[id]) throw new Error(`不能删除仍被外部引用的入口节点：${id}`);
     }
     return result;

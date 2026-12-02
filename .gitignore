@@ -12,6 +12,6 @@ assets/battle-units/*
 *.rar
 /ArtSketch
 /.npc-editor-settings.json
-/.action-event-editor-settings.json
 __pycache__/
 /world-dialogues/archive
+/tests

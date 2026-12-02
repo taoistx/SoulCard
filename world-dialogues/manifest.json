@@ -6,7 +6,6 @@
     "event_lucySurvived": "../npc-dialogues/event_lucySurvived.json",
     "event_overhearEddieMor": "../npc-dialogues/event_overhearEddieMor.json",
     "event_questionEddie": "../npc-dialogues/event_questionEddie.json",
-    "event_lucyCrossroads": "event_lucyCrossroads.json",
     "site_caveSanctuary": "site_caveSanctuary.json",
     "site_circularMountainFortress": "site_circularMountainFortress.json",
     "site_disusedPipe": "site_disusedPipe.json",
@@ -20,7 +19,6 @@
     "site_stoneMountainRoad": "site_stoneMountainRoad.json",
     "start": "start.json",
     "ending_battle": "runtime/ending_battle.json",
-    "ending_death": "runtime/ending_death.json",
     "ending_dung": "runtime/ending_dung.json",
     "site_node": "runtime/site_node.json",
     "world_status": "runtime/world_status.json"

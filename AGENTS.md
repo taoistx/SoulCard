@@ -39,7 +39,6 @@
 | 事件集 | `/node-editor/events.html` 编辑地点事件入口、条件与权重，保存到 `world-events.js`。 | [事件集编辑器](node-editor/编辑器结构与约定.md#事件集编辑器) |
 | 战斗场景 | 双击 `battle-scene-editor/启动战斗场景编辑器.cmd`，在 3D 中摆放角色、配置受击反应与对话，保存到 `battle-scenes/scenes.json`。节点通过 `battleSceneId` 引用。 | [节点引用约定](node-editor/编辑器结构与约定.md#地图节点编辑器) |
 | 剧情 | `/npc-editor/index.html` 用节点图、文本和状态沙盒编辑 NPC 与世界对话，可写回配置目录。 | [剧情编辑器](npc-editor/编辑器结构与约定.md) |
-| 行动事件文本 | `/action-event-editor/index.html` 转换游戏行动配方，或模拟沙盒分支，通过浏览器下载导出文件。 | [行动事件文本编辑器](action-event-editor/编辑器结构与约定.md) |
 
 ## 维护位置
 
@@ -48,7 +47,6 @@
 | 界面 | `index.html` 管理结构与脚本加载，`styles.css` 管理游戏界面样式。 |
 | 地图和事件集 | `world-map.js` 保存节点、揭示边和地图布局，`world-events.js` 保存事件集及其入口，`node-editor/` 提供编辑页面和本地保存接口。 |
 | 世界流程 | `world.js` 管理 World State、地图移动、背包、装备、献祭、长休、NPC 交互和战斗桥接，`world-v06.js` 管理当前切片的地点行为、通行代价、人物日程与结局，`world-shop.js` 管理艾迪商店交互。 |
-| 行动事件 | `action-events.js` 匹配槽位与配方，`action-event-panel.js` 渲染行动面板，`action-events/manifest.json` 登记事件。资源检查、扣除和特殊动作由 World 执行。 |
 | 对话运行与接入 | `npc-dialogues.js` 提供共享校验、条件求值与运行时解释。NPC 与世界对话分别由 `npc-dialogue-loader.js`、`world-dialogue-loader.js` 按各自清单加载，世界具名动作通过 `world-dialogue-catalog.js` 和 `world-dialogue-bridge.js` 接入。 |
 | 战斗 | `game.js` 提供 `BattleBridge`，`deck-config.js` 管理卡牌和牌组，`card-instances.js` 管理副本与疲劳，`group-combat.js` 管理群体战斗，`battle-stage.js` 管理场景。战斗角色由 `battle-data-loader.js` 按 `battle-data/manifest.json` 加载。 |
 
@@ -56,9 +54,8 @@
 
 - World 只能通过 `BattleBridge.startBattle(enemyId, context)` 请求战斗，并处理 `Win / Lose / Escape`。World 与 NPC 代码不得直接修改战斗内部对象。简单世界后果使用 `getFlag(key)` 和 `setFlag(key, value)`。
 - 修改 NPC 时编辑其在 `npc-dialogues/` 下的独立 JSON。项目服务依据目录中的对话文件生成清单，绑定引用使用文件内的 `id`。涉及战斗的角色须在 `battle-data/` 提供已登记的配置。
-- 地点、行动结果和结局使用 `kind: "world"`，项目服务会索引 `npc-dialogues/` 和 `world-dialogues/` 中的世界对话。常用 ID 前缀为 `site_`、`event_`、`ending_`。新增对话通过事件集、行动配方或 World 调用点接入。
+- 地点、行动结果和结局使用 `kind: "world"`，项目服务会索引 `npc-dialogues/` 和 `world-dialogues/` 中的世界对话。常用 ID 前缀为 `site_`、`event_`、`ending_`。新增对话通过事件集或 World 调用点接入。
 - 对话以 `start.default` 和 `start.rules` 选择入口，选项的 `next` 指向本树节点。旧配置在节点内声明 `options`，也可用顶层 `optionLists` 与节点的 `optionList` 引用共享选项组。每份 JSON 使用其中一种结构。Flag 与物品变化使用通用 `effects`，特殊行为引用明确登记的具名动作。
-- 行动事件的阶段说明、槽位和配方放在 `action-events/`。由世界对话展示的结果用 `resultDialogueId` 和 `resultNodeId` 引用正文。新增事件须登记清单，再由事件集或现有具名地点入口引用。
 - 剧情编辑器写回项目目录后，刷新游戏或事件集编辑器会重建对话清单。修改对话 ID 或入口节点 ID 后，需同步更新外部引用。目录级中文 Flag 映射见该目录的 `flag-mappings.json`。字段细则见 [对话树 JSON 结构说明](npc-editor/对话树JSON结构说明.md)。
 
 ## 修改原则
@@ -79,7 +76,7 @@ node --check world.js
 node --check npc-dialogues.js
 node --check npc-dialogue-loader.js
 node --check npc-editor/editor.js
-Get-ChildItem -Path npc-dialogues,world-dialogues,action-events,battle-data -Recurse -Filter *.json |
+Get-ChildItem -Path npc-dialogues,world-dialogues,battle-data -Recurse -Filter *.json |
   ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop | Out-Null }
 git diff --check
 ```

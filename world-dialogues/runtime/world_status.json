@@ -15,25 +15,7 @@
       "kicker": "节点 · 今日结果"
     },
     "resolved": {
-      "body": {
-        "default": "这里的主要事件已经解决，节点仍可作为通路使用。",
-        "variants": [
-          {
-            "when": {
-              "mode": "all",
-              "clauses": [
-                {
-                  "source": "flag",
-                  "key": "dialogueInfectedCorpse",
-                  "operator": "eq",
-                  "value": true
-                }
-              ]
-            },
-            "text": "lucy感染孢子的尸体仍留在路口。粪怪已经不在这里，节点可以继续通行。"
-          }
-        ]
-      },
+      "body": "这里的主要事件已经解决，节点仍可作为通路使用。",
       "options": [],
       "title": "{{nodeLabel}}",
       "kicker": "节点 · 已解决"

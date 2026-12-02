@@ -18,7 +18,7 @@ function isWorldShopOpen() { return activeWorldShop !== null; }
 
 function canAccessWorldShop(shopId) {
   const shop = Object.hasOwn(WORLD_SHOPS, shopId) ? WORLD_SHOPS[shopId] : null;
-  return Boolean(shop && (isWorldActive() || activeWorldScene) && world.hp > 0 && !activeActionEvent
+  return Boolean(shop && (isWorldActive() || activeWorldScene) && world.hp > 0
     && !getFlag("becameDung") && !getFlag(`${shop.npcId}Killed`) && world.currentNodeId === shop.nodeId);
 }
 
@@ -66,7 +66,6 @@ function openWorldShop(shopId) {
   if (!canAccessWorldShop(shopId)) return false;
   elsWorld.modal.classList.add("hidden");
   elsWorld.characterPanel.classList.add("hidden");
-  window.ActionEventPanel.close();
   activeWorldShop = shopId;
   selectedShopOffer = WORLD_SHOPS[shopId].offers[0].id;
   interactionLocked = true;

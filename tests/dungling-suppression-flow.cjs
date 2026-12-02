@@ -61,7 +61,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
   async function enterCrossroads(boost = false) {
     await seed("crossroads", {}, { freshFlesh: 3 });
     await page.evaluate((boost) => { Math.random = () => .999; world.knowledge.dungLore = boost; }, boost);
-    await page.click(".action-event-intervene");
+    await button("进入战斗").click();
     await page.waitForFunction(() => state.active);
   }
   async function exit() {

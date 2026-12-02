@@ -5,11 +5,6 @@ function isCrossroadsSite(node) {
   return entries?.length === 1 && entries[0].kind === "dialogue" && entries[0].dialogueId === "site_node";
 }
 
-function showActionDeath(recipe) {
-  world.hp = 0; activeActionEvent = null; window.ActionEventPanel.close(); renderWorld();
-  showWorldDialogue("ending_death", "root", { deathReason: actionResultText(recipe) });
-}
-
 function crossroadsMonsterPresent() {
   const scene = world.eventStates.lucyCrossroads?.scene;
   if (scene) return scene.opponent.hp !== 0;
@@ -87,23 +82,12 @@ function settleCrossroads(progress, scene) {
   }
 }
 
-async function enterCrossroadsBattle(progress, prepaid, openingAction = null) {
+async function enterCrossroadsBattle(progress, prepaid) {
   if (progress.entering || progress.scene?.opponent.hp === 0) return;
   progress.entering = true;
-  window.ActionEventPanel.close();
-  activeActionEvent = null;
   elsWorld.modal.classList.add("hidden");
   try {
     const encounter = crossroadsEncounter(progress);
-    const openingStrike = ["attack_dung", "kill_lucy_and_attack_dung"].includes(openingAction);
-    if (openingStrike) {
-      encounter.opponent.stance = "hostile";
-      if (encounter.opponent.suppression) encounter.opponent.suppression.pendingPlayerAggro = true;
-      else encounter.opponent.targetId = "player";
-    }
-    if (openingAction === "protect_lucy") {
-      Object.assign(encounter.participants[0], { stance: "friendly", block: 12 });
-    }
     const result = await runBattle("dungling", "crossroadsMonster", {
       prepaid, encounter,
       onResult: (battle) => settleCrossroads(progress, battle.scene),
@@ -123,125 +107,12 @@ async function enterCrossroadsBattle(progress, prepaid, openingAction = null) {
 
 function showCrossroadsSite(node, arrivalPaid = false) {
   if (!crossroadsMonsterPresent()) return showWorldDialogue("site_node", "root", { location: node });
-  const progress = world.eventStates.lucyCrossroads;
-  if (!progress?.scene && getFlag("lucyRescue") === "unresolved" && !getFlag("lucyKilled")) {
-    return showWorldDialogue("site_node", null, { location: node, arrivalPaid });
+  const progress = world.eventStates.lucyCrossroads ||= { nodeId: node.id, resolved: false };
+  progress.prepaid = Boolean(progress.prepaid || arrivalPaid);
+  if (!progress.scene && getFlag("lucyRescue") === "unresolved" && !getFlag("lucyKilled")) {
+    return showWorldDialogue("site_node", "battle_intro", { location: node });
   }
-  const encounter = progress || (world.eventStates.lucyCrossroads = { nodeId: node.id, resolved: false });
-  return enterCrossroadsBattle(encounter, encounter.prepaid || arrivalPaid);
-}
-
-function openCrossroadsEvent(node, prepaid = false) {
-  const eventId = "lucyCrossroads", event = window.ActionEventData.get(eventId);
-  if (!event || world.hp <= 0) return;
-  const progress = world.eventStates[eventId] ||= { nodeId: node.id, stage: event.start, resolved: false };
-  progress.prepaid = Boolean(progress.prepaid || prepaid);
-  activeActionEvent = { eventId, nodeId: node.id, submitting: false };
-  interactionLocked = true;
-  elsWorld.modal.classList.add("hidden");
-  window.ActionEventPanel.open({ event, stage: progress.stage, owned: eventResources(), lethalHpCost: true,
-    match: (placements) => {
-      const match = window.ActionEventRuntime.match(event, progress.stage, placements, eventResources(), evaluateWorldCondition);
-      if (!match.valid) return match;
-      const cost = (match.recipe.staminaCost || 0) + (crossroadsStartsBattle(match.recipe.action) && !progress.prepaid ? 1 : 0);
-      return canSpendStamina(cost)
-        ? { ...match, recipe: { ...match.recipe, staminaCost: cost } }
-        : { valid: false, reason: `额外体力不足（需要${cost}点）；没有消耗任何资源。` };
-    },
-    submit: submitCrossroadsAction,
-    intervene: () => enterCrossroadsBattle(progress, progress.prepaid),
-    leave: closeActionEvent,
-  });
-}
-
-function closeActionEvent() {
-  if (activeActionEvent?.submitting) return false;
-  if (activeActionEvent) world.eventStates[activeActionEvent.eventId].prepaid = false;
-  activeActionEvent = null;
-  interactionLocked = false;
-  window.ActionEventPanel.close(); renderWorld();
-  return true;
-}
-
-async function submitCrossroadsAction(placements) {
-  const eventId = "lucyCrossroads";
-  if (!activeActionEvent || activeActionEvent.eventId !== eventId || activeActionEvent.submitting) return;
-  const event = window.ActionEventData.get(eventId), progress = world.eventStates[eventId];
-  const match = window.ActionEventRuntime.match(event, progress.stage, placements, eventResources(), evaluateWorldCondition);
-  if (!match.valid) throw new Error(match.reason || "资源或组合已失效");
-  return commitCrossroadsAction(match.recipe, match.chosen);
-}
-
-function crossroadsStartsBattle(action) {
-  return ["kill_lucy", "kill_lucy_and_attack_dung", "attack_dung", "observe_infected", "protect_lucy"].includes(action);
-}
-
-async function commitCrossroadsAction(recipe, chosen) {
-  const eventId = "lucyCrossroads";
-  const progress = world.eventStates[eventId];
-  if (!activeActionEvent || activeActionEvent.eventId !== eventId || activeActionEvent.submitting || !progress || world.hp <= 0) return false;
-  const startsBattle = crossroadsStartsBattle(recipe.action);
-  const staminaCost = recipe.staminaCost || 0;
-  if (!canSpendStamina(staminaCost + (startsBattle && !progress.prepaid ? 1 : 0))) throw new Error("体力不足，本次行动未执行。");
-  const removals = new Map();
-  chosen.filter((r) => r.kind === "item").forEach((r) => removals.set(r.id, (removals.get(r.id) || 0) + 1));
-  for (const effect of recipe.effects || []) if (effect.type === "removeItem") removals.set(effect.itemId, (removals.get(effect.itemId) || 0) + (effect.amount || 1));
-  if ([...removals].some(([id, count]) => !hasItem(id, count))) throw new Error("物品不足，本次行动未执行。");
-  const snapshot = structuredClone(world);
-  activeActionEvent.submitting = true;
-  try {
-    for (const r of chosen) {
-      if (r.kind === "card") {
-        const card = world.deck.find((c) => c.instanceId === r.instanceId);
-        if (!card) throw new Error("卡牌副本已失效");
-        card.fatigue++;
-      } else if (r.kind === "item" && !removeItem(r.id)) throw new Error("物品不足");
-    }
-    if (!applyDialogueEffects(recipe.effects || [])) throw new Error("后果所需资源不足");
-    world.stamina -= staminaCost;
-    world.hp = Math.max(0, world.hp - (recipe.hpCost || 0));
-    if (recipe.next) progress.stage = recipe.next;
-    progress.outcome = recipe.action;
-    rememberActionResult(progress, recipe);
-    applyCrossroadsAction(recipe.action, progress);
-    if (world.hp <= 0) { showActionDeath(recipe); return true; }
-    window.ActionEventPanel.close();
-    if (startsBattle) {
-      const result = await enterCrossroadsBattle(progress, progress.prepaid, recipe.action);
-      if (!result) throw new Error("战斗未能开始，本次行动已撤销。");
-      return true;
-    }
-  } catch (error) {
-    world = snapshot;
-    activeActionEvent = { eventId, nodeId: progress.nodeId, submitting: false };
-    showWorldModal({ title: "行动未完成", bodyText: error.message, allowClose: false,
-      options: [{ label: "返回行动选择", action: () => openCrossroadsEvent(NODE_BY_ID.get(progress.nodeId), snapshot.eventStates[eventId].prepaid) }] });
-    return false;
-  }
-  activeActionEvent = null; interactionLocked = false; renderWorld();
-  showActionResult(recipe, { kicker: "行动结果", title: window.ActionEventData.get(eventId).name,
-    allowClose: true, options: [{ label: "继续", action: () => {
-      if (getFlag("lucyRescue") === "rescued" && !getFlag("lucyKilled")) return showNpcDialogue("lucy");
-      showCrossroadsSite(getCurrentNode());
-    } }] }, { eventId });
-  return true;
-}
-
-function v06ResolveLucy(outcome) {
-  const lucy = world.npcs.lucy;
-  lucy.flags.rescue = lucy.flags.killed ? "dead" : outcome;
-  world.eventStates.lucyCrossroads.resolved = !crossroadsMonsterPresent();
-  lucy.flags.stayed = !lucy.flags.killed;
-}
-
-function recordLucyInfection() {
-  const lucy = world.npcs.lucy;
-  lucy.flags.infected = true;
-  lucy.flags.wound = "minor";
-  setNpcHp(lucy, Math.min(lucy.hp, lucy.maxHp / 2), "observe_dung");
-  if (!lucy.cardInstances.some((card) => card.cardId === "humusSpore")) {
-    lucy.cardInstances.push({ instanceId: "lucy_observed_spore", cardId: "humusSpore", fatigue: 0 });
-  }
+  return enterCrossroadsBattle(progress, progress.prepaid);
 }
 
 function markLucyKilled(source) {
@@ -265,23 +136,6 @@ function commitLucyBattle(actor) {
   else if (lucy.hp !== previousHp) {
     if (lucy.hp === lucy.maxHp && ["minor", "serious"].includes(lucy.flags.wound)) lucy.flags.wound = "none";
     if (lucy.hp < lucy.maxHp && ["none", "treated"].includes(lucy.flags.wound)) lucy.flags.wound = "minor";
-  }
-}
-
-function applyCrossroadsAction(action, progress) {
-  switch (action) {
-    case "observe_dung": recordLucyInfection(); world.knowledge.dungLore = true; setFlag("knowsDungLore", true); break;
-    case "kill_lucy": case "kill_lucy_and_attack_dung": case "observe_infected":
-      markLucyKilled(action);
-      if (action === "observe_infected") world.npcs.lucy.flags.infectedCorpse = true;
-      break;
-    case "attack_dung": case "protect_lucy": break;
-    case "lure_dung": case "trap_dung":
-      // The authored distraction rescues Lucy. The same monster is still at this site.
-      progress.scene = { node: 1, opponent: { pacified: true }, participants: [] };
-      v06ResolveLucy("rescued");
-      break;
-    default: throw new Error(`未登记切片动作：${action}`);
   }
 }
 

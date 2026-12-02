@@ -12,7 +12,6 @@ module.exports = async () => {
     await page.click("#startButton");
   }
   async function dismiss() {
-    if (await page.locator("#actionEventPanel").isVisible()) await page.locator(".action-event-leave").click();
     if (await page.locator("#worldModal").isVisible()) await button(/离开.*返回地图/).click();
   }
   async function move(id) {
@@ -25,16 +24,6 @@ module.exports = async () => {
   }
   async function inspect() { await dismiss(); await page.keyboard.press("e"); }
   async function rest() { await dismiss(); await page.click("#longRestButton"); await button(/长休到次日/).click(); await dismiss(); }
-  async function place(card, slot) {
-    const instance = await page.evaluate((id) => world.deck.find((c) => c.cardId === id).instanceId, card);
-    await page.locator('[data-tab="card"]').click();
-    await page.locator(`[data-resource="card:${instance}"]`).click(); await page.locator(`[data-slot="${slot}"]`).click();
-  }
-  async function resource(kind, id, slot) {
-    await page.locator(`[data-tab="${kind}"]`).click(); await page.locator(`[data-resource="${kind}:${id}"]`).click(); await page.locator(`[data-slot="${slot}"]`).click();
-  }
-  async function submit() { await page.locator(".action-event-submit").click(); await button("继续").click(); }
-  async function action(card, slot) { await place(card, slot); await submit(); }
   async function seed(id, flags = {}, inventory = {}, hp = 66, day = 1) {
     await fresh(); await page.evaluate(({id, flags, inventory, hp, day}) => {
       world.currentNodeId = id; world.exploredNodes.add(id); Object.assign(world.inventory, inventory); world.hp = hp; world.day = day;
@@ -50,5 +39,5 @@ module.exports = async () => {
     await page.waitForSelector("#endOverlay.visible"); await page.click("#restartButton");
     await page.waitForFunction(() => !pendingBattleResolve);
   }
-  return { browser, page, errors, snapshot, button, fresh, dismiss, move, inspect, rest, place, resource, submit, action, seed, finishBattle };
+  return { browser, page, errors, snapshot, button, fresh, dismiss, move, inspect, rest, seed, finishBattle };
 };

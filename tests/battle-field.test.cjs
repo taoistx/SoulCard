@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const Field = require("../battle-field.js");
+const Cards = require("../card-instances.js");
 
 function roster(participants = []) {
   return Field.initialize({ hp: 66, maxHp: 66 }, { hp: 78, maxHp: 78, intents: [{ countdown: 2 }] },
@@ -73,4 +74,40 @@ test("a hit can bypass tolerance without consuming it or changing cached damage"
   assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage, monster.block], [67, 8, 3, 0]);
   assert.equal(Field.hit(monster, 7), 0);
   assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage], [67, 1, 10]);
+});
+
+const catalog = {
+  quick: { id: "quick", type: "attack", name: "短促刺击", damage: 6, cost: 1, bleed: 1 },
+  heavy: { id: "heavy", type: "attack", name: "葬仪重斩", damage: 36, cost: 4 },
+  focus: { id: "focus", type: "technique", name: "观察", immediate: true, focus: .5, cost: 1 },
+  adjust: { id: "adjust", type: "technique", name: "调整", draw: 2, cost: 1 },
+  guard: { id: "guard", type: "defense", name: "灰钢架势", block: 12, cost: 1 },
+};
+
+test("fatigue removes all original effects and retains physical identity", () => {
+  for (const cardId of Object.keys(catalog)) {
+    const instance = { instanceId: "a", cardId, fatigue: 2 };
+    const card = Cards.describe(instance, catalog);
+    assert.equal(card.instance, instance);
+    assert.equal(card.cost, 1);
+    assert.equal(card.type, "fatigue");
+    for (const effect of ["damage", "block", "focus", "draw", "discardCost", "immediate", "bleed"]) assert.equal(card[effect], undefined);
+    instance.fatigue = 0;
+    assert.equal(Cards.describe(instance, catalog).type, catalog[cardId].type);
+  }
+});
+test("battle copies preserve world state and reject duplicate identities", () => {
+  const deck = Cards.copyDeck(["quick", "quick", "heavy", "focus", "guard", "adjust"], catalog);
+  deck[0].fatigue = 3;
+  const copy = Cards.copyDeck(deck, catalog);
+  copy[0].fatigue--;
+  assert.equal(deck[0].fatigue, 3);
+  assert.equal(copy[0].fatigue, 2);
+  assert.throws(() => Cards.copyDeck([deck[0], deck[0]], catalog), /重复/);
+});
+test("knowledge damage rounds at the damage boundary", () => {
+  assert.equal(Cards.damageWithKnowledge(6, 1.15), 7);
+  assert.equal(Cards.damageWithKnowledge(3, 1.15), 4);
+  assert.equal(Cards.damageWithKnowledge(36, 1.15), 42);
+  assert.equal(Cards.damageWithKnowledge(0, 1.15), 0);
 });

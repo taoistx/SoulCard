@@ -6,7 +6,6 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 let DIALOGUES = {};
 const KIND_NAMES = { scene: "战斗场景", dialogue: "世界对话", npc: "NPC 对话", battle: "战斗" };
-const LEGACY_KIND_NAMES = { action: "旧版行动事件" };
 const els = {
   app: $("#eventEditorApp"), setList: $("#eventSetList"), entryList: $("#eventEntryList"), setTitle: $("#setTitle"), inspector: $("#inspector"), inspectorKind: $("#inspectorKind"),
   selectionStatus: $("#selectionStatus"), feedback: $("#feedback"), dirty: $("#dirtyState"), create: $("#newSetButton"), duplicate: $("#duplicateSetButton"), remove: $("#deleteSetButton"),
@@ -72,7 +71,7 @@ function renderEntries() {
     const percent = eligibleTotal > 0 ? entry.weight / eligibleTotal * 100 : 0;
     const card = h("button", `event-entry-card${selectedEntryIndex === index ? " active" : ""}`); card.type = "button";
     const heading = h("span", "event-entry-heading");
-    const kind = KIND_NAMES[entry.kind] || LEGACY_KIND_NAMES[entry.kind] || entry.kind;
+    const kind = KIND_NAMES[entry.kind] || entry.kind;
     heading.append(h("strong", "", entry.id), h("small", "", entry.kind === "scene" && entry.battleSceneId ? `${kind} · ${entry.battleSceneId}` : kind));
     const chance = h("span", "event-entry-chance", `${percent.toFixed(percent === 100 ? 0 : 1)}%`);
     const bar = h("i", "event-weight-bar"); bar.style.width = `${percent}%`;
@@ -106,17 +105,9 @@ function renderEntryInspector() {
   els.inspectorKind.textContent = "事件元素"; els.inspector.appendChild(h("h3", "", entry.id));
   const fields = h("div", "field-grid");
   fields.append(makeInput("元素 ID", entry.id, (value) => mutate(() => { if (!ID_PATTERN.test(value) || currentSet().entries.some((item, index) => index !== selectedEntryIndex && item.id === value)) return showFeedback("元素 ID 无效或重复", true); entry.id = value; })), makeInput("权重", entry.weight, (value) => mutate(() => { entry.weight = Math.max(1, value || 1); }), { type: "number" }));
-  const choices = Object.entries(KIND_NAMES);
-  const legacyKind = LEGACY_KIND_NAMES[entry.kind];
-  if (legacyKind) choices.unshift([entry.kind, legacyKind]);
-  const typeField = makeSelect("类型", entry.kind, choices, (value) => mutate(() => {
+  fields.appendChild(makeSelect("类型", entry.kind, Object.entries(KIND_NAMES), (value) => mutate(() => {
     currentSet().entries[selectedEntryIndex] = makeEntry(value, entry.id, entry.weight, entry.when);
-  }), { wide: true });
-  if (legacyKind) {
-    typeField.querySelector("option").disabled = true;
-    fields.appendChild(h("p", "subtle wide", `${legacyKind} · ${entry.actionEventId}`));
-  }
-  fields.appendChild(typeField);
+  }), { wide: true }));
   if (entry.kind === "scene") {
     const sceneChoices = [["", "请选择已保存的场景"], ...battleScenes.map(({ id, name }) => [id, `${name} · ${id}`])];
     if (entry.battleSceneId && !battleScenes.some(({ id }) => id === entry.battleSceneId)) sceneChoices.push([entry.battleSceneId, `未找到 · ${entry.battleSceneId}`]);
@@ -178,12 +169,11 @@ function validationResult() {
       const path = `${setId}.entries[${index}]`;
       if (!ID_PATTERN.test(entry.id || "")) errors.push(`${path}.id 无效`);
       if (ids.has(entry.id)) errors.push(`${path}.id 重复`); ids.add(entry.id);
-      if (!Object.hasOwn(KIND_NAMES, entry.kind) && !Object.hasOwn(LEGACY_KIND_NAMES, entry.kind)) errors.push(`${path}.kind 无效`);
+      if (!Object.hasOwn(KIND_NAMES, entry.kind)) errors.push(`${path}.kind 无效`);
       if (!Number.isFinite(entry.weight) || entry.weight <= 0) errors.push(`${path}.weight 必须大于 0`);
       if (entry.kind === "npc" && !npcIds.includes(entry.npcId)) errors.push(`${path} · ${entry.npcId ? `未知 NPC 对话 ${entry.npcId}` : "请选择 NPC 对话"}`);
       if (entry.kind === "dialogue" && !Object.hasOwn(DIALOGUES, entry.dialogueId)) errors.push(`${path} 引用了未知世界对话：${entry.dialogueId}`);
       if (entry.kind === "battle" && !enemyIds.includes(entry.enemyId)) errors.push(`${path} 引用了未知敌人：${entry.enemyId}`);
-      if (entry.kind === "action" && !window.ActionEventData.get(entry.actionEventId)) errors.push(`${path} 引用了未知行动事件`);
       if (entry.kind === "scene" && !battleScenes.some(({ id }) => id === entry.battleSceneId)) errors.push(`${path} · ${battleSceneLoadError || (entry.battleSceneId ? `未知战斗场景 ${entry.battleSceneId}` : "请选择战斗场景")}`);
       if (entry.when && (!["all", "any"].includes(entry.when.mode) || !Array.isArray(entry.when.clauses))) errors.push(`${path}.when 格式无效`);
     });
@@ -223,7 +213,7 @@ async function refreshBattleScenes() {
 
 async function initialize() {
   try {
-    await Promise.all([window.ActionEventData.ready, window.WorldDialogueData.ready, window.NpcDialogueData.ready, refreshBattleScenes()]);
+    await Promise.all([window.WorldDialogueData.ready, window.NpcDialogueData.ready, refreshBattleScenes()]);
     DIALOGUES = Object.fromEntries(Object.values(window.WorldDialogueData.getAll()).map((dialogue) => [dialogue.id, dialogue.name]));
     const npc = window.NpcDialogueData.getManifest();
     const battle = await fetch("../battle-data/manifest.json", { cache: "no-store" }).then((r) => r.json());

@@ -65,17 +65,10 @@ with TemporaryDirectory() as temporary:
 `], { cwd: root, stdio: "pipe" });
 });
 
-test("all map dialogue and action result references resolve without duplicated result text", () => {
+test("all map dialogue references resolve", () => {
   const scope = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(root, "world-events.js"), "utf8"), scope);
   for (const set of Object.values(scope.window.WORLD_EVENT_SET_BUNDLE.eventSets)) for (const entry of set.entries) if (entry.kind === "dialogue") assert.ok(documents[entry.dialogueId], entry.dialogueId);
-  for (const file of Object.values(json("action-events/manifest.json").events)) {
-    const event = json(`action-events/${file}`);
-    for (const [stageId, stage] of Object.entries(event.stages)) for (const recipe of stage.recipes) {
-      assert.ok(documents[recipe.resultDialogueId]?.nodes[recipe.resultNodeId], `${file}.${stageId}.${recipe.id}`);
-      assert.equal(recipe.result, undefined, `${file}.${stageId}.${recipe.id} must have one text source`);
-    }
-  }
 });
 
 test("visibility, enabled conditions and closing policy are independent", () => {

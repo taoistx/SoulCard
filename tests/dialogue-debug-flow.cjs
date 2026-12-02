@@ -72,7 +72,7 @@ const fixture = JSON.parse(fs.readFileSync(require.resolve("../npc-editor/exampl
     assert.doesNotMatch(await page.locator("#dialogueTextInput").inputValue(), /旧文本草稿/);
     assert.equal(await page.evaluate(() => window.DialogueTextEditor.hasDraft()), false);
     assert.equal(await page.evaluate(() => Boolean(sessionStorage.getItem("npc-editor-draft"))), true);
-    assert.deepEqual(requests.filter((p) => /^\/(npc-dialogues|world-dialogues|action-events|battle-data)\//.test(p)), []);
+    assert.deepEqual(requests.filter((p) => /^\/(npc-dialogues|world-dialogues|battle-data)\//.test(p)), []);
     assert.deepEqual(errors, []);
     console.log("PASS: isolated example only, no project JSON requests/drafts, manual conversion only, failed conversion preserves JSON, compound conditions/effects, file edits supersede old drafts");
   } finally { await browser.close(); }

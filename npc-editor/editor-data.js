@@ -58,7 +58,6 @@
     }
     global.WORLD_EVENT_SET_BUNDLE = { eventSets: {} };
     global.WORLD_MAP_BUNDLE = { map: { nodes: [{ id: "debug_scene", label: "独立调试场景" }] } };
-    global.ActionEventData = { ready: Promise.resolve(), list: () => [], get: () => null };
     for (const [kind, name] of [["npc", "NpcDialogueData"], ["world", "WorldDialogueData"]]) {
       const registry = Object.freeze(registries[kind]);
       const paths = Object.freeze(Object.fromEntries(Object.keys(registry).map((id) => [id, environment.files[`${kind}:${id}`].file])));
@@ -90,7 +89,6 @@
     environment.sampleOnly = true;
     global.WORLD_EVENT_SET_BUNDLE = { eventSets: {} };
     global.WORLD_MAP_BUNDLE = { map: { nodes: [{ id: "debug_scene", label: "独立调试场景" }] } };
-    global.ActionEventData = { ready: Promise.resolve(), list: () => [], get: () => null };
     const registry = Object.freeze({ [sample.id]: global.NPCDialogueRuntime.deepFreeze(sample) }), empty = Object.freeze({});
     global.NpcDialogueData = Object.freeze({ ready: Promise.resolve(registry), get: (id) => registry[id] || null, getAll: () => registry, getManifest: () => ({ schemaVersion: 1, dialogues: { dialogue_debug: "dialogue_debug.json" } }) });
     global.WorldDialogueData = Object.freeze({ ready: Promise.resolve(empty), get: () => null, getAll: () => empty, getManifest: () => ({ schemaVersion: 1, dialogues: {} }) });
@@ -98,7 +96,7 @@
   environment.ready = (async () => {
     // Explicit opt-in retained for project-integration regressions; no UI auto-enables it.
     if (project) {
-      for (const file of ["../world-events.js", "../world-map.js", "../action-events.js", "../npc-dialogue-loader.js", "../world-dialogue-loader.js"]) await script(file);
+      for (const file of ["../world-events.js", "../world-map.js", "../npc-dialogue-loader.js", "../world-dialogue-loader.js"]) await script(file);
       return;
     }
     if (location.protocol !== "file:") {

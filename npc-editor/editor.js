@@ -83,9 +83,6 @@ function dialogueReferences(dialogue) {
       references.push(`world-events.js · ${setId}.${entry.id}`);
     }
   }
-  for (const event of window.ActionEventData.list()) for (const [stageId, stage] of Object.entries(event.stages)) {
-    for (const recipe of stage.recipes) if (worldDialogue && recipe.resultDialogueId === dialogue.id) references.push(`action-events/${window.ActionEventData.getManifest?.()?.events?.[event.id] || event.id} · ${stageId}.${recipe.id} → ${recipe.resultNodeId}`);
-  }
   if (worldDialogue && (dialogue.entryNodes?.length || dialogue.id.startsWith("ending_"))) references.push(`World 具名入口 · ${dialogue.entryNodes?.join("、") || dialogue.start.default}`);
   return references;
 }
@@ -687,17 +684,13 @@ function validationResult() {
   const id = current().id;
   if (!manifest?.dialogues?.[id]) warnings.push(`manifest.json 尚未登记 ${id}`);
   if (isWorldDialogue()) {
-    for (const event of window.ActionEventData.list()) for (const [stageId, stage] of Object.entries(event.stages)) for (const recipe of stage.recipes) {
-      if (recipe.resultDialogueId === id && !current().nodes[recipe.resultNodeId]) result.errors.push(`${event.id}.${stageId}.${recipe.id} 引用了缺失节点 ${recipe.resultNodeId}`);
-    }
     return { errors: result.errors, warnings: [...new Set(warnings)] };
   }
   const placed = window.WORLD_MAP_BUNDLE?.map?.nodes?.some((node) =>
     (node.type === "npc" && node.npcId === id) || node.siteNpcIds?.includes(id) ||
     (window.WORLD_EVENT_SET_BUNDLE?.eventSets?.[node.eventSetId]?.entries || []).some((entry) =>
-      (entry.kind === "npc" && entry.npcId === id) ||
-      (entry.kind === "action" && window.ActionEventData.get(entry.actionEventId)?.slots.some((slot) => slot.npcId === id))));
-  if (!placed) warnings.push(`world-map.js 尚未摆放 NPC 或行动事件角色 ${id}`);
+      entry.kind === "npc" && entry.npcId === id));
+  if (!placed) warnings.push(`world-map.js 尚未摆放 NPC ${id}`);
   if (!battleManifest?.combatants?.[id]) warnings.push(`battle-data/manifest.json 没有角色 ${id}`);
   return { errors: result.errors, warnings: [...new Set(warnings)] };
 }
@@ -847,7 +840,7 @@ async function initialize() {
       $("#nodeLegendTitle").textContent = "文本提示";
       $("#nodeLegendHelp").textContent = "转换后，目录显示节点 ID 和 @选项组ID。@root 进入开场正文，@mainChoices 保留正文并使用共享回答组；无需手写 ID 声明。";
     }
-    const [registry, worlds, battle] = await Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, sampleOnly ? null : fetch("../battle-data/manifest.json", { cache: "no-store" }).then((response) => response.json()), window.ActionEventData.ready]);
+    const [registry, worlds, battle] = await Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, sampleOnly ? null : fetch("../battle-data/manifest.json", { cache: "no-store" }).then((response) => response.json())]);
     battleManifest = battle;
     for (const [kind, entries] of [["npc", registry], ["world", worlds]]) {
       for (const source of Object.values(entries)) { const dialogue = normalizeDialogue(clone(source)); dialogue.kind = kind; const key = documentKey(dialogue); documents[key] = dialogue; originalSnapshots[key] = JSON.stringify(dialogue); }

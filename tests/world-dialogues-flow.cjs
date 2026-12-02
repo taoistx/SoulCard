@@ -4,7 +4,7 @@ const { join } = require("node:path");
 
 (async () => {
   const h = await require("./sediment-browser.cjs")();
-  const { browser, page, errors, fresh, move, dismiss, rest, button, snapshot, place, finishBattle } = h;
+  const { browser, page, errors, fresh, move, dismiss, rest, button, snapshot, finishBattle } = h;
   const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
   const worldDirectory = join(__dirname, "../world-dialogues");
   try {
@@ -53,22 +53,19 @@ const { join } = require("node:path");
     await visitSite("rockySlope");
     await visitSite("humusFields");
     await move("crossroads");
-    await page.waitForSelector("#actionEventPanel:not(.hidden)");
+    await button("进入战斗").waitFor();
+    assert.equal(await page.locator("#actionEventPanel").count(), 0);
     const before = await snapshot();
     assert.equal(before.npcs.lucy.locationNodeId, "crossroads");
-    await place("focus", "field");
-    assert.deepEqual(await snapshot(), before);
-    await page.locator(".action-event-submit").evaluate((control) => { control.click(); control.click(); });
-    await page.waitForSelector("#worldModal:not(.hidden)");
-    const after = await snapshot();
-    assert.equal(after.eventStates.lucyCrossroads.stage, "infected");
-    assert.equal(after.npcs.lucy.flags.infected, true);
-    const focus = before.deck.find((card) => card.cardId === "focus");
-    assert.equal(after.deck.find((card) => card.instanceId === focus.instanceId).fatigue, focus.fatigue + 1);
-    assert.equal(after.day, before.day);
-    await button("继续").click();
-    await page.click(".action-event-intervene");
+    await button("进入战斗").click();
     await page.waitForFunction(() => state.active && !activeBattle.scene && actorById("lucy"));
+    assert.deepEqual(await page.evaluate(() => ({
+      target: state.enemy.targetId,
+      fleeing: actorById("lucy").intents.some(({ action }) => action === "flee"),
+    })), { target: "lucy", fleeing: true });
+    const after = await snapshot();
+    assert.equal(after.stamina, before.stamina);
+    assert.equal(after.day, before.day);
     await page.evaluate(() => { state.enemy.hp = 0; });
     await finishBattle("Win");
     assert.equal((await snapshot()).flags.crossroadsMonsterKilled, true);

@@ -66,8 +66,8 @@ kbd { margin-left: 5px; border-color: #675f4f; border-radius: 3px; background: #
 .map-footer > span:last-child { display: none; }
 
 /* Dialogues, inventory and trading share the same materials and text hierarchy. */
-.world-modal, .character-panel, .shop-panel, .action-event-overlay { background: #050b08b8; backdrop-filter: blur(10px); }
-.world-modal-card, .character-card, .shop-card, .action-event-card, .overlay-card {
+.world-modal, .character-panel, .shop-panel { background: #050b08b8; backdrop-filter: blur(10px); }
+.world-modal-card, .character-card, .shop-card, .overlay-card {
   background: var(--ui-panel); border: 1px solid var(--ui-line); border-top: 2px solid #ac9060;
   border-radius: 5px; box-shadow: var(--ui-shadow);
 }
@@ -105,8 +105,8 @@ kbd { margin-left: 5px; border-color: #675f4f; border-radius: 3px; background: #
 .shop-offer:hover { border-color: #b8a06d; }
 .shop-offer[aria-pressed="true"] { background: #393b28; }
 .shop-offer strong { font-family: var(--title-font); }
-.shop-checkout button, .action-event-submit { background: linear-gradient(110deg, #b69b67, #d3bb87); border: 1px solid #d8bf87; border-radius: 3px; color: #1a2118; font: 600 13px/1.5 var(--ui-font); }
-.shop-checkout button:disabled, .action-event-submit:disabled { color: #989e89; background: #31392b; border-color: #65705255; opacity: .65; }
+.shop-checkout button { background: linear-gradient(110deg, #b69b67, #d3bb87); border: 1px solid #d8bf87; border-radius: 3px; color: #1a2118; font: 600 13px/1.5 var(--ui-font); }
+.shop-checkout button:disabled { color: #989e89; background: #31392b; border-color: #65705255; opacity: .65; }
 
 /* Opening screen: story on the left, playable guidance on the right. */
 .overlay { padding: 24px; background: #050b08ba; }
@@ -131,37 +131,6 @@ kbd { margin-left: 5px; border-color: #675f4f; border-radius: 3px; background: #
 .intro-card .primary-button { margin-top: auto; padding: 16px; font-size: 14px; }
 .intro-guide > small { margin-top: 16px; color: #929b87; font: 10px/1.9 var(--ui-font); }
 .end-card > p:not(.eyebrow) { color: #b6bcaa; }
-
-/* Encounters: targets first, resources second, explicit action at the end. */
-.action-event-card { display: flex; flex-direction: column; width: min(1080px, 100%); padding: 0; overflow: hidden; }
-.action-event-content { min-height: 0; overflow-y: auto; padding: 30px 34px 18px; }
-.action-event-card h2 { font: 30px/1.4 var(--title-font); color: #eadfc6; }
-.action-event-story { font: 14px/1.9 var(--ui-font); color: #c6c9b6; }
-.action-event-help { font: 11px/1.8 var(--ui-font); color: #9ea890; padding-left: 12px; border-left: 2px solid #80734c; }
-.action-event-slots { margin: 20px 0; gap: 12px; }
-.action-event-target { background: #101913b3; border: 1px solid var(--ui-line); border-radius: 4px; padding: 14px; }
-.action-target-icon { font-size: 25px; color: #c5aa78; }
-.action-event-target h3 { margin: 8px 0 12px; font: 15px var(--title-font); }
-.action-event-slot { min-height: 70px; background: #b1a06c08; border-color: #9a947b66; border-radius: 3px; font: 12px/1.6 var(--ui-font); }
-.action-event-slot:hover { border-color: #cfb884; background: #b1a06c12; }
-.action-event-slot.filled { background: #7160393d; border-color: #c7ad76; box-shadow: inset 0 0 20px #c7ad7608; }
-.action-resource-tabs { gap: 6px; padding-bottom: 10px; border-color: var(--ui-line); }
-.action-resource-tabs button { padding: 9px 22px; border-color: transparent; background: transparent; font: 12px var(--ui-font); }
-.action-resource-tabs button.active { border-color: #b49b6d77; background: #a58c4e1c; color: #ead5a9; }
-.action-resource-list { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); max-height: 300px; gap: 10px; padding: 4px; }
-.action-resource { align-content: start; gap: 10px; border-color: #9c99773b; border-radius: 3px; background: linear-gradient(145deg, #293028, #19221c); }
-.action-resource > strong { font: 16px var(--title-font); }
-.action-resource > small { font: 10px/1.6 var(--ui-font); color: #b1b49e; }
-.action-resource > span { color: #ead8af; font: 11px var(--ui-font); }
-.action-resource.ritual { border-left: 3px solid #9a7aa6; }
-.action-resource.selected { outline: 1px solid #efce8f; outline-offset: 1px; background: #3a402a; box-shadow: 0 0 16px #cfb67618; }
-.action-resource .card-effects { min-height: 178px; }
-.action-event-status { margin: 14px 0; padding: 10px 12px; background: #0a120d77; border-left: 2px solid #8d8258; color: #c6c7a8; font: 12px/1.8 var(--ui-font); }
-.action-event-submit { padding: 13px; }
-.action-event-leave { padding: 10px; border-radius: 3px; border-color: var(--ui-line); font: 12px var(--ui-font); }
-.action-event-footer { flex-shrink: 0; display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 14px 34px 22px; border-top: 1px solid var(--ui-line); background: #151e18; }
-.action-event-footer .action-event-status { grid-column: 1 / -1; margin: 0; }
-.action-event-footer .action-event-leave { margin: 0; width: auto; min-width: 100px; padding-inline: 20px; }
 
 /* Battle: keep the timeline and the entire player HUD clear of the hand. */
 .enemy-hud, .game.group-battle .enemy-hud { top: 28px; width: min(520px, 43vw); }
@@ -249,9 +218,6 @@ kbd { margin-left: 5px; border-color: #675f4f; border-radius: 3px; background: #
   .intent-panel { top: 118px; }
   .timeline-wrap { top: 118px; }
   .combat-log { top: 34%; }
-  .action-event-content { padding: 22px 28px 16px; }
-  .action-event-footer { padding: 12px 28px 18px; }
-  .action-event-slots { margin: 14px 0; }
 }
 
 @media (max-width: 720px) {
@@ -265,11 +231,6 @@ kbd { margin-left: 5px; border-color: #675f4f; border-radius: 3px; background: #
   .body-slots { grid-template-columns: repeat(2, 1fr); }
   .inventory-list { grid-template-columns: 1fr; }
   .map-footer { gap: 16px; }
-  .action-event-content { padding: 18px; }
-  .action-event-footer { padding: 12px 18px 18px; }
-  .action-event-slots { gap: 8px; }
-  .action-event-target { padding: 10px; }
-  .action-resource-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
