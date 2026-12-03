@@ -6,6 +6,7 @@ const UNIT_ART = new Map([
   ["dungling", "dungling"],
   ["dung_swarm", "dungling"],
 ]);
+const PLACEHOLDER_ART = "pending";
 
 async function loadUnitArt(name) {
   const image = new Image();
@@ -32,64 +33,6 @@ function hitsVisiblePixel(hit) {
   const x = Math.min(mask.width - 1, Math.max(0, Math.floor(hit.uv.x * mask.width)));
   const y = Math.min(mask.height - 1, Math.max(0, Math.floor((1 - hit.uv.y) * mask.height)));
   return mask.data[(y * mask.width + x) * 4 + 3] >= material.alphaTest * 255;
-}
-
-function paintCreature(color, large = false) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 192;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  const middle = 96;
-  ctx.fillStyle = "#120f10";
-  ctx.beginPath();
-  ctx.moveTo(42, 240);
-  ctx.quadraticCurveTo(24, 178, 52, 110);
-  ctx.quadraticCurveTo(30, 67, 69, 52);
-  ctx.quadraticCurveTo(77, 14, middle, 24);
-  ctx.quadraticCurveTo(119, 12, 127, 52);
-  ctx.quadraticCurveTo(167, 66, 139, 113);
-  ctx.quadraticCurveTo(170, 192, 148, 240);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = color;
-  ctx.globalAlpha = .91;
-  ctx.beginPath();
-  ctx.moveTo(57, 231);
-  ctx.quadraticCurveTo(40, 151, 64, 112);
-  ctx.quadraticCurveTo(43, 75, 78, 62);
-  ctx.quadraticCurveTo(84, 34, middle, 40);
-  ctx.quadraticCurveTo(109, 31, 118, 63);
-  ctx.quadraticCurveTo(153, 78, 130, 114);
-  ctx.quadraticCurveTo(151, 160, 135, 231);
-  ctx.closePath();
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = "#100e0c";
-  ctx.lineWidth = large ? 9 : 6;
-  [[52, 133, 19, 176], [140, 132, 172, 187], [69, 217, 53, 251], [125, 217, 139, 251]]
-    .forEach(([x1, y1, x2, y2]) => {
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    });
-  ctx.fillStyle = "#d6ca9b";
-  ctx.fillRect(67, 92, 18, 8);
-  ctx.fillRect(108, 92, 18, 8);
-  ctx.fillStyle = "#120c0a";
-  ctx.fillRect(73, 93, 8, 7);
-  ctx.fillRect(109, 93, 8, 7);
-  ctx.strokeStyle = "#31231d";
-  ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(72, 143); ctx.quadraticCurveTo(96, 158, 120, 142); ctx.stroke();
-  for (let i = 0; i < 13; i++) {
-    const x = 59 + (i * 37) % 78;
-    const y = 77 + (i * 53) % 145;
-    ctx.fillStyle = i % 2 ? "rgba(24,37,20,.35)" : "rgba(205,184,126,.15)";
-    ctx.beginPath(); ctx.arc(x, y, 3 + i % 4, 0, Math.PI * 2); ctx.fill();
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.LinearFilter;
-  texture.userData.hitMask = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  return texture;
 }
 
 function makeSpriteOutline(sprite, pixelRatio) {
@@ -157,7 +100,9 @@ export async function createBattleStage(container, config, group, participants =
   const primaryId = options.actorId || config?.id;
   const anchor = options.position && { ...options.position };
   const artNames = new Set([config, ...participants].filter(Boolean).map((unit) => UNIT_ART.get(unit.combatantId || unit.id)).filter(Boolean));
+  artNames.add(PLACEHOLDER_ART);
   const art = new Map(await Promise.all([...artNames].map(async (name) => [name, await loadUnitArt(name)])));
+  const placeholder = art.get(PLACEHOLDER_ART);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -229,7 +174,7 @@ export async function createBattleStage(container, config, group, participants =
   }
 
   const primaryArt = art.get(UNIT_ART.get(config?.id));
-  const texture = config && (primaryArt || paintCreature(group ? "#697951" : "#786b65", !group));
+  const texture = primaryArt || placeholder;
   const geometry = new THREE.PlaneGeometry(1, 1);
   const figures = new Map();
   const initialUnits = group?.units || (config ? [{ id: 0, x: .55, y: 0, z: -3.55, alive: true }] : []);
@@ -240,7 +185,7 @@ export async function createBattleStage(container, config, group, participants =
   for (const unit of initialUnits) {
     const { x, z } = primaryPosition(unit);
     const height = group ? 1.74 : 2.85;
-    const width = primaryArt ? height * texture.image.width / texture.image.height : group ? 1.28 : 2.06;
+    const width = height * texture.image.width / texture.image.height;
     const visual = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       map: texture, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
     }));
@@ -260,28 +205,18 @@ export async function createBattleStage(container, config, group, participants =
   function addParticipant(actor, index = participantsOnStage.size) {
     const figure = new THREE.Group();
     figure.position.set(actor.position?.x ?? -1.65 - index * 1.35, 0, actor.position?.z ?? -3.1);
-    const portrait = art.get(UNIT_ART.get(actor.combatantId || actor.id));
-    if (portrait) {
-      const height = 2.28;
-      const width = height * portrait.image.width / portrait.image.height;
-      const sprite = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-        map: portrait, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
-      }));
-      sprite.scale.set(width, height, 1);
-      sprite.position.y = height / 2;
-      figure.userData.headHeight = height;
-      figure.add(sprite);
-      const shadow = makeShadow(figure, 0, 0, .39);
-      figure.userData.portrait = { sprite, shadow, width, height, fall: 0 };
-    } else {
-      const cloak = new THREE.Mesh(new THREE.ConeGeometry(.49, 1.6, 8), new THREE.MeshLambertMaterial({ color: 0x727e80 }));
-      cloak.position.y = .88;
-      const head = new THREE.Mesh(new THREE.IcosahedronGeometry(.26, 1), new THREE.MeshLambertMaterial({ color: 0xc2ac8d }));
-      head.position.y = 1.78;
-      figure.userData.headHeight = 2.04;
-      figure.add(cloak, head);
-    }
-    for (const mesh of figure.children) mesh.userData.actorId = actor.id;
+    const portrait = art.get(UNIT_ART.get(actor.combatantId || actor.id)) || placeholder;
+    const height = 2.28;
+    const width = height * portrait.image.width / portrait.image.height;
+    const sprite = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+      map: portrait, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
+    }));
+    sprite.scale.set(width, height, 1);
+    sprite.position.y = height / 2;
+    sprite.userData.actorId = actor.id;
+    figure.add(sprite);
+    const shadow = makeShadow(figure, 0, 0, .39);
+    figure.userData.portrait = { sprite, shadow, width, height, fall: 0 };
     scene.add(figure);
     participantsOnStage.set(actor, figure);
     figure.rotation.y = Math.atan2(camera.position.x - figure.position.x, camera.position.z - figure.position.z);
@@ -714,7 +649,7 @@ export async function createBattleStage(container, config, group, participants =
     labels.clear();
     paving.dispose();
     ruins.dispose();
-    for (const map of new Set([texture, ...art.values()])) map?.dispose();
+    for (const map of art.values()) map.dispose();
     const geometries = new Set();
     const materials = new Set();
     scene.traverse((object) => {

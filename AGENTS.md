@@ -29,7 +29,10 @@
 
 ## 本地入口
 
-- 游戏入口为 `index.html`。可双击 `启动Demo.cmd`，或运行 `python node-editor/server.py` 后打开 `http://127.0.0.1:8765/index.html`。
+- 在项目根目录双击 [启动编辑器.cmd](启动编辑器.cmd) 打开项目导航页 `http://127.0.0.1:8765/editors.html`。游戏和四个编辑器均可从导航页在新标签页打开。[启动Demo.cmd](启动Demo.cmd) 可直达游戏 `http://127.0.0.1:8765/index.html`，子目录内原有的启动脚本可直达对应编辑器。
+- Demo 和编辑器共用同一个 Python 3.10+ 本地服务，默认监听 `127.0.0.1:8765`。同一项目目录在同一端口反复启动会复用服务。需要停止时，在启动服务的窗口按 Ctrl+C 或关闭窗口。
+- 从终端可运行 `python demo-server.py --page editors`，或用 `--page demo` 直达游戏。`--no-open` 只启动服务。`--port 端口号` 可指定其他端口，浏览器地址以终端输出为准。
+- 从旧版临时端口迁移时，先在原剧情编辑器标签页保存未保存的草稿，再打开新入口。浏览器会话草稿按地址和标签页隔离。
 
 ## 编辑器索引
 
@@ -37,15 +40,18 @@
 | --- | --- | --- |
 | 地图节点 | `/node-editor/index.html` 编辑地图布局、揭示边及节点引用，保存到 `world-map.js`。 | [地图节点编辑器](node-editor/编辑器结构与约定.md#地图节点编辑器) |
 | 事件集 | `/node-editor/events.html` 编辑地点事件入口、条件与权重，保存到 `world-events.js`。 | [事件集编辑器](node-editor/编辑器结构与约定.md#事件集编辑器) |
-| 战斗场景 | 双击 `battle-scene-editor/启动战斗场景编辑器.cmd`，在 3D 中摆放角色、配置受击反应与对话，保存到 `battle-scenes/scenes.json`。节点通过 `battleSceneId` 引用。 | [节点引用约定](node-editor/编辑器结构与约定.md#地图节点编辑器) |
+| 战斗场景 | `/battle-scene-editor/index.html` 在 3D 中摆放角色、配置受击反应与对话，保存到 `battle-scenes/scenes.json`。节点通过 `battleSceneId` 引用。 | [节点引用约定](node-editor/编辑器结构与约定.md#地图节点编辑器) |
 | 剧情 | `/npc-editor/index.html` 用节点图、文本和状态沙盒编辑 NPC 与世界对话，可写回配置目录。 | [剧情编辑器](npc-editor/编辑器结构与约定.md) |
+
+- 新增编辑器时，在 [editors.html](editors.html) 添加导航链接，并在本表登记页面路径、职责和配置写入位置。需要读写接口时，将路由接入 [project_server.py](project_server.py) 的项目服务，页面使用同源相对地址，沿用相关数据的校验和写回约定。
 
 ## 维护位置
 
 | 范围 | 主要文件与职责 |
 | --- | --- |
 | 界面 | `index.html` 管理结构与脚本加载，`styles.css` 管理游戏界面样式。 |
-| 地图和事件集 | `world-map.js` 保存节点、揭示边和地图布局，`world-events.js` 保存事件集及其入口，`node-editor/` 提供编辑页面和本地保存接口。 |
+| 本地项目服务 | `demo-server.py` 是命令入口，`project_server.py` 提供静态页面、地图、事件集和战斗场景接口，并接入 `dialogue_editor_server.py` 的剧情文件读写和动态清单。 |
+| 地图和事件集 | `world-map.js` 保存节点、揭示边和地图布局，`world-events.js` 保存事件集及其入口，`node-editor/` 提供编辑页面。 |
 | 世界流程 | `world.js` 管理 World State、地图移动、背包、装备、献祭、长休、NPC 交互和战斗桥接，`world-v06.js` 管理当前切片的地点行为、通行代价、人物日程与结局，`world-shop.js` 管理艾迪商店交互。 |
 | 对话运行与接入 | `npc-dialogues.js` 提供共享校验、条件求值与运行时解释。NPC 与世界对话分别由 `npc-dialogue-loader.js`、`world-dialogue-loader.js` 按各自清单加载，世界具名动作通过 `world-dialogue-catalog.js` 和 `world-dialogue-bridge.js` 接入。 |
 | 战斗 | `game.js` 提供 `BattleBridge`，`deck-config.js` 管理卡牌和牌组，`card-instances.js` 管理副本与疲劳，`group-combat.js` 管理群体战斗，`battle-stage.js` 管理场景。战斗角色由 `battle-data-loader.js` 按 `battle-data/manifest.json` 加载。 |

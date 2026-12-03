@@ -131,14 +131,24 @@ async function stop() { if (server && server.exitCode === null) { const done = o
   assert.equal(Object.keys(imported.optionLists).length, 2);
   assert.ok(Object.values(imported.nodes).every((node) => !Object.hasOwn(node, "options")));
   assert.match(await page.locator("#nodeList").innerText(), /@rootChoices/);
-  // Text conversion remains explicit; saving guards unconverted text.
+  // Titles edited from text mode survive conversion and saving.
   await graph(); await page.click("#textModeButton");
   assert.equal(await page.locator("#graphToolbar").isVisible(), false);
+  await page.click("#npcSettingsButton");
+  const entryTitle = page.getByLabel("默认入口标题", { exact: true });
+  await entryTitle.fill("新的入口标题"); await entryTitle.blur();
   await page.fill("#dialogueTextInput", "文本保存测试\n》离开");
   await page.click("#saveTextJsonButton"); await page.waitForSelector("#textDraftDialog[open]");
   await page.click("#draftApplyContinue");
   await page.waitForFunction(() => document.querySelector("#dirtyState").textContent === "已保存" && !window.DialogueTextEditor.hasDraft());
-  assert.equal(JSON.parse(fs.readFileSync(path.join(folder, "custom-name.json"), "utf8")).nodes.root.body, "文本保存测试");
+  const savedRoot = JSON.parse(fs.readFileSync(path.join(folder, "custom-name.json"), "utf8")).nodes.root;
+  assert.equal(savedRoot.body, "文本保存测试");
+  assert.equal(savedRoot.title, "新的入口标题");
+  await entryTitle.fill(""); await entryTitle.blur();
+  assert.equal(await entryTitle.getAttribute("placeholder"), example.name);
+  await page.click("#sandboxButton"); await page.click("#startSandboxButton");
+  assert.equal(await page.locator("#previewTitle").innerText(), example.name);
+  await page.click("#closeSandboxButton");
   const setMappings = async (table) => {
     await page.getByRole("tab", { name: "Flag 映射" }).click();
     await page.fill("#textFlagAliases", JSON.stringify(table));
@@ -237,8 +247,30 @@ async function stop() { if (server && server.exitCode === null) { const done = o
   const restoredMappings = JSON.parse(await page.locator("#textFlagAliases").inputValue());
   assert.equal(restoredMappings["甲目录独有"], "folderOnly");
   assert.equal(restoredMappings["乙目录独有"], undefined);
+
+  // Presets scope navigation to this tab and keep unconverted text with its original folder.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  async function switchPreset(directory) {
+    const button = page.getByRole("button", { name: directory, exact: true });
+    await Promise.all([page.waitForURL((url) => url.searchParams.get("projectFolder") === directory), button.click()]);
+    await loaded();
+    assert.equal(await button.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator("#dialogueFolderPresets [aria-pressed='true']").count(), 1);
+    assert.equal(await page.evaluate(() => DialogueEditorEnvironment.directory), path.join(root, directory));
+  }
+  await switchPreset("npc-dialogues");
+  await page.selectOption("#npcSelect", "eddie");
+  const draftText = "快捷切换时保留的 NPC 草稿";
+  await page.locator("#dialogueTextInput").fill(draftText);
+  await switchPreset("world-dialogues");
+  assert.equal(await page.locator('#npcSelect option[value="eddie"]').count(), 0);
+  assert.equal(await page.locator('#npcSelect option[value="world:site_mudflats"]').count(), 1);
+  await switchPreset("npc-dialogues");
+  assert.equal(await page.locator("#npcSelect").inputValue(), "eddie");
+  assert.equal(await page.locator("#dialogueTextInput").inputValue(), draftText);
+  assert.equal(JSON.parse(fs.readFileSync(settings, "utf8")).directory, folder);
   assert.deepEqual(errors, []);
-  console.log("PASS: folder scan/restart, graph and text writes, draft recovery, isolated Flag mappings, migration, rename and conflict protection");
+  console.log("PASS: folder scan/restart, graph and text writes, draft recovery, isolated Flag mappings, migration, rename, conflict protection and project folder presets");
 })().catch((error) => { console.error(error); process.exitCode = 1; }).finally(async () => {
   occupiedPort?.close(); await browser?.close(); await stop(); fs.rmSync(temporary, { recursive: true, force: true });
 });

@@ -380,7 +380,6 @@
       dialogue.schemaVersion ??= 1; dialogue.id ||= baseDialogue.id; dialogue.start ||= { default: firstId, rules: [] };
       const order = [...new Set([...(config.nodeOrder || []), ...Object.keys(nodes)])].filter((id) => own(nodes, id));
       dialogue.nodes = Object.fromEntries(order.map((id) => [id, nodes[id]]));
-      if (!supplied && !own(nodes[firstId], "title")) nodes[firstId].title = title;
       const usedKeys = new Set();
       const collectKeys = (value) => { if (!value || typeof value !== "object") return; if (typeof value.key === "string") usedKeys.add(value.key); Object.values(value).forEach(collectKeys); };
       collectKeys(dialogue.nodes); collectKeys(dialogue.start);

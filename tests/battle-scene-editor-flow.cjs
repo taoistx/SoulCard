@@ -119,7 +119,7 @@ const assert = require("node:assert/strict");
     await move("eddie");
     await page.waitForFunction(() => activeBattle?.scene && state.active);
     await page.locator('[data-battle-actor="eddie"] .unit-status').click();
-    assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "打捞者 艾迪");
     await page.keyboard.press("Escape");
     await page.locator("#escapeBattleButton").click();
     await page.waitForSelector("#mapScreen:not(.hidden)");

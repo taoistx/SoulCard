@@ -24,6 +24,7 @@
   environment.loadFolder = async () => {
     const loaded = await environment.request("documents"), registries = { npc: Object.create(null), world: Object.create(null) }, skipped = [...loaded.skipped];
     environment.directory = loaded.directory;
+    environment.projectFolder = loaded.projectFolder === undefined ? projectFolder : loaded.projectFolder;
     environment.flagMappings = loaded.flagMappings;
     environment.folderMode = true;
     environment.sampleOnly = true; // Standalone authoring does not require game manifests or combat data.

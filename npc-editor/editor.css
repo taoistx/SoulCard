@@ -284,6 +284,9 @@ label { color:#6e6278; font-weight:600; }
 #editorSettingsDialog::backdrop { background:#0007; }
 #editorSettingsStatus { white-space:pre-wrap; overflow-wrap:anywhere; }
 #editorDataHint { max-height:120px; overflow:auto; overflow-wrap:anywhere; }
+.dialogue-folder-presets { display:flex; gap:5px; margin-bottom:8px; }
+.dialogue-folder-presets button { flex:1; padding:6px 4px; font-size:11px; white-space:nowrap; }
+.dialogue-folder-presets button[aria-pressed="true"] { color:#5d3bd7; background:#f1edff; border-color:#d5c9ff; }
 .header-actions button[aria-pressed="true"] { border-color:var(--gold); background:var(--panel2); }
 .startup-failure { position:fixed; z-index:100; top:32px; left:50%; transform:translateX(-50%); width:min(720px,90vw); padding:24px; border:2px solid var(--red); border-radius:16px; background:var(--panel); color:var(--text); box-shadow:0 16px 80px #0004; line-height:1.7; }
 .startup-failure h2 { margin-top:0; }

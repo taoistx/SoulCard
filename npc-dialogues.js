@@ -101,7 +101,9 @@
     if (!node) return null;
     return {
       id: nodeId, onEnter: node.onEnter, allowClose: node.allowClose !== false || (node.allowCloseWhen !== undefined && evaluateCondition(node.allowCloseWhen, context)),
-      kicker: resolveText(node.kicker || "", context), title: resolveText(node.title || dialogue.name, context), body: resolveText(node.body || "", context),
+      kicker: resolveText(node.kicker || "", context),
+      title: resolveText(node.title, context) || resolveText(dialogue.name, context),
+      body: resolveText(node.body || "", context),
       effects: clone(node.effects || []),
       options: getNodeOptions(dialogue, node).filter((option) => evaluateCondition(option.visibleWhen, context)).map((option) => ({ ...clone(option), label: resolveText(option.label || "", context), hint: resolveText(option.hint || "", context), enabled: evaluateCondition(option.enabledWhen, context) })),
     };

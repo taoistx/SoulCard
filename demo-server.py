@@ -1,39 +1,17 @@
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 import argparse
-import time
-import webbrowser
-from dialogue_editor_server import DialogueEditorHandler
+from pathlib import Path
 
-
-ROOT = Path(__file__).resolve().parent
-
-
-class NoCacheHandler(DialogueEditorHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-    def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
-        super().end_headers()
+from project_server import PAGES, PORT, SETTINGS, port_number, serve_project
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Serve the demo and project editors on localhost.")
+    parser.add_argument("--page", choices=PAGES, default="demo")
+    parser.add_argument("--port", type=port_number, default=PORT)
     parser.add_argument("--no-open", action="store_true")
+    parser.add_argument("--settings-file", type=Path, default=SETTINGS)
     args = parser.parse_args()
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), NoCacheHandler)
-    host, port = server.server_address
-    url = f"http://{host}:{port}/index.html?launch={int(time.time())}"
-    print(f"Demo server: {url}", flush=True)
-    print("Close this window to stop the server.", flush=True)
-    if not args.no_open:
-        webbrowser.open(url)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+    serve_project(args.page, args.port, open_browser=not args.no_open, settings_file=args.settings_file)
 
 
 if __name__ == "__main__":

@@ -57,7 +57,9 @@ function renderSetList() {
   els.setList.replaceChildren();
   Object.entries(bundle.eventSets).forEach(([id, set]) => {
     const button = h("button", id === currentSetId ? "active" : ""); button.type = "button";
-    button.append(h("span", "", set.name), h("small", "", `${set.entries.length} 项 · ${id}`));
+    const name = h("span", "event-set-name", set.name);
+    name.title = set.name;
+    button.append(name, h("small", "", `${set.entries.length} 项`));
     button.addEventListener("click", () => { currentSetId = id; selectedEntryIndex = null; renderAll(); }); els.setList.appendChild(button);
   });
 }

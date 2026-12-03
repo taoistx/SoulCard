@@ -158,7 +158,11 @@ class DialogueEditorHandler(SimpleHTTPRequestHandler):
                 if route != "/__dialogue_editor/documents":
                     return self.reply_json({"error": "Unknown endpoint"}, 404)
                 files, skipped = scan_dialogue_documents(folder)
-                return self.reply_json({"directory": str(folder), "files": files, "skipped": skipped, "flagMappings": read_aliases(folder)})
+                project_folder = next((name for name in PROJECT_DIALOGUE_FOLDERS if folder == ROOT / name), None)
+                return self.reply_json({
+                    "directory": str(folder), "projectFolder": project_folder,
+                    "files": files, "skipped": skipped, "flagMappings": read_aliases(folder),
+                })
         except Exception as error:
             self.reply_json({"error": str(error)}, 400)
 

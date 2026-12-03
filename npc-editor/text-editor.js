@@ -346,6 +346,7 @@ async function initializeTextEditor() {
   });
   window.DialogueTextEditor = {
     refresh, hasDraft, guard, hasAnyDraft: () => Object.values(drafts).some((d) => d.dirty),
+    isBusy: () => busy || savingAliases,
     moveDraft(previous, next) { if (previous !== next && drafts[previous]) { drafts[next] = drafts[previous]; delete drafts[previous]; visibleKey = null; save(); } },
     async validateImport(dialogue) {
       const imported = dialogue.editor?.textAuthoring?.flagAliases;

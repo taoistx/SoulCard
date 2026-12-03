@@ -166,7 +166,7 @@ function mutate(change, render = true) {
 
 function simpleText(spec) { return typeof spec === "string" ? spec : spec?.default || ""; }
 function setDefaultText(owner, key, value) {
-  if (typeof owner[key] === "object") owner[key].default = value;
+  if (owner[key] && typeof owner[key] === "object") owner[key].default = value;
   else owner[key] = value;
 }
 
@@ -177,6 +177,7 @@ function makeInput(label, value, onChange, options = {}) {
   else input.type = options.type || "text";
   input.value = value ?? "";
   if (options.list) input.setAttribute("list", options.list);
+  if (options.placeholder) input.placeholder = options.placeholder;
   input.addEventListener("change", () => onChange(options.type === "number" ? Number(input.value) : input.value));
   wrapper.appendChild(input);
   return wrapper;
@@ -300,20 +301,23 @@ function effectsEditor(effects, onChange) {
   return root;
 }
 
-function textSpecEditor(label, owner, key) {
-  const root = h("section", "card"); root.appendChild(h("h4", "", label));
-  root.appendChild(makeInput("默认文本", simpleText(owner[key]), (value) => mutate(() => setDefaultText(owner, key, value)), { multiline: true, rows: key === "body" ? 6 : 3 }));
-  const variants = typeof owner[key] === "object" ? owner[key].variants || [] : [];
+function textSpecEditor(label, owner, key, { fallback = "" } = {}) {
+  const title = key === "title";
+  const root = h("section", "card");
+  if (!title) root.appendChild(h("h4", "", label));
+  root.appendChild(makeInput(title ? label : "默认文本", simpleText(owner[key]), (value) => mutate(() => setDefaultText(owner, key, value)), { multiline: !title, rows: key === "body" ? 6 : 3, placeholder: fallback }));
+  if (title) root.appendChild(h("p", "help", "标题留空时使用对话的显示名称。"));
+  const variants = owner[key]?.variants || [];
   variants.forEach((variant, index) => {
-    const card = h("div", "card"); card.appendChild(h("strong", "", `条件文本 ${index + 1}`));
+    const card = h("div", "card"); card.appendChild(h("strong", "", `${title ? "条件标题" : "条件文本"} ${index + 1}`));
     card.appendChild(makeInput("文本", variant.text, (value) => mutate(() => { variant.text = value; }), { multiline: true, rows: 4 }));
     card.appendChild(conditionEditor(variant.when, (group) => mutate(() => { variant.when = group || { mode: "all", clauses: [] }; })));
-    const remove = h("button", "danger", "删除条件文本"); remove.type = "button"; remove.addEventListener("click", () => mutate(() => { owner[key].variants.splice(index, 1); })); card.appendChild(remove);
+    const remove = h("button", "danger", title ? "删除条件标题" : "删除条件文本"); remove.type = "button"; remove.addEventListener("click", () => mutate(() => { owner[key].variants.splice(index, 1); })); card.appendChild(remove);
     root.appendChild(card);
   });
-  const add = h("button", "", "添加条件文本"); add.type = "button";
+  const add = h("button", "", title ? "添加条件标题" : "添加条件文本"); add.type = "button";
   add.addEventListener("click", () => mutate(() => {
-    if (typeof owner[key] === "string") owner[key] = { default: owner[key], variants: [] };
+    if (!owner[key] || typeof owner[key] === "string") owner[key] = { default: owner[key] || "", variants: [] };
     owner[key].variants = owner[key].variants || [];
     owner[key].variants.push({ when: { mode: "all", clauses: [defaultClause()] }, text: "条件成立时的文本" });
   })); root.appendChild(add);
@@ -331,6 +335,8 @@ function renderNpcInspector() {
   fields.appendChild(makeInput("显示名称", dialogue.name, (value) => mutate(() => { dialogue.name = value; })));
   fields.appendChild(makeSelect("默认入口", dialogue.start.default, Object.keys(dialogue.nodes).map((id) => [id, id]), (value) => mutate(() => { dialogue.start.default = value; })));
   els.inspector.appendChild(fields);
+  const entry = dialogue.nodes[dialogue.start.default];
+  if (entry) els.inspector.appendChild(textSpecEditor("默认入口标题", entry, "title", { fallback: dialogue.name }));
   els.inspector.appendChild(h("h4", "", "条件入口规则（从上到下）"));
   (dialogue.start.rules || []).forEach((rule, index) => {
     const card = h("div", "card rule-summary"); card.appendChild(makeSelect(`规则 ${index + 1} 目标`, rule.node, Object.keys(dialogue.nodes).map((id) => [id, id]), (value) => mutate(() => { rule.node = value; })));
@@ -354,9 +360,9 @@ function renderNodeInspector() {
     fields.appendChild(makeSelect("选项组 ID（共享修改）", node.optionList || "", [["", "无"], ...Object.keys(dialogue.optionLists).map((id) => [id, id])], (id) => mutate(() => { if (id) node.optionList = id; else delete node.optionList; })));
   }
   if (optionSource) els.inspector.appendChild(h("p", "help", `此节点保留自己的正文，选项组 / 复用 ${optionSource}；编辑选项会影响所有引用它的节点。`));
-  fields.appendChild(makeInput("标题", simpleText(node.title), (value) => mutate(() => setDefaultText(node, "title", value))));
   fields.appendChild(makeInput("眉题", simpleText(node.kicker), (value) => mutate(() => setDefaultText(node, "kicker", value)), { wide: true }));
   els.inspector.appendChild(fields);
+  els.inspector.appendChild(textSpecEditor("节点标题", node, "title", { fallback: dialogue.name }));
   els.inspector.appendChild(textSpecEditor("正文与条件文本", node, "body"));
   if (isWorldDialogue()) {
     fields.appendChild(makeSelect("入口动作（执行后转场）", node.onEnter || "", [["", "无"], ...Object.entries(window.WorldDialogueCatalog.actions)], (value) => mutate(() => { if (value) node.onEnter = value; else delete node.onEnter; })));
@@ -729,7 +735,7 @@ function createNpc(skipTextGuard = false) {
   const key = `${kind}:${id}`;
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(id) || documents[key]) return showFeedback("同类型对话 ID 无效或已经存在", true);
   const name = window.prompt("输入显示名称", kind === "world" ? "新对话" : "新角色") || id;
-  documents[key] = normalizeDialogue({ schemaVersion: 1, kind, id, name, start: { default: "root", rules: [] }, nodes: { root: { title: name, body: "在这里输入对白。", options: [] } } });
+  documents[key] = normalizeDialogue({ schemaVersion: 1, kind, id, name, start: { default: "root", rules: [] }, nodes: { root: { body: "在这里输入对白。", options: [] } } });
   originalSnapshots[key] = null; selectNpc(key, true); persistDraft();
 }
 

@@ -4,6 +4,37 @@
   const environment = window.DialogueEditorEnvironment;
   const dialog = $("#editorSettingsDialog"), input = $("#dialogueDirectoryInput"), status = $("#editorSettingsStatus"), apply = $("#applyEditorSettingsButton");
   const retry = $("#retryEditorConnectionButton");
+  const presets = $("#dialogueFolderPresets");
+
+  function reloadFolder(projectFolder) {
+    const url = new URL(location.href);
+    url.searchParams.delete("source");
+    if (projectFolder) {
+      url.searchParams.set("projectFolder", projectFolder);
+      for (const key of ["kind", "id", "node"]) url.searchParams.delete(key);
+    } else url.searchParams.delete("projectFolder");
+    window.DialogueEditorLeaving = true;
+    location.replace(url);
+  }
+
+  environment.ready.then(() => {
+    if (!environment.folderMode) return;
+    for (const button of presets.querySelectorAll("button")) {
+      const projectFolder = button.dataset.projectFolder;
+      const active = projectFolder === environment.projectFolder;
+      button.setAttribute("aria-pressed", active);
+      button.addEventListener("click", () => {
+        if (active) return;
+        if (savingJson || window.DialogueTextEditor?.isBusy()) return showFeedback("请等当前保存或转换完成后再切换目录。", true);
+        try {
+          persistDraft();
+          reloadFolder(projectFolder);
+        } catch (error) { showFeedback(error.message, true); }
+      });
+    }
+    presets.hidden = false;
+  }, () => {});
+
   async function checkConnection(preserveInput = false) {
     const originalValue = input.value;
     status.textContent = "正在连接文件夹读写服务…"; apply.disabled = true; retry.disabled = true;
@@ -27,11 +58,7 @@
       persistDraft();
       await environment.request("settings", { directory: input.value });
       // Even a project-integration URL switches to the explicitly configured folder.
-      const url = new URL(location.href);
-      url.searchParams.delete("source");
-      url.searchParams.delete("projectFolder");
-      window.DialogueEditorLeaving = true;
-      location.replace(url);
+      reloadFolder();
     } catch (error) { status.textContent = error.message; apply.disabled = false; }
   });
 })();

@@ -28,6 +28,25 @@ test("standalone debug example validates and retains its Chinese aliases on roun
   assert.deepEqual(result.dialogue, example, JSON.stringify(result.diagnostics));
 });
 
+test("text conversion inherits the dialogue name and preserves authored title variants", async () => {
+  const original = await Text.compile("渔夫 艾迪\n开场", base);
+  assert.equal(original.dialogue.nodes.root.title, undefined);
+  const renamed = original.dialogue;
+  renamed.name = "打捞者 艾迪";
+  assert.equal(Runtime.resolveNode(renamed, "root").title, "打捞者 艾迪");
+  const title = { default: "", variants: [{
+    when: { mode: "all", clauses: [{ source: "flag", key: "eddieMet", operator: "eq", value: true }] },
+    text: "老相识",
+  }] };
+  renamed.nodes.root.title = title;
+  for (const format of [Text, DialogueText]) {
+    const published = await format.compile(format.serialize(renamed), renamed);
+    assert.deepEqual(published.dialogue.nodes.root.title, title);
+    assert.equal(Runtime.resolveNode(published.dialogue, "root").title, "打捞者 艾迪");
+    assert.equal(Runtime.resolveNode(published.dialogue, "root", context({ eddieMet: true })).title, "老相识");
+  }
+});
+
 test("nested expressions, all symbol widths, truth table, precedence and missing flags", async () => {
   const aliases = { 条件1: "a", 条件2: "b", 条件3: "c" };
   for (const expression of ["条件1/！（条件2&条件3）", "条件1／!(条件2＆条件3)", " 条件1 / !（ 条件2 & 条件3 ) "]) {

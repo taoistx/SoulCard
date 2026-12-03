@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>项目导航 · 余烬刻度</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7f5ff;
+        --panel: #fff;
+        --line: #ded9f2;
+        --text: #272238;
+        --muted: #716b86;
+        --accent: #7c5cff;
+        font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(circle at 8% 7%, rgba(255, 200, 61, .34), transparent 22%),
+          radial-gradient(circle at 92% 12%, rgba(255, 79, 163, .20), transparent 24%),
+          var(--bg);
+        color: var(--text);
+      }
+
+      main { width: min(760px, calc(100% - 48px)); padding-block: 36px; }
+      header { position: relative; padding-left: 14px; margin-bottom: 26px; }
+      header::before {
+        content: "";
+        position: absolute;
+        inset: 2px auto 2px 0;
+        width: 5px;
+        border-radius: 999px;
+        background: linear-gradient(#ff4fa3 0 33%, #ffb82e 33% 66%, #16c995 66%);
+      }
+      h1 { margin: 0; font-size: clamp(32px, 5vw, 46px); font-weight: 800; }
+      header p { margin: 8px 0 0; color: var(--muted); }
+      ul {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .game-entry { grid-column: 1 / -1; }
+      a {
+        display: grid;
+        gap: 8px;
+        height: 100%;
+        box-sizing: border-box;
+        padding: 22px 24px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel);
+        box-shadow: 0 3px 0 rgba(84, 67, 139, .08);
+        color: inherit;
+        text-decoration: none;
+      }
+      .game-entry a { border-color: #d5c9ff; background: #f1edff; }
+      .game-entry strong { color: #5537d7; }
+      a:hover {
+        border-color: #9f8cff;
+        background: var(--bg);
+        box-shadow: 0 5px 14px rgba(93, 71, 164, .14);
+      }
+      a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      a strong { font-size: 20px; font-weight: 650; }
+      a span { color: var(--muted); }
+
+      @media (max-width: 540px) {
+        ul { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>项目导航</h1>
+        <p>在新标签页打开游戏或编辑器。</p>
+      </header>
+      <nav aria-label="项目入口">
+        <ul>
+          <li class="game-entry"><a href="index.html" target="_blank" rel="noopener">
+            <strong>启动游戏</strong><span>余烬刻度 Demo</span>
+          </a></li>
+          <li><a href="node-editor/index.html" target="_blank" rel="noopener">
+            <strong>地图节点</strong><span>编辑地图布局、揭示边和节点引用</span>
+          </a></li>
+          <li><a href="node-editor/events.html" target="_blank" rel="noopener">
+            <strong>事件集</strong><span>配置地点事件入口、条件和权重</span>
+          </a></li>
+          <li><a href="battle-scene-editor/index.html" target="_blank" rel="noopener">
+            <strong>战斗场景</strong><span>在 3D 场景中摆放单位并配置交互</span>
+          </a></li>
+          <li><a href="npc-editor/index.html" target="_blank" rel="noopener">
+            <strong>剧情</strong><span>编辑 NPC 与世界对话，测试剧情状态</span>
+          </a></li>
+        </ul>
+      </nav>
+    </main>
+  </body>
+</html>

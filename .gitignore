@@ -8,6 +8,7 @@ assets/battle-units/*
 !assets/battle-units/lucy.webp
 !assets/battle-units/eddie.webp
 !assets/battle-units/dungling.webp
+!assets/battle-units/pending.webp
 !assets/battle-units/card-art.webp
 *.rar
 /ArtSketch

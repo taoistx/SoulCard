@@ -90,7 +90,7 @@ const sceneBundle = require("../battle-scenes/scenes.json");
     await page.mouse.move(20, 20);
     assert.equal(await page.evaluate(() => window.sceneOutline.id), null);
     await page.mouse.click(point.x, point.y);
-    assert.equal(await page.locator("#worldModalTitle").innerText(), "渔夫 艾迪");
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "打捞者 艾迪");
     await button("你在这里做什么？").click();
     await button(/返回$/).click();
     await button("交易").click();
