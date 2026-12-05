@@ -29,7 +29,7 @@
 
 ## 本地入口
 
-- 在项目根目录双击 [启动编辑器.cmd](启动编辑器.cmd) 打开项目导航页 `http://127.0.0.1:8765/editors.html`。游戏和四个编辑器均可从导航页在新标签页打开。[启动Demo.cmd](启动Demo.cmd) 可直达游戏 `http://127.0.0.1:8765/index.html`，子目录内原有的启动脚本可直达对应编辑器。
+- 在项目根目录双击 [启动编辑器.cmd](启动编辑器.cmd) 打开项目导航页 `http://127.0.0.1:8765/editors.html`。游戏、编辑器和卡牌测试器均可从导航页在新标签页打开。[启动Demo.cmd](启动Demo.cmd) 可直达游戏 `http://127.0.0.1:8765/index.html`，子目录内原有的启动脚本可直达对应编辑器。
 - Demo 和编辑器共用同一个 Python 3.10+ 本地服务，默认监听 `127.0.0.1:8765`。同一项目目录在同一端口反复启动会复用服务。需要停止时，在启动服务的窗口按 Ctrl+C 或关闭窗口。
 - 从终端可运行 `python demo-server.py --page editors`，或用 `--page demo` 直达游戏。`--no-open` 只启动服务。`--port 端口号` 可指定其他端口，浏览器地址以终端输出为准。
 - 从旧版临时端口迁移时，先在原剧情编辑器标签页保存未保存的草稿，再打开新入口。浏览器会话草稿按地址和标签页隔离。
@@ -41,6 +41,7 @@
 | 地图节点 | `/node-editor/index.html` 编辑地图布局、揭示边及节点引用，保存到 `world-map.js`。 | [地图节点编辑器](node-editor/编辑器结构与约定.md#地图节点编辑器) |
 | 事件集 | `/node-editor/events.html` 编辑地点事件入口、条件与权重，保存到 `world-events.js`。 | [事件集编辑器](node-editor/编辑器结构与约定.md#事件集编辑器) |
 | 战斗场景 | `/battle-scene-editor/index.html` 在 3D 中摆放角色、配置受击反应与对话，保存到 `battle-scenes/scenes.json`。节点通过 `battleSceneId` 引用。 | [节点引用约定](node-editor/编辑器结构与约定.md#地图节点编辑器) |
+| 卡牌测试器 | `/card-tester/index.html` 选择起手、对手和初始条件，通过独立页面实例启动实战。配置保存在当前标签页内存。 | `card-tester/tester.js` 定义试牌预设，通过 `BattleBridge.startBattle` 启动。 |
 | 剧情 | `/npc-editor/index.html` 用节点图、文本和状态沙盒编辑 NPC 与世界对话，可写回配置目录。 | [剧情编辑器](npc-editor/编辑器结构与约定.md) |
 
 - 新增编辑器时，在 [editors.html](editors.html) 添加导航链接，并在本表登记页面路径、职责和配置写入位置。需要读写接口时，将路由接入 [project_server.py](project_server.py) 的项目服务，页面使用同源相对地址，沿用相关数据的校验和写回约定。

@@ -75,6 +75,11 @@ function bindInput(parent, label, value, onChange, options = {}) {
   return input;
 }
 
+function addAutoId(parent, label, value, options) {
+  const input = bindInput(parent, label, value, () => {}, { readOnly: true });
+  parent.append(window.EditorAutoId.field(input.parentElement, { ...options, feedback }));
+}
+
 function setPosition(entry, point) {
   const { minX, maxX, minZ, maxZ } = BattleSceneData.positionBounds(registry.combatants[resolveUnit(entry).combatantId]?.group);
   entry.position = {
@@ -86,13 +91,17 @@ function setPosition(entry, point) {
   dirty();
 }
 
-function renderControls() {
-  const current = scene(), selected = unit();
+function renderSceneList() {
   $("#scenes").replaceChildren(...bundle.scenes.map((entry) => button(entry.name, () => {
     sceneId = entry.id;
     unitId = null;
     render();
   }, entry.id === sceneId)));
+}
+
+function renderControls() {
+  const current = scene(), selected = unit();
+  renderSceneList();
   $("#units").replaceChildren(...units().map((entry) => button(`${nameOf(entry)} · ${entry === current.enemy ? "敌对" : "中立"}`, () => selectUnit(entry.id), entry === selected)));
   $("#addScene").disabled = false;
   $("#addUnit").disabled = !current;
@@ -103,21 +112,25 @@ function renderControls() {
   const properties = make("div");
   properties.className = "properties";
   inspector.append(make("h2", "场景属性"), properties);
-  bindInput(properties, "场景 ID", current.id, () => {}, { readOnly: true });
-  bindInput(properties, "名称", current.name, (value) => { current.name = value.trim(); renderControls(); dirty(); });
+  const attachedToMap = window.WORLD_MAP_BUNDLE?.map.nodes.some((node) => node.battleSceneId === current.id);
+  const attachedToEvents = Object.values(window.WORLD_EVENT_SET_BUNDLE?.eventSets || {}).some((set) =>
+    set.entries.some((entry) => entry.kind === "scene" && entry.battleSceneId === current.id));
+  const references = [attachedToMap && "地图节点", attachedToEvents && "事件集"].filter(Boolean).join("和");
+  addAutoId(properties, "场景 ID", current.id, {
+    getName: () => sceneName.value, getUsedIds: () => bundle.scenes.map(({ id }) => id),
+    blockReason: () => references ? `${references}仍在引用此场景，无法修改 ID` : "",
+    applyId: (id) => { sceneId = current.id = id; renderControls(); dirty(); },
+  });
+  const sceneName = bindInput(properties, "名称", current.name, (value) => { current.name = value.trim(); renderSceneList(); dirty(); });
   const removeScene = button("删除场景", () => {
     bundle.scenes = bundle.scenes.filter((entry) => entry !== current);
     sceneId = bundle.scenes[0]?.id;
     unitId = null;
     render();
   });
-  const attachedToMap = window.WORLD_MAP_BUNDLE?.map.nodes.some((node) => node.battleSceneId === current.id);
-  const attachedToEvents = Object.values(window.WORLD_EVENT_SET_BUNDLE?.eventSets || {}).some((set) =>
-    set.entries.some((entry) => entry.kind === "scene" && entry.battleSceneId === current.id));
-  const attached = attachedToMap || attachedToEvents;
-  removeScene.disabled = Boolean(attached);
+  removeScene.disabled = Boolean(references);
   properties.append(removeScene);
-  if (attached) properties.append(make("small", `${[attachedToMap && "地图节点", attachedToEvents && "事件集"].filter(Boolean).join("和")}仍在引用此场景。`));
+  if (references) properties.append(make("small", `${references}仍在引用此场景。`));
   if (!selected) return;
   const isEnemy = current.enemy === selected;
   const model = registry.models[selected.npcModelId];
@@ -125,7 +138,11 @@ function renderControls() {
   const fields = make("div");
   fields.className = "properties";
   inspector.append(make("h2", "单位属性"), fields);
-  bindInput(fields, "单位 ID", selected.id, () => {}, { readOnly: true });
+  addAutoId(fields, "单位 ID", selected.id, {
+    getName: () => nameOf(selected) || "", getUsedIds: () => ["player", ...units().map(({ id }) => id)],
+    format: (id) => id.startsWith("groundItem") ? `unit_${id}` : id,
+    applyId: (id) => { unitId = selected.id = id; render(); },
+  });
   if (!isEnemy) {
     const available = Object.entries(registry.models).filter(([id]) =>
       !current.units.some((entry) => entry !== selected && entry.npcModelId === id));

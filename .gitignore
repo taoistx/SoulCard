@@ -15,4 +15,7 @@ assets/battle-units/*
 /.npc-editor-settings.json
 __pycache__/
 /world-dialogues/archive
-/tests
+/tests/*
+!/tests/corrosion-cards-flow.cjs
+!/tests/card-tester-flow.cjs
+!/tests/card-tester-flow.cjs

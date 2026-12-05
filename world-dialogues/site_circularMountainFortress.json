@@ -10,7 +10,8 @@
   "nodes": {
     "root": {
       "body": "",
-      "options": []
+      "options": [],
+      "effects": []
     }
   },
   "editor": {
@@ -18,6 +19,12 @@
       "canvas": "剧情大纲.canvas",
       "group": "环境节点",
       "cardId": "dc8df9be811eb03e"
+    },
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      }
     }
   }
 }

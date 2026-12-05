@@ -76,6 +76,23 @@ test("a hit can bypass tolerance without consuming it or changing cached damage"
   assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage], [67, 1, 10]);
 });
 
+test("willpower prevents lethal damage only on the next buffered release", () => {
+  const player = { hp: 12, block: 3, tolerance: 40, surviveBufferedDamage: true };
+  assert.equal(Field.hit(player, 22), 0);
+  assert.deepEqual([player.hp, player.block, player.tolerance, player.bufferedDamage], [12, 0, 21, 19]);
+  assert.equal(Field.hit(player, 24), 11);
+  assert.deepEqual([player.hp, player.tolerance, player.bufferedDamage], [1, 0, 0]);
+  assert.equal(Field.hit(player, 1), 1);
+  assert.equal(player.hp, 0);
+});
+
+test("clearing the buffer removes willpower even before the first hit", () => {
+  const player = { hp: 1, block: 0, tolerance: 40, surviveBufferedDamage: true };
+  Field.clearBufferedDamage(player);
+  assert.equal(Field.hit(player, 40), 1);
+  assert.equal(player.hp, 0);
+});
+
 const catalog = {
   quick: { id: "quick", type: "attack", name: "短促刺击", damage: 6, cost: 1, bleed: 1 },
   heavy: { id: "heavy", type: "attack", name: "葬仪重斩", damage: 36, cost: 4 },

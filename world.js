@@ -252,6 +252,7 @@ function createInitialWorld() {
     maxHp: 60,
     currentNodeId: WORLD_MAP.startNodeId,
     exploredNodes: new Set([WORLD_MAP.startNodeId]),
+    startDescriptionSeen: false,
     flags: {},
     npcs: window.NpcModels.createStates(),
     inventory: { rustySword: 1, freshFlesh: 1 },
@@ -638,6 +639,7 @@ function moveAcrossWorldEdge(toId) {
   world.currentNodeId = toId;
   if (firstVisit) world.exploredNodes.add(toId);
   renderWorld(); focusCameraOnNode(node);
+  if (firstVisit && showNodeDescription(node, { arrivalPaid: true })) return false;
   if (node.battleSceneId && !firstVisit) return true;
   if (firstVisit || (isCrossroadsSite(node) && crossroadsMonsterPresent())) {
     triggerNodeEvent(node, { arrivalPaid: firstVisit });
@@ -653,6 +655,7 @@ function moveAlongWorldPath(route) {
 
 function closeWorldModal() {
   elsWorld.modal.classList.add("hidden");
+  elsWorld.mapScreen.inert = false;
   interactionLocked = false;
   renderWorld();
   if (activeWorldScene) queueMicrotask(refreshWorldSceneAfterOverlay);
@@ -660,7 +663,6 @@ function closeWorldModal() {
 
 function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true, showLeaveOption = true }) {
   resetWorldShop();
-  // Descriptions own the screen until their final option explicitly opens the next interaction.
   interactionLocked = true;
   worldModalDismissible = allowClose;
   elsWorld.modalKicker.textContent = kicker;
@@ -693,6 +695,20 @@ function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, 
     elsWorld.game.inert = true;
     elsWorld.modalOptions.querySelector("button:enabled")?.focus();
   }
+}
+
+function showNodeDescription(node, eventOptions) {
+  if (typeof node.description !== "string" || !node.description.trim()) return false;
+  showWorldModal({
+    kicker: "",
+    title: node.label,
+    bodyText: node.description,
+    allowClose: false,
+    options: [{ label: "继续", action: () => triggerNodeEvent(node, eventOptions) }],
+  });
+  elsWorld.mapScreen.inert = true;
+  elsWorld.modalOptions.querySelector("button").focus();
+  return true;
 }
 
 function openCharacterPanel() {
@@ -1132,6 +1148,10 @@ function interactWithCurrentNode() {
   if (!isWorldActive() || activeWorldScene || world.hp <= 0 || getFlag("becameDung")) return;
   const node = getCurrentNode();
   if (!node || interactionLocked || !isNodeAvailable(node)) return;
+  if (node.id === WORLD_MAP.startNodeId && !world.startDescriptionSeen && showNodeDescription(node)) {
+    world.startDescriptionSeen = true;
+    return;
+  }
   return triggerNodeEvent(node);
 }
 
@@ -1358,6 +1378,7 @@ async function startNewRun() {
   interactionLocked = false;
   worldModalDismissible = true;
   elsWorld.modal.classList.add("hidden");
+  elsWorld.mapScreen.inert = false;
   elsWorld.characterPanel.classList.add("hidden");
   $w("#introOverlay").classList.remove("visible");
   elsWorld.game.classList.add("hidden");

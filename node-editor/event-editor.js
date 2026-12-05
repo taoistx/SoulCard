@@ -17,6 +17,7 @@ let currentSetId = null;
 let selectedEntryIndex = null;
 let npcIds = [];
 let enemyIds = [];
+let combatants = {};
 let battleScenes = [];
 let battleSceneLoadError = null;
 let history = [];
@@ -37,7 +38,7 @@ function persistDraft() {
 function updateHistoryUi() { els.undo.disabled = historyIndex <= 0; els.redo.disabled = historyIndex < 0 || historyIndex >= history.length - 1; const clean = snapshot() === cleanSnapshot; els.dirty.textContent = clean ? "已保存" : "未保存"; els.dirty.classList.toggle("saved", clean); }
 function resetHistory(savedBundle) { history = [snapshot()]; historyIndex = 0; cleanSnapshot = JSON.stringify(savedBundle); persistDraft(); updateHistoryUi(); }
 function recordHistory() { const next = snapshot(); if (next === history[historyIndex]) return; history = history.slice(0, historyIndex + 1); history.push(next); if (history.length > 100) history.shift(); else historyIndex++; persistDraft(); updateHistoryUi(); }
-function mutate(change) { change(); recordHistory(); renderAll(); }
+function mutate(change, render = true) { change(); recordHistory(); if (render) renderAll(); }
 function restoreHistory(index) { if (index < 0 || index >= history.length) return; historyIndex = index; bundle = JSON.parse(history[index]); if (!bundle.eventSets[currentSetId]) currentSetId = Object.keys(bundle.eventSets)[0]; if (!currentEntry()) selectedEntryIndex = null; persistDraft(); renderAll(); updateHistoryUi(); }
 
 function uniqueId(base, used) { let root = String(base || "event").replace(/[^A-Za-z0-9_-]/g, "") || "event"; if (!/^[A-Za-z]/.test(root)) root = `event${root}`; let id = root, n = 2; while (used.includes(id)) id = `${root}${n++}`; return id; }
@@ -45,11 +46,16 @@ function makeInput(label, value, onChange, options = {}) { const wrapper = h("la
 function makeSelect(label, value, choices, onChange, options = {}) { const wrapper = h("label", options.wide ? "wide" : "", label); const select = document.createElement("select"); choices.forEach(([id, name]) => { const option = h("option", "", name); option.value = id; option.selected = id === value; select.appendChild(option); }); select.addEventListener("change", () => onChange(select.value)); wrapper.appendChild(select); return wrapper; }
 function conditionEditor(value, onChange) { const card = h("div", "card"); card.appendChild(h("p", "subtle", "可选。留空表示该元素始终进入权重池。")); const area = document.createElement("textarea"); area.rows = 7; area.value = value ? JSON.stringify(value, null, 2) : ""; area.placeholder = '{ "mode": "all", "clauses": [] }'; area.addEventListener("change", () => { if (!area.value.trim()) return onChange(null); try { onChange(JSON.parse(area.value)); } catch { showFeedback("条件 JSON 格式无效", true); area.value = value ? JSON.stringify(value, null, 2) : ""; } }); card.appendChild(area); return card; }
 
+function setRenameBlock() {
+  const references = mapReferences(currentSetId);
+  return references.length ? `事件集正被节点引用，不能改 ID：${references.join("、")}` : "";
+}
+
 function renameSet(nextId) {
   if (nextId === currentSetId) return;
   if (!ID_PATTERN.test(nextId) || bundle.eventSets[nextId]) return showFeedback("事件集 ID 无效或重复", true);
-  const references = mapReferences(currentSetId);
-  if (references.length) return showFeedback(`事件集正被节点引用，不能改 ID：${references.join("、")}`, true);
+  const blocked = setRenameBlock();
+  if (blocked) return showFeedback(blocked, true);
   mutate(() => { const entries = Object.entries(bundle.eventSets).map(([id, set]) => [id === currentSetId ? nextId : id, set]); bundle.eventSets = Object.fromEntries(entries); currentSetId = nextId; });
 }
 
@@ -84,9 +90,21 @@ function renderEntries() {
 
 function renderSetInspector() {
   const set = currentSet(); if (!set) return;
-  els.inspectorKind.textContent = "事件集"; els.inspector.appendChild(h("h3", "", set.name));
+  const title = h("h3", "", set.name);
+  els.inspectorKind.textContent = "事件集"; els.inspector.appendChild(title);
   const fields = h("div", "field-grid");
-  fields.append(makeInput("稳定 ID", currentSetId, renameSet), makeInput("显示名称", set.name, (value) => mutate(() => { set.name = value; })));
+  const name = makeInput("显示名称", set.name, (value) => {
+    mutate(() => { set.name = value; }, false);
+    title.textContent = value;
+    renderSetList();
+    renderEntries();
+  });
+  name.classList.add("auto-id-name");
+  fields.append(window.EditorAutoId.field(makeInput("稳定 ID", currentSetId, renameSet), {
+    getName: () => name.querySelector("input").value,
+    getUsedIds: () => Object.keys(bundle.eventSets),
+    applyId: renameSet, feedback: showFeedback, blockReason: setRenameBlock,
+  }), name);
   els.inspector.appendChild(fields);
   const references = mapReferences(currentSetId);
   els.inspector.appendChild(h("p", "subtle", references.length ? `地图引用：${references.join("、")}` : "当前没有地图节点引用，可安全改名或删除。"));
@@ -102,11 +120,28 @@ function makeEntry(kind, id, weight = 1, when) {
   return entry;
 }
 
+function entryName(entry) {
+  switch (entry.kind) {
+    case "scene": return battleScenes.find(({ id }) => id === entry.battleSceneId)?.name || KIND_NAMES.scene;
+    case "dialogue": return DIALOGUES[entry.dialogueId] || KIND_NAMES.dialogue;
+    case "npc": return (npcIds.includes(entry.npcId) && window.NpcDialogueData.get(entry.npcId).name) || KIND_NAMES.npc;
+    case "battle": return combatants[entry.enemyId]?.displayName || entry.enemyId || KIND_NAMES.battle;
+    default: return "";
+  }
+}
+
 function renderEntryInspector() {
   const entry = currentEntry(); if (!entry) return renderSetInspector();
   els.inspectorKind.textContent = "事件元素"; els.inspector.appendChild(h("h3", "", entry.id));
   const fields = h("div", "field-grid");
-  fields.append(makeInput("元素 ID", entry.id, (value) => mutate(() => { if (!ID_PATTERN.test(value) || currentSet().entries.some((item, index) => index !== selectedEntryIndex && item.id === value)) return showFeedback("元素 ID 无效或重复", true); entry.id = value; })), makeInput("权重", entry.weight, (value) => mutate(() => { entry.weight = Math.max(1, value || 1); }), { type: "number" }));
+  const renameEntry = (value) => mutate(() => {
+    if (!ID_PATTERN.test(value) || currentSet().entries.some((item) => item !== entry && item.id === value)) return showFeedback("元素 ID 无效或重复", true);
+    entry.id = value;
+  });
+  fields.append(window.EditorAutoId.field(makeInput("元素 ID", entry.id, renameEntry), {
+    getName: () => entryName(entry), getUsedIds: () => currentSet().entries.map(({ id }) => id),
+    applyId: renameEntry, feedback: showFeedback,
+  }), makeInput("权重", entry.weight, (value) => mutate(() => { entry.weight = Math.max(1, value || 1); }), { type: "number" }));
   fields.appendChild(makeSelect("类型", entry.kind, Object.entries(KIND_NAMES), (value) => mutate(() => {
     currentSet().entries[selectedEntryIndex] = makeEntry(value, entry.id, entry.weight, entry.when);
   }), { wide: true }));
@@ -215,11 +250,19 @@ async function refreshBattleScenes() {
 
 async function initialize() {
   try {
-    await Promise.all([window.WorldDialogueData.ready, window.NpcDialogueData.ready, refreshBattleScenes()]);
+    const [loadedCombatants] = await Promise.all([
+      window.BattleData.ready.catch(() => null), window.WorldDialogueData.ready, window.NpcDialogueData.ready, refreshBattleScenes(),
+    ]);
     DIALOGUES = Object.fromEntries(Object.values(window.WorldDialogueData.getAll()).map((dialogue) => [dialogue.id, dialogue.name]));
     const npc = window.NpcDialogueData.getManifest();
-    const battle = await fetch("../battle-data/manifest.json", { cache: "no-store" }).then((r) => r.json());
-    npcIds = Object.keys(npc.dialogues || {}); enemyIds = Object.keys(battle.combatants || {});
+    npcIds = Object.keys(npc.dialogues || {});
+    if (loadedCombatants) {
+      combatants = loadedCombatants;
+      enemyIds = Object.keys(combatants);
+    } else {
+      const battle = await fetch("../battle-data/manifest.json", { cache: "no-store" }).then((r) => r.json());
+      enemyIds = Object.keys(battle.combatants || {});
+    }
     const savedBundle = window.WORLD_EVENT_SET_BUNDLE;
     const draft = sessionStorage.getItem("event-set-editor-draft"); let source = savedBundle;
     if (draft) { try { const parsed = JSON.parse(draft); if (parsed?.schemaVersion === 1) source = parsed; } catch {} }

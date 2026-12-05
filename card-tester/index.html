@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>卡牌测试器 · 余烬刻度</title>
+    <link rel="stylesheet" href="tester.css" />
+    <script defer src="../card-catalog.js"></script>
+    <script defer src="../battle-data-loader.js"></script>
+    <script defer src="tester.js"></script>
+  </head>
+  <body>
+    <main id="setup">
+      <header class="page-header">
+        <div>
+          <h1>卡牌测试器</h1>
+          <p>指定起手和敌人行动，在实战里验证卡牌效果。</p>
+        </div>
+        <a href="../editors.html">返回项目导航</a>
+      </header>
+      <form id="testForm" class="setup-grid">
+        <section class="panel library" aria-labelledby="libraryTitle">
+          <h2 id="libraryTitle">卡牌库</h2>
+          <div class="filters">
+            <label>搜索卡牌 <input id="cardSearch" type="search" placeholder="牌名或 ID" /></label>
+            <label>系别 <select id="schoolFilter"><option value="">全部</option></select></label>
+          </div>
+          <div id="cardList" class="card-list" aria-label="选择测试卡牌"></div>
+          <p id="noCards" hidden>没有符合条件的卡牌。</p>
+          <div class="library-actions">
+            <button id="addOpeningCard" type="button" disabled>加入起手</button>
+            <button id="usePreset" type="button" disabled>套用此牌预设</button>
+          </div>
+        </section>
+        <section class="panel settings" aria-labelledby="testCardName">
+          <div class="card-heading">
+            <div>
+              <div id="testCardSchool" class="card-school"></div>
+              <h2 id="testCardName"></h2>
+            </div>
+            <div id="testCardCost" class="card-cost"></div>
+          </div>
+          <p id="testCardEffect" class="card-effect"></p>
+          <p id="testCardHint" class="card-hint" hidden></p>
+          <fieldset class="hand-settings">
+            <legend>起手牌</legend>
+            <ul id="openingHand" class="hand-list"></ul>
+            <p id="emptyHand" hidden>请从卡牌库加入起手牌。</p>
+          </fieldset>
+          <div class="fields encounter">
+            <label>对手 <select name="enemy"></select></label>
+            <label>首个行动 <select name="skill"></select></label>
+            <label>距出手时刻 <input name="windup" type="number" min="1" max="99" value="4" required /></label>
+            <label>对手起始生命 <input name="enemyHp" type="number" min="1" required /></label>
+          </div>
+          <details id="startingConditions">
+            <summary>初始状态与道具</summary>
+            <div class="fields conditions">
+              <label>对手立场
+                <select name="stance"><option value="hostile">敌对</option><option value="neutral">非敌对</option></select>
+              </label>
+              <label>失衡剩余时刻 <input name="breakRemaining" type="number" min="0" max="99" required /></label>
+              <label>伤口层数 <input name="wounds" type="number" min="0" max="99" required /></label>
+              <label>蠕虫寄生层数 <input name="worms" type="number" min="0" max="99" required /></label>
+              <label>点燃层数 <input name="ignition" type="number" min="0" max="99" required /></label>
+              <label>首招打断累积 <input name="interruptDamage" type="number" min="0" max="99" required /></label>
+              <label>玩家起始生命 <input name="playerHp" type="number" min="1" max="66" required /></label>
+              <label>玩家耐受 <input name="tolerance" type="number" min="0" max="99" required /></label>
+              <label>玩家缓存伤害 <input name="bufferedDamage" type="number" min="0" max="99" required /></label>
+              <label>易燃物 <input name="flammable" type="number" min="0" max="99" required /></label>
+              <label>孢粉 <input name="sporePowder" type="number" min="0" max="99" required /></label>
+              <label>新鲜血肉 <input name="freshFlesh" type="number" min="0" max="99" required /></label>
+            </div>
+          </details>
+          <div class="form-actions">
+            <button id="launchBattle" class="primary" type="submit" disabled>进入战斗</button>
+          </div>
+          <p id="setupMessage" role="status">正在载入战斗数据…</p>
+        </section>
+      </form>
+    </main>
+    <section id="match" aria-label="卡牌测试战斗" hidden>
+      <div id="battleHost"></div>
+      <p id="loadingBattle" class="loading" role="status">正在准备战斗…</p>
+      <div class="match-actions" aria-label="测试操作">
+        <button id="repeatBattle" type="button">重开同一局</button>
+        <button id="backToSetup" type="button">返回配置</button>
+      </div>
+    </section>
+  </body>
+</html>

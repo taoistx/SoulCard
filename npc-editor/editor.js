@@ -301,11 +301,11 @@ function effectsEditor(effects, onChange) {
   return root;
 }
 
-function textSpecEditor(label, owner, key, { fallback = "" } = {}) {
+function textSpecEditor(label, owner, key, { fallback = "", onDefaultChange = (value) => mutate(() => setDefaultText(owner, key, value)) } = {}) {
   const title = key === "title";
   const root = h("section", "card");
   if (!title) root.appendChild(h("h4", "", label));
-  root.appendChild(makeInput(title ? label : "默认文本", simpleText(owner[key]), (value) => mutate(() => setDefaultText(owner, key, value)), { multiline: !title, rows: key === "body" ? 6 : 3, placeholder: fallback }));
+  root.appendChild(makeInput(title ? label : "默认文本", simpleText(owner[key]), onDefaultChange, { multiline: !title, rows: key === "body" ? 6 : 3, placeholder: fallback }));
   if (title) root.appendChild(h("p", "help", "标题留空时使用对话的显示名称。"));
   const variants = owner[key]?.variants || [];
   variants.forEach((variant, index) => {
@@ -324,19 +324,38 @@ function textSpecEditor(label, owner, key, { fallback = "" } = {}) {
   return root;
 }
 
+function autoNameBlock() {
+  if (savingJson || window.DialogueTextEditor?.isBusy()) return "请等待保存或转换完成后再自动命名";
+  return window.DialogueTextEditor?.hasDraft() ? "请先处理尚未转换的文本草稿，再自动命名" : "";
+}
+
 function renderNpcInspector() {
   const dialogue = current();
   els.inspectorKind.textContent = isWorldDialogue() ? "世界对话" : "NPC";
   els.inspector.appendChild(h("p", "help", `来源：${sourceDirectory()}/${sourceFile()}`));
   for (const reference of dialogueReferences(dialogue)) els.inspector.appendChild(h("p", "help", `引用：${reference}`));
-  els.inspector.appendChild(h("h3", "", dialogue.name));
+  const heading = h("h3", "", dialogue.name);
+  els.inspector.appendChild(heading);
   const fields = h("div", "field-grid");
-  fields.appendChild(makeInput("稳定 ID", dialogue.id, renameNpc));
-  fields.appendChild(makeInput("显示名称", dialogue.name, (value) => mutate(() => { dialogue.name = value; })));
+  const entry = dialogue.nodes[dialogue.start.default];
+  const entryTitle = entry && textSpecEditor("默认入口标题", entry, "title", { fallback: dialogue.name });
+  const nameField = makeInput("显示名称", dialogue.name, (value) => {
+    mutate(() => { dialogue.name = value; }, false);
+    heading.textContent = value;
+    if (entryTitle) entryTitle.querySelector("input").placeholder = value;
+    renderAll({ keepInspector: true });
+  });
+  nameField.classList.add("auto-id-name");
+  const prefix = dialogue.kind === "world" ? /^(?:site|event|ending)_/.exec(dialogue.id)?.[0] || "" : "";
+  fields.append(window.EditorAutoId.field(makeInput("稳定 ID", dialogue.id, renameNpc), {
+    getName: () => nameField.querySelector("input").value,
+    getUsedIds: () => Object.values(documents).filter(({ kind }) => kind === dialogue.kind).map(({ id }) => id),
+    applyId: renameNpc, feedback: showFeedback, blockReason: autoNameBlock,
+    format: (id) => `${prefix}${id}`,
+  }), nameField);
   fields.appendChild(makeSelect("默认入口", dialogue.start.default, Object.keys(dialogue.nodes).map((id) => [id, id]), (value) => mutate(() => { dialogue.start.default = value; })));
   els.inspector.appendChild(fields);
-  const entry = dialogue.nodes[dialogue.start.default];
-  if (entry) els.inspector.appendChild(textSpecEditor("默认入口标题", entry, "title", { fallback: dialogue.name }));
+  if (entryTitle) els.inspector.appendChild(entryTitle);
   els.inspector.appendChild(h("h4", "", "条件入口规则（从上到下）"));
   (dialogue.start.rules || []).forEach((rule, index) => {
     const card = h("div", "card rule-summary"); card.appendChild(makeSelect(`规则 ${index + 1} 目标`, rule.node, Object.keys(dialogue.nodes).map((id) => [id, id]), (value) => mutate(() => { rule.node = value; })));
@@ -347,14 +366,26 @@ function renderNpcInspector() {
 }
 
 function renderNodeInspector() {
-  const dialogue = current(), node = dialogue.nodes[selectedNodeId];
+  const dialogue = current(), id = selectedNodeId, node = dialogue.nodes[id];
   els.inspectorKind.textContent = selectedOptionIndex === null ? "节点" : "选项";
   if (selectedOptionIndex !== null) return renderOptionInspector(node, nodeOptions(node)[selectedOptionIndex]);
   els.inspector.appendChild(h("h3", "", selectedNodeId));
   const fields = h("div", "field-grid");
-  const nodeIdField = makeInput("节点 ID", selectedNodeId, (value) => renameNode(selectedNodeId, value));
-  if (window.DialogueEditorEnvironment?.sampleOnly) nodeIdField.querySelector("input").readOnly = true;
-  fields.appendChild(nodeIdField);
+  const title = textSpecEditor("节点标题", node, "title", {
+    fallback: dialogue.name,
+    onDefaultChange: (value) => {
+      mutate(() => setDefaultText(node, "title", value), false);
+      renderAll({ keepInspector: true });
+    },
+  });
+  const nodeIdField = makeInput("节点 ID", id, (value) => renameNode(id, value));
+  const sample = window.DialogueEditorEnvironment?.sampleOnly;
+  if (sample) nodeIdField.querySelector("input").readOnly = true;
+  fields.appendChild(window.EditorAutoId.field(nodeIdField, {
+    getName: () => title.querySelector("input").value.trim() || (sample ? simpleText(node.body).split("\n", 1)[0] : dialogue.name),
+    getUsedIds: () => [...Object.keys(dialogue.nodes), ...Object.keys(dialogue.optionLists || {})],
+    applyId: (nextId) => renameNode(id, nextId), feedback: showFeedback, blockReason: autoNameBlock,
+  }));
   const optionSource = node.optionList || dialogue.editor?.textAuthoring?.optionSources?.[selectedNodeId];
   if (dialogue.optionLists) {
     fields.appendChild(makeSelect("选项组 ID（共享修改）", node.optionList || "", [["", "无"], ...Object.keys(dialogue.optionLists).map((id) => [id, id])], (id) => mutate(() => { if (id) node.optionList = id; else delete node.optionList; })));
@@ -362,7 +393,7 @@ function renderNodeInspector() {
   if (optionSource) els.inspector.appendChild(h("p", "help", `此节点保留自己的正文，选项组 / 复用 ${optionSource}；编辑选项会影响所有引用它的节点。`));
   fields.appendChild(makeInput("眉题", simpleText(node.kicker), (value) => mutate(() => setDefaultText(node, "kicker", value)), { wide: true }));
   els.inspector.appendChild(fields);
-  els.inspector.appendChild(textSpecEditor("节点标题", node, "title", { fallback: dialogue.name }));
+  els.inspector.appendChild(title);
   els.inspector.appendChild(textSpecEditor("正文与条件文本", node, "body"));
   if (isWorldDialogue()) {
     fields.appendChild(makeSelect("入口动作（执行后转场）", node.onEnter || "", [["", "无"], ...Object.entries(window.WorldDialogueCatalog.actions)], (value) => mutate(() => { if (value) node.onEnter = value; else delete node.onEnter; })));
@@ -390,15 +421,31 @@ function renderNodeInspector() {
 }
 
 function renderOptionInspector(node, option) {
-  els.inspector.appendChild(h("h3", "", simpleText(option.label) || option.id));
+  const heading = h("h3", "", simpleText(option.label) || option.id);
+  els.inspector.appendChild(heading);
   const fields = h("div", "field-grid");
-  fields.appendChild(makeInput("选项 ID", option.id, (value) => mutate(() => { if (/^[A-Za-z][A-Za-z0-9_-]*$/.test(value) && !nodeOptions(node).some((item, i) => i !== selectedOptionIndex && item.id === value)) option.id = value; else showFeedback("选项 ID 无效或重复", true); })));
+  const label = textSpecEditor("选项文字", option, "label", {
+    onDefaultChange: (value) => {
+      mutate(() => setDefaultText(option, "label", value), false);
+      heading.textContent = value || option.id;
+      renderAll({ keepInspector: true });
+    },
+  });
+  const renameOption = (value) => mutate(() => {
+    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(value) || nodeOptions(node).some((item) => item !== option && item.id === value)) return showFeedback("选项 ID 无效或重复", true);
+    option.id = value;
+  });
+  fields.appendChild(window.EditorAutoId.field(makeInput("选项 ID", option.id, renameOption), {
+    getName: () => label.querySelector("textarea").value,
+    getUsedIds: () => nodeOptions(node).map(({ id }) => id),
+    applyId: renameOption, feedback: showFeedback, blockReason: autoNameBlock,
+  }));
   fields.appendChild(makeSelect("下一节点", option.next || "", [["", "结束 / 不跳转"], ...Object.keys(current().nodes).map((id) => [id, id])], (value) => mutate(() => { if (value) option.next = value; else delete option.next; })));
   fields.appendChild(makeInput("具名动作", option.action || "", (value) => mutate(() => { if (value) option.action = value; else delete option.action; }), { list: "actionIds", wide: true }));
   els.inspector.appendChild(fields);
   fields.appendChild(makeInput("商店 ID", option.shopId || "", (value) => mutate(() => { if (value) option.shopId = value; else delete option.shopId; })));
   if (!isWorldDialogue()) fields.appendChild(makeSelect("NPC 立场", option.stance || "", [["", "无"], ...Object.entries(Runtime.catalog.stances)], (value) => mutate(() => { if (value) option.stance = value; else delete option.stance; })));
-  els.inspector.appendChild(textSpecEditor("选项文字", option, "label"));
+  els.inspector.appendChild(label);
   els.inspector.appendChild(textSpecEditor("提示文字", option, "hint"));
   els.inspector.appendChild(h("h4", "", "显示条件"));
   els.inspector.appendChild(conditionEditor(option.visibleWhen, (group) => mutate(() => { if (group) option.visibleWhen = group; else delete option.visibleWhen; })));
@@ -610,7 +657,7 @@ function renderNpcSelect() {
   if (!matches.some((d) => documentKey(d) === currentId)) { const placeholder = h("option", "", matches.length ? "选择筛选结果" : "无匹配对话"); placeholder.value = ""; placeholder.selected = true; els.npcSelect.prepend(placeholder); }
 }
 
-function renderAll() {
+function renderAll({ keepInspector = false } = {}) {
   const empty = !current();
   [els.addNode, els.npcSettings, els.validate, els.sandboxButton, els.apply, $("#saveTextJsonButton")].forEach((button) => { button.disabled = empty || savingJson; });
   if (empty) {
@@ -623,7 +670,8 @@ function renderAll() {
   $("#textModeButton").disabled = false;
   if (selectedNodeId && !current().nodes[selectedNodeId]) selectedNodeId = null;
   if (selectedOptionIndex !== null && !nodeOptions(current().nodes[selectedNodeId])[selectedOptionIndex]) selectedOptionIndex = null;
-  renderNpcSelect(); renderNodeList(); renderGraph(); renderInspector();
+  renderNpcSelect(); renderNodeList(); renderGraph();
+  if (!keepInspector) renderInspector();
   els.selectionStatus.textContent = selectedNodeId ? `${selectedNodeId}${selectedOptionIndex === null ? "" : ` / 选项 ${selectedOptionIndex + 1}`}` : `${current().id} / 对话设置`;
   updateHistoryUi();
   window.DialogueTextEditor?.refresh();
@@ -658,10 +706,24 @@ function renameNode(oldId, nextId) {
   if (oldId === nextId) return;
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(nextId) || (current().nodes[nextId] || current().optionLists?.[nextId])) return showFeedback("节点 ID 无效或已经存在", true);
   mutate(() => {
-    const dialogue = current(), entries = Object.entries(dialogue.nodes), replacement = {};
-    entries.forEach(([id, node]) => { replacement[id === oldId ? nextId : id] = node; nodeOptions(node).forEach((option) => { if (option.next === oldId) option.next = nextId; }); });
-    dialogue.nodes = replacement; if (dialogue.entryNodes) dialogue.entryNodes = dialogue.entryNodes.map((id) => id === oldId ? nextId : id); if (dialogue.start.default === oldId) dialogue.start.default = nextId; dialogue.start.rules.forEach((rule) => { if (rule.node === oldId) rule.node = nextId; });
+    const dialogue = current();
+    const rename = (id) => id === oldId ? nextId : id;
+    dialogue.nodes = Object.fromEntries(Object.entries(dialogue.nodes).map(([id, node]) => [rename(id), node]));
+    for (const owner of Object.values(dialogue.optionLists || dialogue.nodes)) {
+      for (const option of owner.options || []) if (option.next === oldId) option.next = nextId;
+    }
+    if (dialogue.entryNodes) dialogue.entryNodes = dialogue.entryNodes.map(rename);
+    dialogue.start.default = rename(dialogue.start.default);
+    dialogue.start.rules.forEach((rule) => { rule.node = rename(rule.node); });
     if (dialogue.editor?.positions?.[oldId]) { dialogue.editor.positions[nextId] = dialogue.editor.positions[oldId]; delete dialogue.editor.positions[oldId]; }
+    const authoring = dialogue.editor?.textAuthoring;
+    if (authoring?.optionSources) {
+      authoring.optionSources = Object.fromEntries(Object.entries(authoring.optionSources).map(([id, source]) => [rename(id), dialogue.optionLists ? source : rename(source)]));
+    }
+    if (authoring?.optionListDeclarations) {
+      for (const [group, owner] of Object.entries(authoring.optionListDeclarations)) authoring.optionListDeclarations[group] = rename(owner);
+    }
+    if (linking?.nodeId === oldId) linking.nodeId = nextId;
     selectedNodeId = nextId;
   });
 }

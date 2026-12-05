@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "salvageCamp",
+  "name": "打捞营地",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "editor": {
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    "textAuthoring": {
+      "nextNodeSerial": 1,
+      "syntaxVersion": 3
+    }
+  },
+  "nodes": {
+    "root": {
+      "options": [],
+      "effects": [],
+      "body": "这是在黑水边一片相对坚硬的台地上的一个棚架，一名老者拉动着用粗麻绳索编织成的网，似乎从黑水里打捞东西。\n\n棚架的周围，各种包裹着粘稠物的打捞品杂乱对放，偶尔发出滋滋的声响。"
+    }
+  }
+}

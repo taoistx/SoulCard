@@ -2,8 +2,9 @@ const assert = require("node:assert/strict");
 const beginPoint = require("../npc-dialogues/beginPoint.json");
 
 (async () => {
-  const { browser, page, errors, fresh, move, snapshot, inspect, finishBattle } = await require("./sediment-browser.cjs")();
+  const { browser, page, errors, fresh, move, snapshot, button, inspect, finishBattle } = await require("./sediment-browser.cjs")();
   try {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await fresh();
     const spawn = await snapshot();
     assert.equal(spawn.currentNodeId, "start");
@@ -29,6 +30,17 @@ const beginPoint = require("../npc-dialogues/beginPoint.json");
     const before = await snapshot();
     assert.equal(before.stamina, spawn.stamina - 2);
     await move("swarm_test");
+    const description = await page.evaluate(() => NODE_BY_ID.get("swarm_test").description);
+    assert.equal(await page.locator("#worldModalTitle").innerText(), "粪怪群 · 群战测试");
+    assert.equal(await page.locator("#worldModalBody").textContent(), description);
+    assert.deepEqual(await page.locator("#worldModalOptions button").allTextContents(), ["继续"]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("l");
+    await page.keyboard.press("e");
+    assert.equal(await button("继续").isVisible(), true);
+    assert.equal(await page.locator("#game").isVisible(), false);
+    assert.equal((await snapshot()).dailyEventRolls.swarm_test, undefined);
+    await button("继续").click();
     await page.waitForFunction(() => state.active);
     assert.equal(await page.locator("#battleLocation").innerText(), "粪怪群 · 群战测试");
     assert.equal(await page.locator("#game.group-battle").count(), 1);
@@ -55,7 +67,32 @@ const beginPoint = require("../npc-dialogues/beginPoint.json");
     assert.equal(Boolean(after.flags.crossroadsMonsterKilled), false);
     assert.equal(after.battlesWon, before.battlesWon + 1);
     assert.equal(after.day, before.day);
+    await move("start");
+    await move("swarm_test");
+    assert.equal(await page.locator("#worldModal").isVisible(), false);
+    assert.equal((await snapshot()).stamina, after.stamina);
+
+    await page.evaluate(() => {
+      NODE_BY_ID.get("start").description = "起点描述\n\n第二段 <em>原文</em>";
+      NODE_BY_ID.get("rockySlope").description = " \n\t";
+    });
+    await page.evaluate(() => WorldGame.startNewRun());
+    await inspect();
+    assert.equal(await page.locator("#worldModalBody").textContent(), "起点描述\n\n第二段 <em>原文</em>");
+    assert.equal(await page.locator("#worldModalBody em").count(), 0);
+    await button("继续").click();
+    assert.equal(await page.locator("#worldModalBody").textContent(), beginPoint.nodes.root.body);
+    await page.keyboard.press("Escape");
+    await inspect();
+    assert.equal(await button("继续").count(), 0);
+    assert.equal((await snapshot()).stamina, spawn.stamina);
+    await move("eddie");
+    await page.waitForFunction(() => activeBattle?.scene && state.active);
+    await page.locator("#escapeBattleButton").click();
+    await move("rockySlope");
+    assert.equal(await button("继续").count(), 0);
+    assert.equal(await page.locator("#worldModalBody").textContent(), require("../world-dialogues/site_rockySlope.json").nodes.root.body);
     assert.deepEqual(errors, []);
-    console.log("PASS: mudflat spawn, Eddie dialogue, directed reveals, direct six-unit battle and World result handoff");
+    console.log("PASS: first-exploration descriptions, empty descriptions, Eddie dialogue, directed reveals, six-unit battle and World result handoff");
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

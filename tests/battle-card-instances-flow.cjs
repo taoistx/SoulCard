@@ -5,7 +5,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge", args: ["--enable-unsafe-swiftshader"] });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   async function start(enemyId) {
@@ -31,6 +31,58 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.match(await page.evaluate(async () => {
       try { await BattleBridge.startBattle("dungling"); return "unexpected"; } catch (error) { return error.message; }
     }), /already active/);
+    const handLimit = await page.evaluate(async () => {
+      const starting = state.hand.length;
+      drawCards(4);
+      const before = state.deck.length;
+      resolveCard(CARD_LIBRARY.adjust, { target: state.player, effectiveCost: 1 });
+      const after = state.deck.length;
+      const scryBlocked = !await resolveScry(CARD_LIBRARY.preRead) && state.deck.length === after;
+      const spare = state.deck.pop();
+      state.discard.push(spare);
+      returnPlayedCardToHand(getBattleCard(spare));
+      renderAll();
+      return { starting, drawn: before - after, hand: state.hand.length, aligned: state.handCostDeltas.length,
+        scryBlocked, spareInDiscard: state.discard.includes(spare) };
+    });
+    assert.deepEqual(handLimit, { starting: 5, drawn: 1, hand: 10, aligned: 10, scryBlocked: true, spareInDiscard: true });
+    assert.equal(await page.locator("#hand .card").count(), 10);
+    assert.equal(await page.locator("#hand .card-key").last().innerText(), "0");
+
+    const refillButton = page.locator("#refillButton");
+    await page.evaluate(() => {
+      state.hand = activeBattle.cardInstances.slice(0, 3);
+      state.handCostDeltas = [0, 0, 0];
+      state.deck = activeBattle.cardInstances.slice(3);
+      state.discard = [];
+      state.player.tolerance = 8;
+      state.player.bufferedDamage = 3;
+      state.player.surviveBufferedDamage = true;
+      renderAll();
+    });
+    assert.match(await refillButton.getAttribute("aria-label"), /消耗 1 刻/);
+    await refillButton.click();
+    await page.waitForFunction(() => !processingActions);
+    assert.deepEqual(await page.evaluate(() => ({
+      tick: state.node, hand: state.hand.length, cleared: [state.player.tolerance, state.player.bufferedDamage, Boolean(state.player.surviveBufferedDamage)],
+      discarded: activeBattle.cardInstances.slice(0, 3).every((card) => state.discard.includes(card)),
+    })), { tick: 1, hand: 5, cleared: [0, 0, false], discarded: true });
+    assert.equal(await refillButton.isEnabled(), true);
+    assert.match(await refillButton.getAttribute("aria-label"), /消耗 5 刻/);
+    await refillButton.click();
+    await page.waitForFunction(() => !processingActions);
+    const cooldown = await page.evaluate(async () => {
+      const tick = state.node;
+      const steps = [getRefillCost()];
+      for (let i = 0; i < 5; i++) {
+        await advanceNode();
+        steps.push(getRefillCost());
+      }
+      renderAll();
+      return { tick, steps };
+    });
+    assert.deepEqual(cooldown, { tick: 6, steps: [5, 4, 3, 2, 1, 1] });
+
     await page.evaluate(() => {
       const tired = activeBattle.cardInstances[0];
       state.hand = [tired]; state.handCostDeltas = [0]; state.deck = []; state.discard = [];
@@ -49,6 +101,27 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.waitForFunction(() => !processingActions);
     assert.deepEqual(await page.evaluate(() => ({ identity: state.hand[0] === activeBattle.cardInstances[0], fatigue: state.hand[0].fatigue, other: state.deck[0].instanceId })), { identity: true, fatigue: 2, other: "card_2" });
 
+    const nonWinningClashes = await page.evaluate(() => {
+      const card = CARD_LIBRARY.quick;
+      const enemyPoise = state.enemy.poise;
+      const playerHp = state.player.hp;
+      const enemyHp = state.enemy.hp;
+      state.enemy.poise = 1;
+      const results = [0, 2].map((difference) => {
+        const before = state.player.hp;
+        const enemyAttack = getPreviewCardDamage(card, state.node, state.enemy, true) + difference;
+        resolveClash({ name: "测试攻击" }, card, state.enemy, enemyAttack);
+        return { poise: state.enemy.poise, remaining: state.enemy.breakRemaining, playerLoss: before - state.player.hp };
+      });
+      state.enemy.poise = enemyPoise;
+      state.player.hp = playerHp;
+      return { results, enemyLoss: enemyHp - state.enemy.hp };
+    });
+    assert.deepEqual(nonWinningClashes, { results: [
+      { poise: 1, remaining: 0, playerLoss: 0 },
+      { poise: 1, remaining: 0, playerLoss: 2 },
+    ], enemyLoss: 0 });
+
     const clash = await page.evaluate(async () => {
       const copies = activeBattle.cardInstances.filter((card) => card.cardId === "chase");
       state.hand = []; state.handCostDeltas = []; state.deck = []; state.discard = [copies[1]];
@@ -56,26 +129,34 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       state.enemy.intents[0].intentIndex = 1; state.enemy.intents[0].countdown = 1;
       const before = state.enemy.hp;
       await performCardPlay(copies[0]);
-      return { returned: state.hand[0] === copies[0], untouched: state.discard[0] === copies[1], damage: before - state.enemy.hp };
+      return { returned: state.hand[0] === copies[0], untouched: state.discard[0] === copies[1], damage: before - state.enemy.hp,
+        poise: state.enemy.poise };
     });
-    assert.deepEqual(clash, { returned: true, untouched: true, damage: 26 - swing.damage });
+    assert.deepEqual(clash, { returned: true, untouched: true, damage: 26 - swing.damage, poise: 2 });
     const windowState = await page.evaluate(async () => {
       const chase = state.hand[0];
       // Land the remaining two clashes against Hu Luan Hui Ji.
       for (let i = 0; i < 2; i++) {
         state.enemy.intents[0].intentIndex = 1;
         state.enemy.intents[0].countdown = 1;
-        state.hand.splice(state.hand.indexOf(chase), 1);
+        const index = state.hand.indexOf(chase);
+        state.hand.splice(index, 1);
+        state.handCostDeltas.splice(index, 1);
         await performCardPlay(chase);
       }
-      const remaining = state.enemy.breakRemaining, cost = getEffectiveCardCost(CARD_LIBRARY.heavy);
+      const remaining = state.enemy.breakRemaining;
+      const costs = [getEffectiveCardCost(CARD_LIBRARY.heavy), getEffectiveCardCost(CARD_LIBRARY.adjustStance), getRefillCost()];
+      const start = state.node;
       const next = state.enemy.intents[0].countdown;
       await performReplenish();
-      const refill = state.player.refillCooldown;
-      while (isEnemyBroken()) await advanceNode();
-      return { remaining, cost, refill, frozen: state.enemy.intents[0].countdown === next, poise: state.enemy.poise };
+      const refillDuringBreak = getRefillCost();
+      while (state.enemy.breakRemaining > 1) await advanceNode();
+      await performReplenish();
+      return { remaining, costs, refillDuringBreak, refillAfterBreak: getRefillCost(), elapsed: state.node - start,
+        frozen: state.enemy.intents[0].countdown === next, poise: state.enemy.poise };
     });
-    assert.deepEqual(windowState, { remaining: 6, cost: 1, refill: 0, frozen: true, poise: 3 });
+    assert.deepEqual(windowState, { remaining: 5, costs: [1, 0, 1], refillDuringBreak: 1, refillAfterBreak: 5,
+      elapsed: 5, frozen: true, poise: 3 });
     // 11 base damage * focus 2 * knowledge 1.15 => 26, before clash damage.
     await finish();
     assert.equal(await page.evaluate(() => WorldGame.getState().deck[0].fatigue), 2);
@@ -83,7 +164,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.equal(await page.evaluate(() => activeBattle.cardInstances[0].fatigue), 2);
     await finish("Lose");
     assert.equal(await page.evaluate(() => WorldGame.getState().deck[0].fatigue), 2);
-    console.log("PASS: discard, refill, scry, duplicate chase return, clash knowledge and cross-battle fatigue including Lose");
+    console.log("PASS: hand limits, refill cooldown, clash outcome, stagger, card identity and cross-battle fatigue");
 
     await page.evaluate(() => startNewRun());
     await page.evaluate(() => { world.knowledge.dungLore = true; });
@@ -98,12 +179,12 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     });
     assert.deepEqual(result, { preview: 12, damage: 12 });
     result = await page.evaluate(async () => {
-      state.enemy.bleedTicks = 1;
+      state.enemy.ignition = 1;
       const before = state.enemy.hp;
       await advanceNode();
       return before - state.enemy.hp;
     });
-    assert.equal(result, 7);
+    assert.equal(result, 2);
     result = await page.evaluate(() => {
       const card = getBattleCard(activeBattle.cardInstances[0]);
       const preview = getPreviewCardDamage(card), before = state.enemy.hp;
@@ -122,7 +203,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.deepEqual(result, { elapsed: 1, hand: 0, fatigue: 0, focus: .5 });
     await finish("Win");
     assert.equal(await page.evaluate(() => world.deck.some((card) => card.temporary || card.cardId === "sweep")), false);
-    console.log("PASS: real group battle, sweep/attack/bleed knowledge, zero-cost skill fatigue and temporary card isolation");
+    console.log("PASS: real group battle, sweep/attack knowledge, fixed ignition damage, zero-cost skill fatigue and temporary card isolation");
 
     await page.evaluate(() => { closeWorldModal(); addItem("greatSword"); addItem("heavyArmor"); addItem("ladyHat"); });
     await page.click("#characterButton");
@@ -145,7 +226,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.equal(await page.evaluate(() => world.deck.some((card) => card.instanceId === "card_1")), false);
     assert.equal(await page.evaluate(() => world.deck.find((card) => card.instanceId === "card_2").fatigue), 0);
     assert.equal(await page.evaluate(() => world.innateCardId), "quick");
-    assert.equal(await page.evaluate(() => eventResources().filter((resource) => resource.kind === "card").length), 9);
+    assert.equal(await page.evaluate(() => WorldGame.getState().deck.length), 9);
     assert.deepEqual(errors, []);
     console.log("PASS: equipment hands/two-hand/body/head unequip and exact-copy internalization");
   } finally { await browser.close(); }

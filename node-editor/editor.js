@@ -9,16 +9,6 @@ const h = (tag, className, text) => {
 };
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const NODE_LABEL_TRANSLATIONS = new Map([
-  ["起点", "Start"],
-  ["新节点", "New Node"],
-  ["测试节点", "Test Node"],
-  ["土石坡", "Rocky Slope"],
-  ["坠落处", "Fall Site"],
-  ["岸台营地", "Shore Camp"],
-  ["腐叶路口", "Leaf Litter Crossroads"],
-  ["粪怪群 · 群战测试", "Dungling Swarm Combat Test"],
-]);
 const MARGIN = 90;
 const EXTRA_SPACE = 420;
 const MIN_WIDTH = 1200;
@@ -117,12 +107,12 @@ function restoreHistory(index) {
   updateHistoryUi();
 }
 
-function uniqueId(base, currentId = null) {
+function uniqueId(base) {
   let root = String(base || "node").replace(/[^A-Za-z0-9_-]/g, "") || "node";
   if (!/^[A-Za-z]/.test(root)) root = `node${root}`;
   let id = root;
   let suffix = 2;
-  while (id !== currentId && map.nodes.some((node) => node.id === id)) id = `${root}${suffix++}`;
+  while (map.nodes.some((node) => node.id === id)) id = `${root}${suffix++}`;
   return id;
 }
 
@@ -438,29 +428,6 @@ function renameNode(oldId, nextId) {
   });
 }
 
-async function translateNodeLabel(label, button) {
-  const known = NODE_LABEL_TRANSLATIONS.get(label);
-  if (known) return known;
-  if (!/\p{Script=Han}/u.test(label)) return label;
-
-  const api = window.Translator;
-  const languages = { sourceLanguage: "zh", targetLanguage: "en" };
-  const availability = await api?.availability(languages);
-  if (!availability || availability === "unavailable") {
-    throw new Error("当前浏览器的中英翻译不可用，请手动填写节点 ID");
-  }
-  if (availability !== "available") button.textContent = "下载中…";
-  const translator = await api.create(languages).catch(() => {
-    throw new Error("浏览器翻译模型加载失败，请重试或手动填写节点 ID");
-  });
-  button.textContent = "翻译中…";
-  try {
-    return await translator.translate(label);
-  } finally {
-    translator.destroy();
-  }
-}
-
 function renderNodeInspector() {
   const node = currentNode();
   if (!node) return renderMapInspector();
@@ -468,7 +435,6 @@ function renderNodeInspector() {
   const title = h("h3", "", node.label);
   els.inspector.appendChild(title);
   const fields = h("div", "field-grid");
-  const idField = h("div", "node-id-field");
   const idLabel = makeInput("节点 ID", node.id, (value) => renameNode(node.id, value));
   const nameLabel = makeInput("显示名", node.label, (value) => {
     mutate(() => { node.label = value; }, false);
@@ -476,40 +442,14 @@ function renderNodeInspector() {
     renderNodes();
     renderNodeList();
   });
-  const idInput = idLabel.querySelector("input");
-  const nameInput = nameLabel.querySelector("input");
-  const autoName = h("button", "", "自动命名");
-  autoName.type = "button";
-  autoName.title = "按显示名生成英文节点 ID";
-  autoName.addEventListener("click", async () => {
-    const label = nameInput.value.trim();
-    if (!label) return showFeedback("请先填写显示名", true);
-    const previousInput = idInput.value;
-    const stillEditing = () => autoName.isConnected && nameInput.value.trim() === label && idInput.value === previousInput;
-    autoName.disabled = true;
-    autoName.textContent = "翻译中…";
-    try {
-      const english = await translateNodeLabel(label, autoName);
-      if (!stillEditing()) return;
-      const words = english.normalize("NFKD").replace(/\p{M}/gu, "")
-        .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").replace(/([a-z\d])([A-Z])/g, "$1 $2")
-        .toLowerCase().match(/[a-z\d]+/g);
-      if (!words || /(?!\p{Script=Latin})\p{L}/u.test(english)) {
-        return showFeedback("无法生成英文节点 ID，请手动填写", true);
-      }
-      const base = words.map((word, index) => index ? word[0].toUpperCase() + word.slice(1) : word).join("");
-      const nextId = uniqueId(base, node.id);
-      renameNode(node.id, nextId);
-      if (autoName.isConnected) idInput.value = nextId;
-      showFeedback(`节点 ID：${nextId}`);
-    } catch (error) {
-      if (stillEditing()) showFeedback(error.message || "翻译失败，请重试或手动填写节点 ID", true);
-    } finally {
-      autoName.disabled = false;
-      autoName.textContent = "自动命名";
-    }
+  const idField = window.EditorAutoId.field(idLabel, {
+    getName: () => nameLabel.querySelector("input").value,
+    getUsedIds: () => map.nodes.map(({ id }) => id),
+    applyId: (id) => { renameNode(node.id, id); showFeedback(`节点 ID：${id}`); },
+    feedback: showFeedback,
+    format: (id) => /^\d/.test(id) ? `node${id}` : id,
   });
-  idField.append(idLabel, autoName);
+  nameLabel.classList.add("auto-id-name");
   fields.append(idField, nameLabel);
   fields.append(makeInput("图标", node.icon, (value) => mutate(() => { node.icon = value || "?"; })));
   const sceneChoices = [["", "由事件集决定"], ...battleScenes.map(({ id, name }) => [id, `${name} · ${id}`])];

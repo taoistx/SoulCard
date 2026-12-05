@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
     <link rel="stylesheet" href="styles.css?v=point-crawl-20260920-1" />
-    <link rel="stylesheet" href="battle-ui.css?v=exit-layout" />
+    <link rel="stylesheet" href="battle-ui.css?v=recovery-preview-line" />
   </head>
   <body>
     <main id="game" class="game" aria-label="余烬刻度战斗界面">
@@ -76,7 +76,7 @@
                   <span id="battleItemsEmpty" hidden>没有可用道具</span>
                 </div>
               </div>
-              <div class="deck-counts">牌库 <b id="deckCount">0</b> · 弃牌 <b id="discardCount">0</b></div>
+              <div class="deck-counts">牌库 <b id="deckCount">0</b> · 弃牌 <b id="discardCount">0</b> · 移除 <b id="exhaustedCount">0</b></div>
             </section>
           </div>
         </footer>
@@ -231,7 +231,8 @@
     <script src="card-instances.js"></script>
     <script src="world-dialogue-catalog.js"></script>
     <script src="world-dialogue-loader.js"></script>
-    <script src="game.js?v=dialogue-commands-1"></script>
+    <script src="battle-card-effects.js"></script>
+    <script src="game.js?v=recovery-preview"></script>
     <script>document.write(`<script src="world-events.js?v=${Date.now()}"><\/script><script src="world-map.js?v=${Date.now()}"><\/script>`);</script>
     <script src="world-v06.js"></script>
     <script src="world-dialogue-bridge.js"></script>

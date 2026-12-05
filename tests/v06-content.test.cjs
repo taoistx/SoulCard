@@ -25,12 +25,14 @@ test("current map nodes lead to the registered campsite, crossroads, humus field
   assert.equal(campScene.units[0].interaction.dialogueId, "eddie");
   assert.equal(campScene.units[0].reaction, "retaliate");
   assert.equal(sets[nodes.crossroads.eventSetId].entries[0].dialogueId, "site_node");
+  const { dialogues } = json("world-dialogues/manifest.json");
   for (const id of ["mudflats", "rockySlope", "humusFields", "shadyTrail", "caveSanctuary", "circularMountainFortress", "stoneMountainRoad"]) {
     const [entry] = sets[nodes[id].eventSetId].entries;
     assert.equal(sets[nodes[id].eventSetId].entries.length, 1, id);
     assert.equal(entry.kind, "dialogue", id);
-    assert.equal(entry.dialogueId, `site_${id}`);
-    const dialogue = json(`world-dialogues/${entry.dialogueId}.json`);
+    const file = dialogues[entry.dialogueId];
+    assert.ok(file, `${id}: ${entry.dialogueId}`);
+    const dialogue = json(`world-dialogues/${decodeURIComponent(file)}`);
     assert.equal(dialogue.name, nodes[id].label, id);
     assert.equal(typeof dialogue.nodes[dialogue.start.default].body, "string", id);
   }
@@ -73,10 +75,11 @@ test("retired dialogue files are excluded from the world manifest", () => {
   const { dialogues } = json("world-dialogues/manifest.json");
   for (const name of fs.readdirSync(path.join(root, "world-dialogues/archive"))) {
     if (!name.endsWith(".json")) continue;
-    const id = json(`world-dialogues/archive/${name}`).id;
-    if (fs.existsSync(path.join(root, "world-dialogues", name))) assert.equal(dialogues[id], name);
-    else if (fs.existsSync(path.join(root, "world-dialogues/runtime", name))) assert.equal(dialogues[id], `runtime/${name}`);
-    else assert.equal(dialogues[id], undefined);
+    const archivedId = json(`world-dialogues/archive/${name}`).id;
+    const activeFile = [name, `runtime/${name}`].find((file) => fs.existsSync(path.join(root, "world-dialogues", file)));
+    const activeId = activeFile && json(`world-dialogues/${activeFile}`).id;
+    if (activeId) assert.equal(dialogues[activeId], activeFile);
+    if (archivedId !== activeId) assert.equal(dialogues[archivedId], undefined);
   }
 });
 

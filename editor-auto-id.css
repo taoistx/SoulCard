@@ -1,0 +1,9 @@
+.auto-id-field { position:relative; min-width:0; }
+.auto-id-field > label,.auto-id-field + .auto-id-name { grid-template-rows:28px auto; align-items:center; }
+.auto-id-field button {
+  position:absolute; top:0; right:0;
+  padding:5px 10px; font-size:12px; line-height:16px;
+  background:#6243d3; border-color:#6243d3; color:#fff; box-shadow:none;
+}
+.auto-id-field button:not(:disabled):hover { background:#5030bf; border-color:#5030bf; }
+.auto-id-field button:focus-visible { outline-color:#6243d3; }

@@ -75,15 +75,6 @@ label { display:grid; gap:5px; color:var(--muted); font-size:12px; }
 .inspector h4 { margin:10px 0 4px; color:var(--gold); font-size:12px; }
 .field-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
 .field-grid .wide { grid-column:1/-1; }
-.node-id-field { position:relative; min-width:0; }
-.node-id-field > label,.node-id-field + label { grid-template-rows:28px auto; align-items:center; }
-.node-id-field button {
-  position:absolute; top:0; right:0;
-  padding:5px 10px; font-size:12px; line-height:16px;
-  background:#6243d3; border-color:#6243d3; color:#fff; box-shadow:none;
-}
-.node-id-field button:not(:disabled):hover { background:#5030bf; border-color:#5030bf; }
-.node-id-field button:focus-visible { outline-color:#6243d3; }
 .card { padding:10px; border:1px solid #333c33; background:#151a16; display:grid; gap:8px; }
 .row-actions { display:flex; gap:6px; flex-wrap:wrap; }
 .condition-toolbar { display:flex; gap:6px; flex-wrap:wrap; }

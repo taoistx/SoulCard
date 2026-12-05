@@ -8,14 +8,14 @@ const BattleField = (() => {
   }
 
   function initialize(player, enemy, config, encounter = {}) {
-    Object.assign(player, { id: "player", name: "玩家", intents: [], bleedTicks: 0 });
+    Object.assign(player, { id: "player", name: "玩家", intents: [] });
     const lurable = config?.id === "dungling";
     if (enemy) Object.assign(enemy, { id: config.id, name: config.displayName, stance: "hostile", targetId: "player",
       block: 0, acceptsFlesh: lurable, hostileWhenHit: lurable }, encounter.opponent);
     const actors = enemy ? [player, enemy] : [player];
     for (const spec of encounter.participants || []) {
       if (actors.some((actor) => actor.id === spec.id)) throw new Error("重复的战场单位 ID");
-      actors.push({ block: 0, bleedTicks: 0, stance: "neutral", intents: [], ...spec });
+      actors.push({ block: 0, stance: "neutral", intents: [], ...spec });
     }
     return actors;
   }
@@ -25,8 +25,20 @@ const BattleField = (() => {
   }
 
   function cardTargets(actors, card) {
+    if (card.target) {
+      return actors.filter((actor) => {
+        if (!present(actor) || actor.sceneUntargetable || actor.itemId || (card.targetId && actor.id !== card.targetId)) return false;
+        if (actor.id === "player") return card.target === "selfOrOpponent";
+        if (card.ignition && actor.stance !== "hostile") return false;
+        const remaining = actor.intents[0]?.countdown;
+        if (card.requiresIntent && remaining === undefined) return false;
+        if ((card.beforeEnemyActions || card.minIntentTime) && actor.breakRemaining > 0) return false;
+        if (card.minIntentTime && remaining < card.minIntentTime) return false;
+        return !card.requiresWorms || actor.worms >= card.requiresWorms;
+      });
+    }
     if (card.spreadDamage) return actors.filter((actor) => present(actor) && actor.group);
-    const offensive = card.damage || card.bleed || card.delay;
+    const offensive = card.damage || card.wounds || card.delay;
     if (!offensive && !card.block && !card.heal) return actors.filter((actor) => actor.id === "player" && present(actor));
     return actors.filter((actor) => present(actor) && !actor.sceneUntargetable && (!offensive || actor.id !== "player")
       && (!actor.group || offensive) && (!card.delay || actor.intents.length));
@@ -58,20 +70,23 @@ const BattleField = (() => {
 
   function clearBufferedDamage(actor) {
     actor.bufferedDamage = 0;
+    delete actor.surviveBufferedDamage;
   }
 
   function hit(actor, damage, { bypassTolerance = false } = {}) {
     const blocked = Math.min(actor.block, damage);
     actor.block -= blocked;
     let incoming = damage - blocked;
+    let minimumHp = 0;
     if (!bypassTolerance && actor.tolerance > 0 && incoming > 0) {
       actor.bufferedDamage = (actor.bufferedDamage || 0) + incoming;
       actor.tolerance = Math.max(0, actor.tolerance - incoming);
       if (actor.tolerance > 0) return 0;
       incoming = actor.bufferedDamage;
+      if (actor.surviveBufferedDamage) minimumHp = 1;
       clearBufferedDamage(actor);
     }
-    const dealt = Math.min(actor.hp, incoming);
+    const dealt = Math.min(Math.max(0, actor.hp - minimumHp), incoming);
     actor.hp -= dealt;
     return dealt;
   }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "world",
-  "id": "site_humusFields",
+  "id": "humusFields",
   "name": "腐殖原野",
   "start": {
     "default": "root",
@@ -10,7 +10,8 @@
   "nodes": {
     "root": {
       "body": "这是群山之间一片相对空旷的阔地，地上铺满层层枯败的有机质，踩上去，每一步都有种粘稠的质感。\n\n螺旋纹的岩石崎岖错落提示着上山的路，而在这旷地四周，时不时传来着陌生的响声。",
-      "options": []
+      "options": [],
+      "effects": []
     }
   },
   "editor": {
@@ -19,6 +20,12 @@
       "group": "环境节点",
       "cardId": "f311a6a449045618",
       "notes": "收获：\n\n观察》\n\n点击》植株：孢粉\n\n\n\n\n层层枯败有机质铺满空地，每一步睬上去都传来恶心的粘稠感。\n\n远处是螺旋纹路的岩石组成的山壁，难得的空旷，"
+    },
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      }
     }
   }
 }

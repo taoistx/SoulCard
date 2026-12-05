@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "world",
-  "id": "site_disusedPipe",
+  "id": "disusedPipe",
   "name": "废旧管道",
   "start": {
     "default": "root",
@@ -10,7 +10,8 @@
   "nodes": {
     "root": {
       "body": "",
-      "options": []
+      "options": [],
+      "effects": []
     }
   },
   "editor": {
@@ -18,6 +19,12 @@
       "canvas": "剧情大纲.canvas",
       "group": "环境节点",
       "cardId": "8209b210a3bd7c82"
+    },
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      }
     }
   }
 }

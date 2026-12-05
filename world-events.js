@@ -55,7 +55,7 @@ window.WORLD_EVENT_SET_BUNDLE = {
         {
           "id": "dialogue",
           "kind": "dialogue",
-          "dialogueId": "site_humusFields",
+          "dialogueId": "humusFields",
           "weight": 1
         }
       ]
@@ -99,7 +99,7 @@ window.WORLD_EVENT_SET_BUNDLE = {
         {
           "id": "dialogue",
           "kind": "dialogue",
-          "dialogueId": "site_caveSanctuary",
+          "dialogueId": "caveSanctuary",
           "weight": 1
         }
       ]

@@ -7,12 +7,25 @@
     "default": "root",
     "rules": []
   },
+  "editor": {
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    "textAuthoring": {
+      "nextNodeSerial": 1,
+      "syntaxVersion": 3
+    }
+  },
   "nodes": {
     "root": {
-      "body": "污水退到脚边，留下你和一柄锈剑。右上方的岸台有火光；更高处，一座尖顶建筑靠着巨大的铁壁。甲缝里的白絮随着呼吸轻轻颤动。",
       "options": [],
       "kicker": "起点",
-      "title": "{{nodeLabel}}"
+      "title": "{{nodeLabel}}",
+      "effects": [],
+      "body": "你失去了对时间的感知，在无边的黑水里不知道漂浮了多久。\n\n突然喉咙感到一阵刺激，一边咳嗽着一边吐出大量污水，发现自己在一片陌生的泥潭里醒来。\n\n\n身上的皮肤传来一阵阵跳动感，低头细看，发现身上各处都出现了黑色的斑纹。\n\n必须找个地方了解一下情况。"
     }
   }
 }

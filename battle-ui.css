@@ -153,6 +153,15 @@
   font-variant-numeric: tabular-nums; letter-spacing: .02em;
 }
 :is(.current,.preview-turn) .turn-number { color: #f7e2b6; }
+.recovery-turn .turn-number {
+  padding-inline: 4px; border-radius: 2px; color: #c3c4c6; background: #38393d;
+}
+.recovery-turn::before { background: #a0a2a6; }
+.recovery-turn::after {
+  content: ""; position: absolute; right: 50%; top: var(--spine);
+  width: 100%; height: 2px; transform: translateY(-.5px);
+  background: #8b8e93; pointer-events: none;
+}
 .turn-current-label { top: calc(var(--spine) + 26px); color: #c5b392; font: 5.5px/1 var(--serif); }
 .turn-insight { position: absolute; top: 0; left: calc(100% + 2px); color: var(--gold); }
 .turn-insight svg { width: 10px; height: 10px; }
@@ -194,8 +203,11 @@
 .unit-hp { display: flex; flex: none; width: clamp(29px,4vw,67px); gap: 1px; height: 6px; overflow: hidden; background: #462421; border-radius: 2px; }
 .unit-hp i { flex: 1; }
 .unit-hp b { display: block; height: 100%; background: #ad3537; }
-.unit-hp.has-tolerance { background: #382747; }
-.unit-hp.has-tolerance b { background: #bd91ed; }
+.unit-hp.has-tolerance { background: #1a3028; }
+.unit-hp.has-tolerance b { background: #508569; }
+.unit-state .tolerance-text, .card p .tolerance-text, .card-effects p .tolerance-text,
+.field-log .log-entry.tolerance-text { color: #91c5a8; }
+.unit-state .buffered-damage-text, .damage-number-buffered { color: #f2ab79; }
 .unit-poise { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 3px; background: #110e0cd9; }
 .unit-poise-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #dec199; }
 .unit-state { color: #c7a77e; font-size: 10px; }
@@ -261,7 +273,7 @@
 }
 .player-marker .unit-name { padding: 0; background: none; font-size: clamp(15px,1.5vw,24px); }
 .player-marker .unit-vitals { flex-direction: column-reverse; align-items: start; padding: 0; background: none; color: var(--ivory); }
-.player-marker .unit-hp { width: 100%; height: 4px; margin-block: 3px; }
+.player-marker .unit-hp { width: 100%; height: 8px; margin-block: 3px; }
 .player-marker .unit-health { font-size: clamp(12px,1.14vw,18px); }
 .player-marker .unit-state { display: block; margin-top: 3px; }
 .player-marker .unit-suppression { margin-top: 4px; }
@@ -276,11 +288,31 @@
   gap: 0; align-items: end; height: auto; perspective: none; min-width: 0; min-height: 0; overflow: clip;
   padding: 14px 10px 5px; pointer-events: auto;
 }
+.card[data-school="violence"] {
+  --card-base: linear-gradient(110deg,#421e19,#271412 30%,#331917);
+  --card-title: linear-gradient(90deg,#431d1a,#702b26,#431d1a);
+  --card-time: linear-gradient(135deg,#95352d,#471919 75%);
+}
+.card[data-school="technique"] {
+  --card-base: linear-gradient(110deg,#523517,#2b1c11 30%,#382716);
+  --card-title: linear-gradient(90deg,#523314,#965821,#523314);
+  --card-time: linear-gradient(135deg,#af752e,#67401b 75%);
+}
+.card[data-school="will"] {
+  --card-base: linear-gradient(110deg,#253d34,#121e1a 30%,#1a3028);
+  --card-title: linear-gradient(90deg,#243f34,#3c6955,#243f34);
+  --card-time: linear-gradient(135deg,#508569,#244334 75%);
+}
+.card[data-school="arcane"] {
+  --card-base: linear-gradient(110deg,#452537,#261920 30%,#351d2a);
+  --card-title: linear-gradient(90deg,#472539,#773d5c,#472539);
+  --card-time: linear-gradient(135deg,#955670,#51283d 75%);
+}
 .battle-hand .card,.card.drag-ghost {
   --accent: #ae7062;
   height: min(100%, calc(11vw * 1.48)); min-height: 0;
   padding: 6px 6px 17px; clip-path: none; border: 1px solid #9e7747; border-radius: 7px;
-  background: linear-gradient(110deg,#34271c,#201511 30%,#291912);
+  background: var(--card-base,linear-gradient(110deg,#34271c,#201511 30%,#291912));
   color: #f0e2c6; box-shadow: inset 0 0 0 2px #1a120e,inset 0 0 0 3px #715130,0 4px 10px #0008;
   transition: transform .18s,border-color .18s; overflow: visible;
 }
@@ -307,8 +339,9 @@
 .battle-hand .card.technique,.card.drag-ghost.technique { --accent: #d4b87d; }
 .battle-hand .card.restoration,.card.drag-ghost.restoration { --accent: #bdcc9e; }
 .battle-hand .card .card-type,.drag-ghost .card-type { position: absolute; right: 7px; top: 8px; z-index: 2; margin: 0; padding: 2px 3px; border: 1px solid #6c5139; background: #0e0b0ad9; color: var(--accent); font-size: 9px; letter-spacing: 0; }
-.battle-hand .card-time,.drag-ghost .card-time { inset: 3px auto auto 4px; transform: none; width: var(--hand-time-width,30px); height: 35px; border-radius: 6px 6px 10px 10px; color: #fff0cf; background: linear-gradient(135deg,#95352d,#471919 75%); border-color: #c69a5a; }
+.battle-hand .card-time,.drag-ghost .card-time { inset: 3px auto auto 4px; transform: none; width: var(--hand-time-width,30px); height: 35px; border-radius: 6px 6px 10px 10px; color: #fff0cf; background: var(--card-time,linear-gradient(135deg,#95352d,#471919 75%)); border-color: #c69a5a; }
 .battle-hand .card-time span,.drag-ghost .card-time span { transform: none; font: 600 var(--hand-time-font,21px)/1 Georgia,serif; }
+.game.enemy-broken .card[data-school] .card-time { background: var(--card-time); color: #fff0cf; }
 .battle-hand .card:not(:last-child,:hover,:focus-visible) .card-time { width: clamp(14px, var(--hand-step) - 6px, var(--hand-time-width)); }
 .battle-hand .card:not(:last-child,:hover,:focus-visible) .card-time span { font-size: clamp(10px, var(--hand-step) - 8px, var(--hand-time-font)); }
 .battle-hand .card-art,.drag-ghost .card-art {
@@ -326,7 +359,7 @@
 .card:is(.technique,.ritual) { --art: 100%; }
 .battle-hand .card h3,.drag-ghost h3 {
   width: 100%; margin: 0; padding: 4px 2px; text-align: center;
-  background: linear-gradient(90deg,#361817,#632622,#361817); border-block: 1px solid #ac824b;
+  background: var(--card-title,linear-gradient(90deg,#361817,#632622,#361817)); border-block: 1px solid #ac824b;
   font: 600 clamp(14px,1.18vw,21px)/1.25 "Songti SC",SimSun,serif; letter-spacing: .02em;
 }
 :is(.battle-hand,.drag-ghost) .battle-card-description { padding: 5px 2px 2px; color: #e0cda8; font: clamp(10px,.8vw,13px)/1.25 "Microsoft YaHei",sans-serif; text-align: center; }
@@ -338,17 +371,12 @@
 .battle-hand .card-key,.battle-hand .card-speed,.drag-ghost .card-key,.drag-ghost .card-speed { bottom: 4px; color: #cfaf7d; font-size: 9px; letter-spacing: 0; }
 .battle-hand .card-speed { right: 8px; }
 .card.drag-ghost { height: min(250px,39vh); }
-.card.drag-ghost.aiming-at-sprite:not(.returning) {
-  transform: translate(var(--aim-card-offset,44px), -50%) rotate(var(--drag-tilt,0deg)) scale(.78) !important;
-}
-.card.drag-ghost.aiming-from-left { --aim-card-offset: -188px; }
 .battle-commands { grid-area: 2/3; display: grid; gap: 7px; align-self: end; justify-self: stretch; justify-items: stretch; margin: 0 var(--pad) clamp(9px,2.6vh,26px) 8px; }
 .battle-commands button { width: 100%; padding-inline: 6px; white-space: normal; }
 .battle-commands .command-refill { display: flex; align-items: center; justify-content: space-around; color: #f0d8ad; }
 .battle-commands .command-refill.cooling { border-style: dashed; }
 .command-refill > span { font-size: 19px; line-height: 1; }
 .command-refill small::after { content: " 刻"; }
-.command-refill.cooling small::after,.command-refill.break-free small::after { content: ""; }
 .battle-items { position: relative; }
 .battle-item-menu {
   position: absolute; right: 0; bottom: calc(100% + 6px); display: flex; gap: 6px;
