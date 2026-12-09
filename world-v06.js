@@ -49,7 +49,7 @@ function crossroadsEncounter(progress) {
   if (saved?.intents?.length && !saved.pacified) opponent.intents = saved.intents;
   if (saved?.tolerance && !saved.pacified) {
     opponent.tolerance = saved.tolerance;
-    opponent.bufferedDamage = saved.bufferedDamage;
+    opponent.pain = saved.pain;
   }
   if (saved?.suppression && !saved.pacified && (!absent || saved.suppression.targetId !== survivor.id)) {
     opponent.suppression = saved.suppression;

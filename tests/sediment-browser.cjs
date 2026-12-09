@@ -36,7 +36,9 @@ module.exports = async () => {
       if (result === "Escape") state.enemy.stance = "neutral";
       finishBattle(result);
     }, outcome);
-    await page.waitForSelector("#endOverlay.visible"); await page.click("#restartButton");
+    await page.waitForSelector("#endOverlay.visible");
+    if (await page.locator("#skipBattleReward").isVisible()) await page.locator("#skipBattleReward").click();
+    await page.click("#restartButton");
     await page.waitForFunction(() => !pendingBattleResolve);
   }
   return { browser, page, errors, snapshot, button, fresh, dismiss, move, inspect, rest, seed, finishBattle };

@@ -6,22 +6,23 @@
   "role": "腐败兽群",
   "intro": "六团污秽占住三层阵线：贴身 1 只、近距 2 只、远距 3 只。涌动会让它们逐层逼近。",
   "stats": {
-    "maxHp": 72,
+    "maxHp": 108,
     "poise": 3
   },
   "group": {
     "unitCount": 6,
-    "unitHp": 12,
-    "damagePerUnit": 2
+    "unitHp": 18,
+    "damagePerUnit": 3,
+    "encircleDamagePerUnit": 10
   },
   "skills": [
     {
       "id": "dung_swarm_bite",
       "name": "扑咬",
       "groupAction": "bite",
-      "description": "贴身前排最多 2 只扑咬，每只造成 2 点伤害",
-      "damage": 4,
-      "interruptThreshold": 4,
+      "description": "贴身前排每只粪怪造成 3 点伤害",
+      "damage": 18,
+      "interruptThreshold": 18,
       "windup": 3
     },
     {
@@ -37,9 +38,9 @@
       "id": "dung_swarm_encircle",
       "name": "包围",
       "groupAction": "encircle",
-      "description": "至少 4 只存活时，全群造成每只 2 点伤害",
-      "damage": 12,
-      "interruptThreshold": 12,
+      "description": "贴身前排至少 4 只时蓄势，每只造成 10 点伤害；不足 4 只则打断",
+      "damage": 60,
+      "interruptThreshold": 60,
       "windup": 3
     }
   ]

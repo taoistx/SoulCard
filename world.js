@@ -93,6 +93,8 @@ const BODY_SLOTS = [
   ["rightHand", "右手", "装备位"],
   ["body", "身体", "装备位"],
   ["head", "头", "装备位"],
+  ["accessory", "饰品", "装备位"],
+  ["feet", "鞋", "装备位"],
   ["eye", "眼", "核心器官"],
   ["heart", "心", "核心器官"],
   ["brain", "脑", "核心器官"],
@@ -221,6 +223,7 @@ let currentTarget = null;
 let interactionLocked = false;
 let worldModalDismissible = true;
 let battleScenes = new Map();
+let battleSceneObjects = new Map();
 let activeWorldScene = null;
 const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.WorldDialogueData.ready, window.BattleData.ready, window.NpcModels.ready]).then(async ([npc, worldDialogues, combatants, models]) => {
   if (!Object.hasOwn(models, "lucy")) throw new Error("腐叶路口缺少lucy的 NPC 数据模型");
@@ -230,6 +233,7 @@ const WORLD_DATA_READY = Promise.all([window.NpcDialogueData.ready, window.World
     const errors = window.BattleSceneData.validate(bundle, { combatants, npc, world: worldDialogues, models });
     if (errors.length) throw new Error(errors.join("；"));
     battleScenes = new Map(bundle.scenes.map((scene) => [scene.id, scene]));
+    battleSceneObjects = new Map(Object.entries(combatants).filter(([, config]) => config.kind === "object"));
     for (const node of WORLD_NODES) {
       if (node.battleSceneId && !battleScenes.has(node.battleSceneId)) throw new Error(`节点 ${node.id} 引用了未知战斗场景 ${node.battleSceneId}`);
     }
@@ -256,7 +260,7 @@ function createInitialWorld() {
     flags: {},
     npcs: window.NpcModels.createStates(),
     inventory: { rustySword: 1, freshFlesh: 1 },
-    equipment: { leftHand: null, rightHand: null, body: null, head: null, eye: null, heart: null, brain: null },
+    equipment: Object.fromEntries(BODY_SLOTS.map(([slotId]) => [slotId, null])),
     sacrificed: {},
     deck,
     nextCardInstance: deck.length + 1,
@@ -378,6 +382,11 @@ function addItem(itemId, amount = 1) {
 function removeItem(itemId, amount = 1) {
   if (!hasItem(itemId, amount)) return false;
   world.inventory[itemId] -= amount;
+  if (ITEM_LIBRARY[itemId]?.slot) {
+    const slots = Object.keys(world.equipment).filter((slot) => world.equipment[slot] === itemId);
+    const copiesInUse = ITEM_LIBRARY[itemId].slot === "bothHands" ? slots.slice(0, 1) : slots;
+    for (const slot of copiesInUse.slice(world.inventory[itemId])) clearEquipmentSlot(slot);
+  }
   if (world.inventory[itemId] <= 0) delete world.inventory[itemId];
   renderWorld();
   return true;
@@ -661,7 +670,7 @@ function closeWorldModal() {
   if (activeWorldScene) queueMicrotask(refreshWorldSceneAfterOverlay);
 }
 
-function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true, showLeaveOption = true }) {
+function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true, showLeaveOption = true, leaveLabel }) {
   resetWorldShop();
   interactionLocked = true;
   worldModalDismissible = allowClose;
@@ -671,7 +680,7 @@ function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, 
   else elsWorld.modalBody.textContent = bodyText;
   elsWorld.modalOptions.innerHTML = "";
   const resolvedOptions = allowClose && showLeaveOption ? [...options, activeWorldScene
-    ? { label: "关闭", hint: "回到现场", close: true }
+    ? { label: leaveLabel || "关闭", hint: "回到现场", close: true }
     : { label: "离开", hint: "返回地图", close: true }] : options;
   let optionSelected = false;
   resolvedOptions.forEach((option) => {
@@ -760,7 +769,7 @@ function renderCharacterPanel() {
     const special = slotId === "leftHand" && world.innateCardId
       ? `内化：${window.BattleBridge.getCardCatalog()[world.innateCardId]?.name}`
       : sacrificed ? "已永久献祭" : equipmentLabel(slotId);
-    const canUnequip = !sacrificed && Boolean(world.equipment[slotId]) && ["leftHand", "rightHand", "body", "head"].includes(slotId);
+    const canUnequip = !sacrificed && Boolean(world.equipment[slotId]);
     return `<div class="body-slot ${kind === "核心器官" ? "organ" : ""} ${sacrificed ? "sacrificed" : ""}">
       <span>${kind}</span><strong>${label}</strong><small>${special}</small>
       ${canUnequip ? `<button type="button" class="slot-action" data-unequip-slot="${slotId}">卸下</button>` : ""}
@@ -803,7 +812,7 @@ function renderCharacterPanel() {
   const innate = world.innateCardId ? catalog[world.innateCardId]?.name : "无";
   const fatigue = world.deck.map((card, index) => card.fatigue ? `${catalog[card.cardId].name}（副本 ${index + 1}）：${card.fatigue} 层` : "").filter(Boolean).join(" · ") || "无";
   const knowledge = Object.keys(world.knowledge).filter((id) => world.knowledge[id]).map((id) => id === "dungLore" ? "辨识粪怪对气味与动静的反应。对粪怪伤害 +15%。" : id).join("<br>") || "无";
-  elsWorld.deckSummary.innerHTML = `<strong>牌组：</strong>${cards}<br><strong>疲劳：</strong>${fatigue}<br><strong>固有技能：</strong>${innate}（0 时刻，5 节点 CD）<br><strong>知识：</strong>${knowledge}`;
+  elsWorld.deckSummary.innerHTML = `<strong>牌组：</strong>${cards}<br><strong>透支：</strong>${fatigue}<br><strong>固有技能：</strong>${innate}（0 时刻，5 节点 CD）<br><strong>知识：</strong>${knowledge}`;
 }
 
 function useItem(itemId) {
@@ -822,10 +831,7 @@ function equipItem(itemId, targetSlot) {
     world.equipment.rightHand = itemId;
   } else if (item.slot === "hand") {
     if (!["leftHand", "rightHand"].includes(targetSlot) || world.sacrificed[targetSlot]) return;
-    if (world.equipment.leftHand === "greatSword" || world.equipment.rightHand === "greatSword") {
-      world.equipment.leftHand = null;
-      world.equipment.rightHand = null;
-    }
+    clearEquipmentSlot(targetSlot);
     const otherSlot = targetSlot === "leftHand" ? "rightHand" : "leftHand";
     if (world.equipment[otherSlot] === itemId && (world.inventory[itemId] || 0) < 2) {
       world.equipment[otherSlot] = null;
@@ -838,31 +844,25 @@ function equipItem(itemId, targetSlot) {
   renderWorld();
 }
 
-function unequipSlot(slotId) {
+function clearEquipmentSlot(slotId) {
   const itemId = world.equipment[slotId];
-  if (!itemId) return;
-  if (itemId === "greatSword") {
+  if (ITEM_LIBRARY[itemId]?.slot === "bothHands") {
     world.equipment.leftHand = null;
     world.equipment.rightHand = null;
   } else {
     world.equipment[slotId] = null;
   }
+}
+
+function unequipSlot(slotId) {
+  clearEquipmentSlot(slotId);
   renderWorld();
 }
 
 function sacrificeBodyPart(partId) {
   if (world.sacrificed[partId]) return;
   world.sacrificed[partId] = true;
-  if (partId === "leftHand" || partId === "rightHand") {
-    if (world.equipment.leftHand === "greatSword" || world.equipment.rightHand === "greatSword") {
-      world.equipment.leftHand = null;
-      world.equipment.rightHand = null;
-    } else {
-      world.equipment[partId] = null;
-    }
-  } else {
-    world.equipment[partId] = null;
-  }
+  clearEquipmentSlot(partId);
   syncMaxHp();
   setFlag(`sacrificed${partId[0].toUpperCase()}${partId.slice(1)}`, true);
 }
@@ -875,7 +875,7 @@ function chooseInnateCard(npcId) {
     title: "选择要写进身体的卡",
     body: "该卡会从牌组永久移除，成为 0 时刻、5 节点冷却的固有技能。左手装备槽永久消失。",
     options: choices.map((instance, index) => ({
-      label: `${catalog[instance.cardId].name} · 副本 ${index + 1} · 疲劳 ${instance.fatigue}`,
+      label: `${catalog[instance.cardId].name} · 副本 ${index + 1} · 透支 ${instance.fatigue}`,
       hint: canSpendStamina() ? `${catalog[instance.cardId].text.replace(/<[^>]+>/g, "")} · 体力 -1` : "体力不足",
       enabled: canSpendStamina(),
       action: () => {
@@ -1043,7 +1043,11 @@ function triggerNodeEvent(node, { arrivalPaid = false } = {}) {
     if (!assignNpcLocationForToday(entry.npcId, node.id)) return showWorldDialogue("world_status", "away", { location: node });
     return showNpcDialogue(entry.npcId);
   }
-  if (entry.kind === "battle") return runBattle(entry.enemyId, entry.battleSourceId || `${node.id}_${entry.id}`, { prepaid: arrivalPaid });
+  if (entry.kind === "battle") {
+    return runBattle(entry.enemyId, entry.battleSourceId || `${node.id}_${entry.id}`, {
+      prepaid: arrivalPaid, cardRewardPool: entry.cardRewardPool,
+    });
+  }
   if (entry.kind === "dialogue") return showWorldDialogue(entry.dialogueId, null, { location: node, arrivalPaid });
   return showNoEvent(node);
 }
@@ -1113,7 +1117,7 @@ function showLongRestPrompt() {
   showWorldModal({
     kicker: "固有操作 · 长休",
     title: "就地长休",
-    body: `当前 ${world.hp}/${world.maxHp} HP，体力 ${world.stamina}/${world.maxStamina}，第 ${world.day} 天。\n长休会完全恢复生命、体力并清空卡牌疲劳，然后经过一天。移动和对话不会推进天数。`,
+    body: `当前 ${world.hp}/${world.maxHp} HP，体力 ${world.stamina}/${world.maxStamina}，第 ${world.day} 天。\n长休会完全恢复生命、体力并清空卡牌透支，然后经过一天。移动和对话不会推进天数。`,
     options: [{
       label: world.day < 5 ? "长休到次日" : "闭眼，让第五天结束",
       hint: world.day < 5 ? "HP / 体力完全恢复 · 天数 +1" : "你将化为粪怪",
@@ -1124,13 +1128,13 @@ function showLongRestPrompt() {
 
 function longRest() {
   if (world.hp <= 0 || getFlag("becameDung")) return;
+  world.deck.forEach((card) => { card.fatigue = 0; });
   if (world.day >= 5) {
     setFlag("becameDung", true);
     showWorldDialogue("ending_dung");
     return;
   }
   world.day++;
-  world.deck.forEach((card) => { card.fatigue = 0; });
   world.hp = world.maxHp;
   world.stamina = world.maxStamina;
   world.dailyEventRolls = {};
@@ -1140,7 +1144,7 @@ function longRest() {
   showWorldModal({
     kicker: "时间推进",
     title: `第 ${world.day} 天`,
-    body: `伤口完全闭合，体力恢复到 ${world.maxStamina} 点，卡牌疲劳清空。艾迪换了货，幸存者离极限更近了一天。世界中的死人和已经搜过的地方仍保持原样。`,
+    body: `伤口完全闭合，体力恢复到 ${world.maxStamina} 点，卡牌透支清空。艾迪换了货，幸存者离极限更近了一天。世界中的死人和已经搜过的地方仍保持原样。`,
   });
 }
 
@@ -1155,6 +1159,15 @@ function interactWithCurrentNode() {
   return triggerNodeEvent(node);
 }
 
+function validateBattleCardRewardPool(configuredPool, sourceId) {
+  if (configuredPool === undefined) return null;
+  const pool = Array.isArray(configuredPool) ? new Set(configuredPool) : null;
+  if (pool && pool.size >= 3 && pool.size === configuredPool.length &&
+      [...pool].every((cardId) => typeof cardId === "string" && isCard(cardId))) return pool;
+  console.warn(`战斗 ${sourceId} 的 cardRewardPool 无效，应配置至少 3 个不同的已启用卡牌 ID。`);
+  return null;
+}
+
 async function runBattle(enemyId, sourceId, options = {}) {
   const prepaid = Boolean(options.prepaid);
   if (!prepaid && !canSpendStamina()) {
@@ -1163,8 +1176,11 @@ async function runBattle(enemyId, sourceId, options = {}) {
   }
   if (!prepaid) spendStamina();
   interactionLocked = true;
+  const battleWorld = world;
+  let cardRewardPool = null;
   let battle;
   try {
+    if (!activeWorldScene) cardRewardPool = validateBattleCardRewardPool(options.cardRewardPool, sourceId);
     battle = await window.BattleBridge.startBattle(enemyId, {
       engageScene: Boolean(activeWorldScene), sceneActorId: activeWorldScene?.actorId,
       locationLabel: getCurrentNode().label,
@@ -1174,9 +1190,18 @@ async function runBattle(enemyId, sourceId, options = {}) {
       openingDelay: options.openingDelay || 0,
       openingDamage: options.openingDamage || 0,
       damageMultiplier: world.knowledge.dungLore && ["dungling", "dung_swarm"].includes(enemyId) ? 1.15 : 1,
+      ...(cardRewardPool && {
+        cardRewardPool: [...cardRewardPool],
+        claimCardReward(cardId) {
+          if (world !== battleWorld || !cardRewardPool?.has(cardId) || !addCard(cardId)) return false;
+          cardRewardPool = null;
+          return true;
+        },
+      }),
     });
   } catch (error) {
     console.error(`无法开始战斗：${enemyId}`, error);
+    if (world !== battleWorld) return false;
     if (!prepaid) world.stamina = Math.min(world.maxStamina, world.stamina + 1);
     interactionLocked = false;
     if (!activeWorldScene) elsWorld.mapScreen.classList.remove("hidden");
@@ -1191,7 +1216,10 @@ async function runBattle(enemyId, sourceId, options = {}) {
         : "角色配置缺失或格式不正确。世界状态没有发生变化，请检查控制台中的具体错误。",
     });
     return false;
+  } finally {
+    cardRewardPool = null;
   }
+  if (world !== battleWorld) return battle;
   if (battle.sceneHandled) {
     if (battle.result === "Win") applyBattleVictory(sourceId);
     options.onResult?.(battle);
@@ -1267,6 +1295,34 @@ function sceneNpcPresent(unit, nodeId) {
   return !getFlag(`${npcId}Killed`) && (!location || location === nodeId);
 }
 
+function canHarvestSceneObject(target) {
+  return Boolean(target && target.session === activeWorldScene && target.config.dailyHarvest &&
+    target.progress.hp > 0 && target.progress.harvestedDay !== world.day);
+}
+
+function grantSceneHarvest(itemId, amount) {
+  const name = ITEM_LIBRARY[itemId]?.name || itemId;
+  if (amount === 0) return `没有剩余${name}。`;
+  addItem(itemId, amount);
+  return `获得道具：${name} ×${amount}`;
+}
+
+function harvestSceneObject({ config, progress }) {
+  const { itemId, amount } = config.dailyHarvest;
+  progress.harvestedDay = world.day;
+  progress.harvestedCount = (progress.harvestedCount ?? 0) + amount;
+  return grantSceneHarvest(itemId, amount);
+}
+
+function showSceneObjectDialogue(session, unit, nodeId = null, resultText = "") {
+  const config = battleSceneObjects.get(unit.combatantId);
+  session.actorId = unit.id;
+  showWorldDialogue(config.dialogueId, nodeId, {
+    location: session.node, resultText,
+    sceneObject: { session, config, progress: session.saved[unit.id] },
+  });
+}
+
 function checkpointWorldScene(session, result) {
   world.hp = result.playerHp;
   world.deck = result.deck;
@@ -1274,6 +1330,20 @@ function checkpointWorldScene(session, result) {
   if (result.won) world.battlesWon++;
   for (const actor of result.units) {
     const unit = session.units.get(actor.id);
+    const object = battleSceneObjects.get(unit?.combatantId);
+    if (object) {
+      const progress = session.saved[actor.id];
+      const destroyed = progress.hp > 0 && actor.hp === 0;
+      progress.hp = actor.hp;
+      if (destroyed) {
+        const harvest = object.dailyHarvest;
+        const resultText = harvest ? grantSceneHarvest(harvest.itemId, Math.max(0, harvest.destructionMax - (progress.harvestedCount ?? 0))) : "";
+        showSceneObjectDialogue(session, unit, "destroyed", resultText);
+      } else if (result.observedObjectId === actor.id && actor.hp > 0) {
+        showSceneObjectDialogue(session, unit, "observed");
+      }
+      continue;
+    }
     if (unit?.npcModelId) {
       if (unit.npcModelId === "lucy") commitLucyBattle(actor);
       else commitNpcBattle(world.npcs[unit.npcModelId], actor);
@@ -1300,13 +1370,18 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
   }
   const spent = enemy && !arrivalPaid;
   if (spent) spendStamina();
-  const units = scene.units.filter((unit) => sceneNpcPresent(unit, node.id) && (unit.npcModelId || saved[unit.id] !== 0))
-    .map((unit) => {
+  const units = [];
+  for (const unit of scene.units) {
+    const object = battleSceneObjects.get(unit.combatantId);
+    if (object) {
+      const progress = saved[unit.id] ||= { hp: object.maxHp };
+      if (progress.hp > 0) units.push({ ...unit, hp: progress.hp });
+    } else if (sceneNpcPresent(unit, node.id) && (unit.npcModelId || saved[unit.id] !== 0)) {
       const npc = unit.npcModelId && world.npcs[unit.npcModelId];
-      if (!npc) return { ...unit, hp: saved[unit.id] };
-      return { ...window.BattleSceneData.resolveUnit(unit, world.npcs), ...npcBattleState(npc) };
-    });
-  const session = { saved, units: new Map(units.map((unit) => [unit.id, unit])), actorId: null };
+      units.push(npc ? { ...window.BattleSceneData.resolveUnit(unit, world.npcs), ...npcBattleState(npc) } : { ...unit, hp: saved[unit.id] });
+    }
+  }
+  const session = { node, saved, units: new Map(units.map((unit) => [unit.id, unit])), actorId: null };
   activeWorldScene = session;
   interactionLocked = true;
   let result;
@@ -1322,7 +1397,12 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
         damageMultiplier: (id) => world.knowledge.dungLore && ["dungling", "dung_swarm"].includes(id) ? 1.15 : 1,
         isOverlayOpen, onCheckpoint: (checkpoint) => checkpointWorldScene(session, checkpoint),
         onInteract: (unit) => {
-          if (activeWorldScene !== session || isOverlayOpen() || !sceneNpcPresent(unit, node.id)) return;
+          if (activeWorldScene !== session || isOverlayOpen()) return;
+          if (battleSceneObjects.has(unit.combatantId)) {
+            if (saved[unit.id].hp > 0) showSceneObjectDialogue(session, unit);
+            return;
+          }
+          if (!sceneNpcPresent(unit, node.id)) return;
           session.actorId = unit.id;
           const { kind, dialogueId } = unit.interaction;
           if (kind === "npc" && assignNpcLocationForToday(dialogueId, node.id)) showNpcDialogue(dialogueId);
@@ -1346,14 +1426,7 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
 }
 
 function getCombatModifiersForBattle() {
-  const modifiers = {};
-  const equippedItems = new Set(Object.values(world.equipment).filter(Boolean));
-  equippedItems.forEach((itemId) => {
-    Object.entries(ITEM_LIBRARY[itemId]?.modifiers || {}).forEach(([key, value]) => {
-      if (typeof value === "number") modifiers[key] = (modifiers[key] || 0) + value;
-      else if (value) modifiers[key] = true;
-    });
-  });
+  const modifiers = getEquipmentCombatModifiers(world.equipment);
   if (Object.keys(world.sacrificed).length === 0) {
     modifiers.attackBonus = (modifiers.attackBonus || 0) + 1;
     modifiers.blockBonus = (modifiers.blockBonus || 0) + 2;

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "dung_swarm_10",
+  "combatEnabled": true,
+  "displayName": "群体粪怪 · 十只",
+  "role": "腐败兽群",
+  "intro": "十只粪怪占住三层阵线：贴身 3 只、近距 3 只、远距 4 只。涌动会让它们逐层逼近。",
+  "stats": {
+    "maxHp": 180,
+    "poise": 3
+  },
+  "group": {
+    "unitCount": 10,
+    "unitHp": 18,
+    "damagePerUnit": 3,
+    "encircleDamagePerUnit": 10
+  },
+  "skills": [
+    {
+      "id": "dung_swarm_10_bite",
+      "name": "扑咬",
+      "groupAction": "bite",
+      "description": "贴身前排每只粪怪造成 3 点伤害",
+      "damage": 30,
+      "interruptThreshold": 30,
+      "windup": 3
+    },
+    {
+      "id": "dung_swarm_10_surge",
+      "name": "涌动",
+      "groupAction": "surge",
+      "description": "所有存活粪怪向镜头前进一层",
+      "damage": 0,
+      "interruptThreshold": 0,
+      "windup": 2
+    },
+    {
+      "id": "dung_swarm_10_encircle",
+      "name": "包围",
+      "groupAction": "encircle",
+      "description": "贴身前排至少 4 只时蓄势，每只造成 10 点伤害；不足 4 只则打断",
+      "damage": 100,
+      "interruptThreshold": 100,
+      "windup": 3
+    }
+  ]
+}

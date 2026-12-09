@@ -2,7 +2,7 @@
 
 function cardPlayRestriction(card) {
   if (card.material && !(activeBattle?.items[card.material] > 0)) return `需要 1 份${ITEM_LIBRARY[card.material].name}`;
-  if (card.bufferCost > state.player.bufferedDamage) return `需要 ${card.bufferCost} 点缓存伤害`;
+  if (card.painCost > state.player.pain) return `需要 ${card.painCost} 点疼痛`;
   return "";
 }
 
@@ -29,24 +29,25 @@ function changeCombatStacks(actor, status, amount, record = true) {
 
 function gainTolerance(actor, amount, survives = false) {
   if (!amount) return;
-  actor.tolerance = (actor.tolerance || 0) + amount;
-  if (survives) actor.surviveBufferedDamage = true;
+  const gained = amount + (actor === state.player ? getCombatModifiers().toleranceBonus || 0 : 0);
+  actor.tolerance = (actor.tolerance || 0) + gained;
+  if (survives) actor.survivePainRelease = true;
   recordCombatEffect(actor, () => gainTolerance(actor, amount, survives));
-  addLog(`${actor.name}获得 ${amount} 点耐受。`, "good");
+  addLog(`${actor.name}获得 ${gained} 点耐受。`, "good");
 }
 
 function clearTolerance(actor) {
-  const affected = actor.tolerance || actor.bufferedDamage || actor.surviveBufferedDamage;
+  const affected = actor.tolerance || actor.pain || actor.survivePainRelease;
   actor.tolerance = 0;
-  BattleField.clearBufferedDamage(actor);
+  BattleField.clearPain(actor);
   if (affected) recordCombatEffect(actor, () => clearTolerance(actor));
 }
 
-function spendBuffer(actor, amount) {
-  const spent = Math.min(actor.bufferedDamage || 0, amount);
+function spendPain(actor, amount) {
+  const spent = Math.min(actor.pain || 0, amount);
   if (!spent) return 0;
-  actor.bufferedDamage -= spent;
-  recordCombatEffect(actor, () => spendBuffer(actor, spent));
+  actor.pain -= spent;
+  recordCombatEffect(actor, () => spendPain(actor, spent));
   return spent;
 }
 
@@ -77,8 +78,8 @@ function setNextCardEffect(actor, effect) {
 function dealEffectDamage(target, amount, source, options = {}) {
   if (!(amount > 0) || !BattleField.present(target)) return;
   if (target === state.player) damagePlayer(amount, source, { preserveBreakProgress: true });
-  else if (target.combatant) damageEnemy(amount, true, { knowledgeApplied: true, ...options }, target);
-  else damageParticipant(target, amount, source, Boolean(options.fromCard));
+  else if (target.combatant) damageEnemy(amount, true, { knowledgeApplied: true, sourceName: source, ...options }, target);
+  else damageParticipant(target, amount, source, { fromPlayer: Boolean(options.fromCard) });
 }
 
 function shiftIntent(actor, amount) {
@@ -129,7 +130,7 @@ function applySpecialCardEffect(card, target) {
       if (target === player) setTimedCardEffect(player, card, target);
       break;
     case "unyielding":
-      gainTolerance(player, player.bufferedDamage);
+      gainTolerance(player, player.pain);
       break;
     case "regulateBreath":
       clearTolerance(player);
@@ -144,10 +145,10 @@ function applySpecialCardEffect(card, target) {
       damagePlayer(6, card.name, { preserveBreakProgress: true });
       break;
     case "transferPain":
-      dealEffectDamage(target, spendBuffer(player, Infinity), card.name, { fromCard: true });
+      dealEffectDamage(target, spendPain(player, Infinity), card.name, { fromCard: true });
       break;
     case "reversePain":
-      gainTolerance(player, spendBuffer(player, Infinity));
+      gainTolerance(player, spendPain(player, Infinity));
       break;
     case "painCycle": {
       const record = state.painCycles.get(card.instance);

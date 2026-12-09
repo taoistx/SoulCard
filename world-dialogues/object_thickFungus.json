@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_thickFungus",
+  "name": "粗大菌株",
+  "start": { "default": "root", "rules": [] },
+  "entryNodes": ["observed", "destroyed"],
+  "nodes": {
+    "root": {
+      "body": "坡地上长着一株表面粗粝的褐色菌株，似乎生长的过程中穿过了一具尸体，如今仍能看到尸骸的一部分被包裹在菌株其中。\n\n而株体裂纹间，隐约透出一抹金属色泽。",
+      "options": []
+    },
+    "observed": {
+      "body": "菌株表面似乎十分坚硬，需要较大的力气才能破坏。",
+      "options": []
+    },
+    "destroyed": {
+      "body": "你从菌株裹着的尸骸手中取出一柄生锈的铁剑。\n\n获得装备：锈剑 ×1",
+      "effects": [{ "type": "addItem", "itemId": "rustySword", "amount": 1 }],
+      "options": []
+    }
+  }
+}

@@ -48,6 +48,13 @@
         const { minX, maxX, minZ, maxZ } = positionBounds(enemy && config?.group);
         const { x, z } = unit?.position || {};
         if (!Number.isFinite(x) || !Number.isFinite(z) || x < minX || x > maxX || z < minZ || z > maxZ) errors.push(`${label} 的坐标超出场地范围`);
+        if (config?.kind === "object") {
+          if (enemy || unit.npcModelId !== undefined || unit.reaction !== undefined ||
+              unit.maxHp !== undefined || unit.interaction !== undefined) errors.push(`${label} 的物件只配置 ID、类型与坐标`);
+          const nodes = world?.[config.dialogueId]?.nodes;
+          if (world && (!nodes?.destroyed || (config.observe && !nodes.observed))) errors.push(`${label} 缺少物件对话节点`);
+          return;
+        }
         if (enemy) {
           if (config && !config.combatEnabled) errors.push(`${label} 未启用战斗`);
           return;

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_whiteFungus",
+  "name": "白色条株",
+  "start": {
+    "default": "harvested",
+    "rules": [
+      {
+        "when": {
+          "mode": "all",
+          "clauses": [{ "source": "flag", "key": "sceneObjectCanHarvest", "operator": "eq", "value": true }]
+        },
+        "node": "root"
+      }
+    ]
+  },
+  "entryNodes": ["destroyed"],
+  "nodes": {
+    "root": {
+      "body": "碎石缝隙之间长着一些白色条状物，表面布满稀碎绒毛。",
+      "options": [
+        {
+          "id": "gather",
+          "label": "采集",
+          "action": "harvest_scene_object",
+          "next": "gathered"
+        }
+      ]
+    },
+    "gathered": {
+      "body": "{{resultText}}",
+      "options": []
+    },
+    "harvested": {
+      "body": "碎石缝隙之间长着一些白色条状物，表面布满稀碎绒毛。\n\n今天已经采集过了。",
+      "options": []
+    },
+    "destroyed": {
+      "body": "你沿着菌毯的根部割下一片完整的菌皮。\n\n{{resultText}}",
+      "options": []
+    }
+  }
+}

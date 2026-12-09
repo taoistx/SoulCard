@@ -50,45 +50,74 @@ test("cards address living units and scenery, with per-target HP, block and timi
   assert.equal(lucy.hp, 16);
 });
 
-test("tolerance buffers post-block damage and pays the full total on depletion", () => {
+test("tolerance converts post-block damage to pain and applies the full total on depletion", () => {
   const [, monster] = roster();
   monster.tolerance = 5;
   monster.block = 2;
   assert.equal(Field.hit(monster, 6), 0);
-  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage, monster.block], [78, 1, 4, 0]);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.pain, monster.block], [78, 1, 4, 0]);
   assert.equal(Field.hit(monster, 4), 8);
-  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage], [70, 0, 0]);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.pain], [70, 0, 0]);
   monster.tolerance = 5;
   assert.equal(Field.hit(monster, 4), 0);
-  Field.clearBufferedDamage(monster);
+  Field.clearPain(monster);
   assert.equal(monster.tolerance, 1);
   assert.equal(Field.hit(monster, 4), 4);
+});
+
+test("hard scene objects compare single hits against maximum HP and are destroyed by fire", () => {
+  const fungus = { hp: 24, maxHp: 24, block: 0, sceneObject: { hard: true, fireWeakness: true } };
+  assert.equal(Field.hit(fungus, 23), 0);
+  assert.equal(Field.hit(fungus, 23), 0);
+  assert.equal(fungus.hp, 24);
+  assert.equal(Field.hit(fungus, 24), 24);
+  assert.equal(fungus.hp, 0);
+  const chipped = { ...fungus, hp: 7 };
+  assert.equal(Field.hit(chipped, 7), 0);
+  assert.equal(Field.hit(chipped, 1, { element: "fire" }), 7);
+  assert.equal(chipped.hp, 0);
 });
 
 test("a hit can bypass tolerance without consuming it or changing cached damage", () => {
   const [, monster] = roster();
   monster.tolerance = 8;
-  monster.bufferedDamage = 3;
+  monster.pain = 3;
   monster.block = 2;
   assert.equal(Field.hit(monster, 13, { bypassTolerance: true }), 11);
-  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage, monster.block], [67, 8, 3, 0]);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.pain, monster.block], [67, 8, 3, 0]);
   assert.equal(Field.hit(monster, 7), 0);
-  assert.deepEqual([monster.hp, monster.tolerance, monster.bufferedDamage], [67, 1, 10]);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.pain], [67, 1, 10]);
 });
 
-test("willpower prevents lethal damage only on the next buffered release", () => {
-  const player = { hp: 12, block: 3, tolerance: 40, surviveBufferedDamage: true };
+test("direct hits require a qualifying attack, HP damage and no tolerance use", () => {
+  const [, monster] = roster();
+  const attack = { canDirectHit: true };
+  assert.deepEqual(Field.resolveHit(monster, 4), { dealt: 4, directHit: false });
+  monster.block = 6;
+  assert.deepEqual(Field.resolveHit(monster, 4, attack), { dealt: 0, directHit: false });
+  assert.deepEqual(Field.resolveHit(monster, 4, attack), { dealt: 2, directHit: true });
+  monster.tolerance = 5;
+  assert.deepEqual(Field.resolveHit(monster, 4, attack), { dealt: 0, directHit: false });
+  assert.deepEqual(Field.resolveHit(monster, 4, attack), { dealt: 8, directHit: false });
+  assert.deepEqual(Field.resolveHit(monster, 4, attack), { dealt: 4, directHit: true });
+  monster.tolerance = 5;
+  assert.deepEqual(Field.resolveHit(monster, 4, { ...attack, bypassTolerance: true }), { dealt: 4, directHit: true });
+  assert.equal(monster.tolerance, 5);
+});
+
+test("willpower prevents lethal damage only on the next pain release", () => {
+  const player = { hp: 12, block: 3, tolerance: 40, survivePainRelease: true };
   assert.equal(Field.hit(player, 22), 0);
-  assert.deepEqual([player.hp, player.block, player.tolerance, player.bufferedDamage], [12, 0, 21, 19]);
+  assert.deepEqual([player.hp, player.block, player.tolerance, player.pain], [12, 0, 21, 19]);
   assert.equal(Field.hit(player, 24), 11);
-  assert.deepEqual([player.hp, player.tolerance, player.bufferedDamage], [1, 0, 0]);
+  assert.deepEqual([player.hp, player.tolerance, player.pain], [1, 0, 0]);
   assert.equal(Field.hit(player, 1), 1);
   assert.equal(player.hp, 0);
 });
 
-test("clearing the buffer removes willpower even before the first hit", () => {
-  const player = { hp: 1, block: 0, tolerance: 40, surviveBufferedDamage: true };
-  Field.clearBufferedDamage(player);
+test("clearing pain removes willpower even before the first hit", () => {
+  const player = { hp: 1, block: 0, tolerance: 40, survivePainRelease: true };
+  Field.clearPain(player);
   assert.equal(Field.hit(player, 40), 1);
   assert.equal(player.hp, 0);
 });
@@ -101,16 +130,14 @@ const catalog = {
   guard: { id: "guard", type: "defense", name: "灰钢架势", block: 12, cost: 1 },
 };
 
-test("fatigue removes all original effects and retains physical identity", () => {
+test("fatigue retains the card's original effects, cost and physical identity", () => {
   for (const cardId of Object.keys(catalog)) {
     const instance = { instanceId: "a", cardId, fatigue: 2 };
     const card = Cards.describe(instance, catalog);
     assert.equal(card.instance, instance);
-    assert.equal(card.cost, 1);
-    assert.equal(card.type, "fatigue");
-    for (const effect of ["damage", "block", "focus", "draw", "discardCost", "immediate", "bleed"]) assert.equal(card[effect], undefined);
+    assert.deepEqual(card, { ...catalog[cardId], instance, fatigue: 2 });
     instance.fatigue = 0;
-    assert.equal(Cards.describe(instance, catalog).type, catalog[cardId].type);
+    assert.deepEqual(Cards.describe(instance, catalog), { ...catalog[cardId], instance, fatigue: 0 });
   }
 });
 test("battle copies preserve world state and reject duplicate identities", () => {

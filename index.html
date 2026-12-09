@@ -40,6 +40,7 @@
         </div>
         <header class="battle-header">
           <div class="battle-location"><span>余烬刻度</span><h1 id="battleLocation">遭遇战</h1></div>
+          <button id="viewBattleDeck" class="battle-deck-button" type="button" aria-haspopup="dialog" aria-controls="battleDeckDialog">查看卡组</button>
         </header>
         <div id="battleActors" aria-label="战场单位"></div>
         <div class="field-feedback">
@@ -82,6 +83,10 @@
         </footer>
       </div>
 
+      <dialog id="battleDeckDialog" class="battle-deck-dialog" aria-labelledby="battleDeckTitle" aria-describedby="battleDeckSummary">
+        <header><div><h2 id="battleDeckTitle">当前卡组</h2><p id="battleDeckSummary"></p></div><button id="closeBattleDeck" type="button" autofocus>关闭 <small>Esc</small></button></header>
+        <div id="battleDeckCards" class="battle-deck-cards"></div>
+      </dialog>
       <div id="dragHint" class="drag-hint" aria-live="polite"></div>
 
       <div id="actionBanner" class="action-banner" aria-live="assertive"></div>
@@ -113,6 +118,11 @@
             <span>历经节点 <strong id="resultNodes">0</strong></span>
             <span>打出卡牌 <strong id="resultCards">0</strong></span>
           </div>
+          <section id="battleRewards" hidden aria-label="胜利奖励">
+            <p id="battleRewardStatus" role="status"></p>
+            <div id="battleRewardCards" class="battle-reward-cards"></div>
+            <button id="skipBattleReward" type="button">跳过奖励</button>
+          </section>
           <button id="restartButton" class="primary-button">回到地图 <span>↗</span></button>
         </div>
       </section>

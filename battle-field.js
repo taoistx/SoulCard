@@ -29,7 +29,8 @@ const BattleField = (() => {
       return actors.filter((actor) => {
         if (!present(actor) || actor.sceneUntargetable || actor.itemId || (card.targetId && actor.id !== card.targetId)) return false;
         if (actor.id === "player") return card.target === "selfOrOpponent";
-        if (card.ignition && actor.stance !== "hostile") return false;
+        if (actor.sceneObject && !card.damage && !card.focus) return false;
+        if (card.ignition && actor.stance !== "hostile" && !actor.sceneObject) return false;
         const remaining = actor.intents[0]?.countdown;
         if (card.requiresIntent && remaining === undefined) return false;
         if ((card.beforeEnemyActions || card.minIntentTime) && actor.breakRemaining > 0) return false;
@@ -41,7 +42,7 @@ const BattleField = (() => {
     const offensive = card.damage || card.wounds || card.delay;
     if (!offensive && !card.block && !card.heal) return actors.filter((actor) => actor.id === "player" && present(actor));
     return actors.filter((actor) => present(actor) && !actor.sceneUntargetable && (!offensive || actor.id !== "player")
-      && (!actor.group || offensive) && (!card.delay || actor.intents.length));
+      && (!actor.sceneObject || card.damage) && (!actor.group || offensive) && (!card.delay || actor.intents.length));
   }
 
   function tick(actors, node) {
@@ -68,29 +69,44 @@ const BattleField = (() => {
     return true;
   }
 
-  function clearBufferedDamage(actor) {
-    actor.bufferedDamage = 0;
-    delete actor.surviveBufferedDamage;
+  function clearPain(actor) {
+    actor.pain = 0;
+    delete actor.survivePainRelease;
   }
 
-  function hit(actor, damage, { bypassTolerance = false } = {}) {
+  // canDirectHit is set by a clash-capable attack that resolved without clashing.
+  function resolveHit(actor, damage, { bypassTolerance = false, canDirectHit = false, painRate = 1, element } = {}) {
+    if (actor.sceneObject) {
+      const { hard, fireWeakness } = actor.sceneObject;
+      if (damage <= 0) return { dealt: 0, directHit: false };
+      if (fireWeakness && element === "fire") damage = actor.hp;
+      else if (hard && damage < actor.maxHp) return { dealt: 0, directHit: false, immune: true };
+      const dealt = Math.min(actor.hp, damage);
+      actor.hp -= dealt;
+      return { dealt, directHit: canDirectHit && dealt > 0 };
+    }
     const blocked = Math.min(actor.block, damage);
     actor.block -= blocked;
     let incoming = damage - blocked;
     let minimumHp = 0;
-    if (!bypassTolerance && actor.tolerance > 0 && incoming > 0) {
-      actor.bufferedDamage = (actor.bufferedDamage || 0) + incoming;
+    const usedTolerance = !bypassTolerance && actor.tolerance > 0 && incoming > 0;
+    if (usedTolerance) {
+      actor.pain = (actor.pain || 0) + incoming * painRate;
       actor.tolerance = Math.max(0, actor.tolerance - incoming);
-      if (actor.tolerance > 0) return 0;
-      incoming = actor.bufferedDamage;
-      if (actor.surviveBufferedDamage) minimumHp = 1;
-      clearBufferedDamage(actor);
+      if (actor.tolerance > 0) return { dealt: 0, directHit: false };
+      incoming = actor.pain;
+      if (actor.survivePainRelease) minimumHp = 1;
+      clearPain(actor);
     }
     const dealt = Math.min(Math.max(0, actor.hp - minimumHp), incoming);
     actor.hp -= dealt;
-    return dealt;
+    return { dealt, directHit: canDirectHit && dealt > 0 && !usedTolerance };
   }
 
-  return Object.freeze({ initialize, present, hostiles, cardTargets, tick, feed, hit, clearBufferedDamage });
+  function hit(actor, damage, options) {
+    return resolveHit(actor, damage, options).dealt;
+  }
+
+  return Object.freeze({ initialize, present, hostiles, cardTargets, tick, feed, hit, resolveHit, clearPain });
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = BattleField;

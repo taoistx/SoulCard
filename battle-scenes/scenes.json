@@ -28,6 +28,22 @@
           "reaction": "neutral"
         }
       ]
+    },
+    {
+      "id": "rockySlopeFungi",
+      "name": "土石坡 · 菌株",
+      "units": [
+        {
+          "id": "thickFungus",
+          "combatantId": "thickFungus",
+          "position": { "x": -1.65, "z": -3.55 }
+        },
+        {
+          "id": "whiteFungus",
+          "combatantId": "whiteFungus",
+          "position": { "x": 1.45, "z": -3.05 }
+        }
+      ]
     }
   ]
 }

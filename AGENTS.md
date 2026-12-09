@@ -5,9 +5,9 @@
 ## 当前项目状态
 
 - 当前测试地图有 4 个节点和 3 条有向揭示边。新局从初始泥滩开始，按 E 读取 `npc-dialogues/beginPoint.json`。泥滩揭示岸台营地，初次到达营地进入 3D 场景并揭示两个战斗节点。场上没有敌对单位时，点击艾迪读取 `npc-dialogues/eddie.json`。回访营地后按 E 进场。前往腐叶路口进入战斗，前往「粪怪群 · 群战测试」直接对战 6 只群体粪怪。路线以 `world-map.js`、`world-events.js` 和运行时加载的清单为准。
-- 新局从第 1 天开始，完整身体最大 HP 为 66，每天 6 点体力。首次探索消耗 1 点体力，回访免除首次探索费用，部分地点另有通行伤害。只有长休换日，同时恢复 HP、体力，清空卡牌疲劳，并结算人物日程和临时状态。第 5 天再长休触发期限结局。世界状态保存在本局内存，重开会清空。
+- 新局从第 1 天开始，完整身体最大 HP 为 66，每天 6 点体力。首次探索消耗 1 点体力，回访免除首次探索费用，部分地点另有通行伤害。只有长休换日，同时恢复 HP、体力，清空卡牌透支，并结算人物日程和临时状态。第 5 天再长休触发期限结局。世界状态保存在本局内存，重开会清空。
 - 测试新局随身携带 1 份新鲜血肉，可用于食用、艾迪商店交易或在腐叶路口投喂。旧切片的卡槽行动、人物和对话数据可供编辑，涉及完整路线的浏览器回归需要原地图配置。
-- 战斗由独立模块执行，包含单体与群体遭遇，并以本地 Three.js 呈现 3D 战斗场景。牌组中的卡牌按实体副本记录疲劳，战斗结束后按副本 ID 回写剩余疲劳。
+- 战斗由独立模块执行，包含单体与群体遭遇，并以本地 Three.js 呈现 3D 战斗场景。牌组中的卡牌按实体副本记录透支，战斗结束后按副本 ID 回写剩余透支。
 - 内容与路线预算见 [沿沉积山抵达教堂 · 节点报告](Docs/沿沉积山抵达教堂_节点报告.md) 和 [实施与验收](Docs/沿沉积山抵达教堂_实施与验收.md)。
 
 ## 开发边界
@@ -29,7 +29,7 @@
 
 ## 本地入口
 
-- 在项目根目录双击 [启动编辑器.cmd](启动编辑器.cmd) 打开项目导航页 `http://127.0.0.1:8765/editors.html`。游戏、编辑器和卡牌测试器均可从导航页在新标签页打开。[启动Demo.cmd](启动Demo.cmd) 可直达游戏 `http://127.0.0.1:8765/index.html`，子目录内原有的启动脚本可直达对应编辑器。
+- 在项目根目录双击 [启动编辑器.cmd](启动编辑器.cmd) 打开项目导航页 `http://127.0.0.1:8765/editors.html`。游戏、编辑器和战斗测试器均可从导航页在新标签页打开。[启动Demo.cmd](启动Demo.cmd) 可直达游戏 `http://127.0.0.1:8765/index.html`，子目录内原有的启动脚本可直达对应编辑器。
 - Demo 和编辑器共用同一个 Python 3.10+ 本地服务，默认监听 `127.0.0.1:8765`。同一项目目录在同一端口反复启动会复用服务。需要停止时，在启动服务的窗口按 Ctrl+C 或关闭窗口。
 - 从终端可运行 `python demo-server.py --page editors`，或用 `--page demo` 直达游戏。`--no-open` 只启动服务。`--port 端口号` 可指定其他端口，浏览器地址以终端输出为准。
 - 从旧版临时端口迁移时，先在原剧情编辑器标签页保存未保存的草稿，再打开新入口。浏览器会话草稿按地址和标签页隔离。
@@ -41,10 +41,15 @@
 | 地图节点 | `/node-editor/index.html` 编辑地图布局、揭示边及节点引用，保存到 `world-map.js`。 | [地图节点编辑器](node-editor/编辑器结构与约定.md#地图节点编辑器) |
 | 事件集 | `/node-editor/events.html` 编辑地点事件入口、条件与权重，保存到 `world-events.js`。 | [事件集编辑器](node-editor/编辑器结构与约定.md#事件集编辑器) |
 | 战斗场景 | `/battle-scene-editor/index.html` 在 3D 中摆放角色、配置受击反应与对话，保存到 `battle-scenes/scenes.json`。节点通过 `battleSceneId` 引用。 | [节点引用约定](node-editor/编辑器结构与约定.md#地图节点编辑器) |
-| 卡牌测试器 | `/card-tester/index.html` 选择起手、对手和初始条件，通过独立页面实例启动实战。配置保存在当前标签页内存。 | `card-tester/tester.js` 定义试牌预设，通过 `BattleBridge.startBattle` 启动。 |
+| 战斗测试器 | `/card-tester/index.html` 选择起手、装备、对手和初始条件，通过独立页面实例启动实战。配置保存在当前标签页内存。 | `card-tester/tester.js` 定义试牌预设，通过 `BattleBridge.startBattle` 启动。 |
 | 剧情 | `/npc-editor/index.html` 用节点图、文本和状态沙盒编辑 NPC 与世界对话，可写回配置目录。 | [剧情编辑器](npc-editor/编辑器结构与约定.md) |
 
 - 新增编辑器时，在 [editors.html](editors.html) 添加导航链接，并在本表登记页面路径、职责和配置写入位置。需要读写接口时，将路由接入 [project_server.py](project_server.py) 的项目服务，页面使用同源相对地址，沿用相关数据的校验和写回约定。
+
+### 编辑器数据改动前确认
+
+- 任务涉及新增、修改或删除现有编辑器可维护的项目数据时，先说明涉及的编辑器和拟改内容，并请用户选择由其在编辑器内操作，还是授权 Agent 直接修改数据文件。用户已明确指定本次改动方式时，按其指示执行。
+- 等待选择期间，Agent 可以检查现有数据并梳理改法，须等用户确认后再写入相关数据。用户选择自行编辑时，提供编辑器入口和需要调整的具体内容，等用户保存后再进行依赖这些数据的接入或验证。
 
 ## 维护位置
 
@@ -55,7 +60,7 @@
 | 地图和事件集 | `world-map.js` 保存节点、揭示边和地图布局，`world-events.js` 保存事件集及其入口，`node-editor/` 提供编辑页面。 |
 | 世界流程 | `world.js` 管理 World State、地图移动、背包、装备、献祭、长休、NPC 交互和战斗桥接，`world-v06.js` 管理当前切片的地点行为、通行代价、人物日程与结局，`world-shop.js` 管理艾迪商店交互。 |
 | 对话运行与接入 | `npc-dialogues.js` 提供共享校验、条件求值与运行时解释。NPC 与世界对话分别由 `npc-dialogue-loader.js`、`world-dialogue-loader.js` 按各自清单加载，世界具名动作通过 `world-dialogue-catalog.js` 和 `world-dialogue-bridge.js` 接入。 |
-| 战斗 | `game.js` 提供 `BattleBridge`，`deck-config.js` 管理卡牌和牌组，`card-instances.js` 管理副本与疲劳，`group-combat.js` 管理群体战斗，`battle-stage.js` 管理场景。战斗角色由 `battle-data-loader.js` 按 `battle-data/manifest.json` 加载。 |
+| 战斗 | `game.js` 提供 `BattleBridge`，`deck-config.js` 管理卡牌和牌组，`card-instances.js` 管理副本与透支，`group-combat.js` 管理群体战斗，`battle-stage.js` 管理场景。战斗角色由 `battle-data-loader.js` 按 `battle-data/manifest.json` 加载。 |
 
 ## 内容接入约定
 

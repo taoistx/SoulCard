@@ -15,8 +15,8 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     renderAll();
   }, steps);
   const scene = () => page.evaluate(() => {
-    const { hp, tolerance, bufferedDamage, suppression, targetId } = state.enemy;
-    return { node: state.node, hp, tolerance, bufferedDamage, suppression, targetId, seen: [...state.storySeen],
+    const { hp, tolerance, pain, suppression, targetId } = state.enemy;
+    return { node: state.node, hp, tolerance, pain, suppression, targetId, seen: [...state.storySeen],
       next: getBattleIntents()[state.enemy.intents[0]?.intentIndex]?.name,
       countdown: getLeadEnemyCountdown(), playerHp: state.player.hp, flesh: activeBattle.items.freshFlesh };
   });
@@ -187,7 +187,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(held.targetId, "lucy");
     assert.equal(held.suppression.pendingPlayerAggro, true);
     assert.equal(held.hp, opening.hp);
-    assert.equal(held.bufferedDamage, 7);
+    assert.equal(held.pain, 7);
     await ticks(Math.max(0, fleeWindup + 1 - held.node));
     assert.equal(await flee.count(), 0);
     assert.deepEqual((await scene()).seen, ["pounced"]);
@@ -205,7 +205,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     const beforeLure = await scene();
     await dragTo(ground);
     const fed = await scene();
-    assert.deepEqual([fed.node, fed.flesh, fed.hp, fed.tolerance, fed.bufferedDamage, fed.suppression],
+    assert.deepEqual([fed.node, fed.flesh, fed.hp, fed.tolerance, fed.pain, fed.suppression],
       [beforeLure.node + 1, 1, opening.hp, 0, 0, null]);
     assert.deepEqual(fed.seen, ["pounced", "lure"]);
     assert.equal(await story(),
@@ -238,15 +238,15 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.deepEqual([sameTickHit.node, sameTickHit.hp, sameTickHit.tolerance, sameTickHit.targetId, sameTickHit.seen],
       [openingTick, 65, 8, "lucy", ["pounced"]]);
     assert.deepEqual(sameTickHit.suppression, { targetId: "lucy", startedAt: openingTick, pendingPlayerAggro: true });
-    assert.equal(sameTickHit.bufferedDamage || 0, 0);
+    assert.equal(sameTickHit.pain || 0, 0);
     assert.match(await unit("dungling").innerText(), /耐受 8（下刻生效）/);
     await play("quick", "dungling");
-    const buffered = await scene();
-    assert.deepEqual([buffered.node, buffered.hp, buffered.tolerance, buffered.bufferedDamage, buffered.targetId],
+    const afterPain = await scene();
+    assert.deepEqual([afterPain.node, afterPain.hp, afterPain.tolerance, afterPain.pain, afterPain.targetId],
       [openingTick + 1, 65, 2, 7, "lucy"]);
     await play("thrust", "dungling");
     const freed = await scene();
-    assert.deepEqual([freed.hp, freed.tolerance, freed.bufferedDamage, freed.targetId, freed.suppression], [45, 0, 0, "player", null]);
+    assert.deepEqual([freed.hp, freed.tolerance, freed.pain, freed.targetId, freed.suppression], [45, 0, 0, "player", null]);
     assert.deepEqual(freed.seen, ["pounced", "aggro"]);
     assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
     await speech.filter({ hasText: barks.recovering[0] }).waitFor({ state: "visible" });
@@ -316,7 +316,8 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     const playerBadge = page.locator(".player-marker .unit-suppression");
     assert.equal(await playerBadge.innerText(), "被压制 · 行动 +1 刻");
     assert.equal(await page.locator("#actionBanner.control-banner").innerText(), "你被压制");
-    await page.click("#innateButton"); await idle();
+    await page.click("#innateButton");
+    await unit("dungling").click(); await idle();
     assert.equal((await scene()).node, 2);
     assert.match(await page.locator("#refillButton").getAttribute("aria-label"), /消耗 2/);
     await page.click("#refillButton"); await idle();

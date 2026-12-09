@@ -32,6 +32,7 @@ function scene() { return bundle.scenes.find((entry) => entry.id === sceneId); }
 function units() { const current = scene(); return current ? [...(current.enemy ? [current.enemy] : []), ...current.units] : []; }
 function unit() { return units().find((entry) => entry.id === unitId); }
 function resolveUnit(entry) { return BattleSceneData.resolveUnit(entry, registry.models); }
+function objectChoices() { return Object.values(registry.combatants).filter((config) => config.kind === "object"); }
 function nameOf(entry) {
   return registry.models[entry.npcModelId]?.name || registry.combatants[entry.combatantId]?.displayName || entry.combatantId;
 }
@@ -102,10 +103,15 @@ function renderSceneList() {
 function renderControls() {
   const current = scene(), selected = unit();
   renderSceneList();
-  $("#units").replaceChildren(...units().map((entry) => button(`${nameOf(entry)} · ${entry === current.enemy ? "敌对" : "中立"}`, () => selectUnit(entry.id), entry === selected)));
+  $("#units").replaceChildren(...units().map((entry) => {
+    const kind = registry.combatants[entry.combatantId]?.kind;
+    const label = kind === "object" ? "物件" : entry === current.enemy ? "敌对" : "中立";
+    return button(`${nameOf(entry)} · ${label}`, () => selectUnit(entry.id), entry === selected);
+  }));
   $("#addScene").disabled = false;
   $("#addUnit").disabled = !current;
   $("#addEnemy").disabled = !current || Boolean(current.enemy);
+  $("#addObject").disabled = !current || !objectChoices().length;
   const inspector = $("#inspector");
   inspector.replaceChildren();
   if (!current) return;
@@ -133,17 +139,19 @@ function renderControls() {
   if (references) properties.append(make("small", `${references}仍在引用此场景。`));
   if (!selected) return;
   const isEnemy = current.enemy === selected;
+  const config = registry.combatants[selected.combatantId];
+  const object = config?.kind === "object" ? config : null;
   const model = registry.models[selected.npcModelId];
   const resolved = resolveUnit(selected);
   const fields = make("div");
   fields.className = "properties";
-  inspector.append(make("h2", "单位属性"), fields);
+  inspector.append(make("h2", object ? "物件属性" : "单位属性"), fields);
   addAutoId(fields, "单位 ID", selected.id, {
     getName: () => nameOf(selected) || "", getUsedIds: () => ["player", ...units().map(({ id }) => id)],
     format: (id) => id.startsWith("groundItem") ? `unit_${id}` : id,
     applyId: (id) => { unitId = selected.id = id; render(); },
   });
-  if (!isEnemy) {
+  if (!isEnemy && !object) {
     const available = Object.entries(registry.models).filter(([id]) =>
       !current.units.some((entry) => entry !== selected && entry.npcModelId === id));
     bindInput(fields, "NPC 数据模型", selected.npcModelId || "", (id) => {
@@ -162,11 +170,17 @@ function renderControls() {
       render();
     }, { choices: [["", "不引用"], ...available.map(([id, config]) => [id, labelForId(id, config.name)])] });
   }
-  if (model) {
+  if (object) {
+    bindInput(fields, "物件类型", selected.combatantId, (id) => {
+      selected.combatantId = id;
+      render();
+    }, { choices: objectChoices().map((config) => [config.id, config.displayName]) });
+    fields.append(make("small", `${object.maxHp} HP · 中立`));
+  } else if (model) {
     fields.append(make("small", `初始 HP ${model.maxHp}/${model.maxHp}。游戏中使用 NPC 的当前 HP、技能和临时卡牌，出场节点由世界状态决定。`));
     for (const skill of model.skills || []) fields.append(make("small", `${skill.name} · ${skill.windup} 刻`));
   } else {
-    const choices = Object.values(registry.combatants).filter((config) => isEnemy ? config.combatEnabled : !config.group);
+    const choices = Object.values(registry.combatants).filter((config) => isEnemy ? config.combatEnabled : !config.group && config.kind !== "object");
     bindInput(fields, "角色", selected.combatantId, (id) => {
       selected.combatantId = id;
       if (isEnemy) selected.position = { x: 0, z: -4.25 };
@@ -184,7 +198,7 @@ function renderControls() {
     }, { type: "number", step: ".01", min: bounds[axis === "x" ? "minX" : "minZ"], max: bounds[axis === "x" ? "maxX" : "maxZ"] });
     input.id = "position-" + axis;
   }
-  if (!isEnemy) {
+  if (!isEnemy && !object) {
     bindInput(fields, "受击反应", selected.reaction, (reaction) => { selected.reaction = reaction; renderControls(); dirty(); }, {
       choices: model?.skillIds.length === 0 ? reactions.filter(([id]) => id !== "retaliate") : reactions,
     });
@@ -224,7 +238,9 @@ async function renderPreview() {
   if (!current) return;
   const enemy = current.enemy && registry.combatants[current.enemy.combatantId];
   const group = enemy?.group;
-  const formation = group && window.GroupCombat.createEnemyGroup(group.unitCount, group.unitHp, group.damagePerUnit);
+  const formation = group && window.GroupCombat.createEnemyGroup(
+    group.unitCount, group.unitHp, group.damagePerUnit, group.encircleDamagePerUnit
+  );
   try {
     const next = await createBattleStage(host, enemy, formation, current.units.map((entry) => ({ ...resolveUnit(entry), hp: 1 })), {
       authored: true, actorId: current.enemy?.id, position: current.enemy?.position,
@@ -249,7 +265,7 @@ function render() { renderControls(); dirty(); void renderPreview(); }
 
 function addUnit(enemy) {
   const current = scene();
-  const config = Object.values(registry.combatants).find((entry) => enemy ? entry.combatEnabled : !entry.group);
+  const config = Object.values(registry.combatants).find((entry) => enemy ? entry.combatEnabled : !entry.group && entry.kind !== "object");
   const entry = { id: unique(enemy ? "enemy" : "unit", units()), combatantId: config.id, position: { x: enemy ? 1 : -1, z: -4.25 } };
   if (enemy) current.enemy = entry;
   else current.units.push({ ...entry, reaction: "ignore", interaction: { kind: "none" } });
@@ -266,6 +282,13 @@ $("#addScene").onclick = () => {
 };
 $("#addUnit").onclick = () => addUnit(false);
 $("#addEnemy").onclick = () => addUnit(true);
+$("#addObject").onclick = () => {
+  const config = objectChoices()[0];
+  const entry = { id: unique("object", units()), combatantId: config.id, position: { x: 0, z: -4.25 } };
+  scene().units.push(entry);
+  unitId = entry.id;
+  render();
+};
 $("#save").onclick = async () => {
   const errors = BattleSceneData.validate(bundle, registry);
   if (errors.length) { feedback(errors.join("；"), true); return; }

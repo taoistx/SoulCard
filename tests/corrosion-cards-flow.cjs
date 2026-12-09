@@ -176,25 +176,25 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
     await play("thrust", "dungling");
     assert.deepEqual(await page.evaluate(([node, hp]) => [state.node - node, hp - state.enemy.hp], beforeThrust), [3, 44]);
 
-    await page.evaluate(() => { clearTolerance(state.player); state.player.bufferedDamage = 10; });
+    await page.evaluate(() => { clearTolerance(state.player); state.player.pain = 10; });
     await play("meditate");
-    assert.equal(await page.evaluate(() => state.player.bufferedDamage), 7);
+    assert.equal(await page.evaluate(() => state.player.pain), 7);
     await play("reversePain");
-    assert.deepEqual(await page.evaluate(() => [state.player.tolerance, state.player.bufferedDamage]), [7, 0]);
-    await page.evaluate(() => { state.player.bufferedDamage = 9; });
+    assert.deepEqual(await page.evaluate(() => [state.player.tolerance, state.player.pain]), [7, 0]);
+    await page.evaluate(() => { state.player.pain = 9; });
     const beforeTransfer = await page.evaluate(() => state.enemy.hp);
     await play("transferPain", "dungling");
-    assert.deepEqual(await page.evaluate((hp) => [hp - state.enemy.hp, state.player.bufferedDamage], beforeTransfer), [9, 0]);
+    assert.deepEqual(await page.evaluate((hp) => [hp - state.enemy.hp, state.player.pain], beforeTransfer), [9, 0]);
 
     await play("willpower");
     assert.deepEqual(await page.evaluate(() => [
-      state.player.tolerance, state.player.surviveBufferedDamage, state.discard.some((copy) => copy.cardId === "willpower"),
+      state.player.tolerance, state.player.survivePainRelease, state.discard.some((copy) => copy.cardId === "willpower"),
     ]), [27, true, true]);
     await page.evaluate(() => {
       state.player.hp = 10;
-      damagePlayer(50, "测试缓存爆发", { preserveBreakProgress: true });
+      damagePlayer(50, "测试疼痛结算", { preserveBreakProgress: true });
     });
-    assert.deepEqual(await page.evaluate(() => [state.player.hp, state.player.bufferedDamage]), [1, 0]);
+    assert.deepEqual(await page.evaluate(() => [state.player.hp, state.player.pain]), [1, 0]);
 
     await page.evaluate(() => { state.player.hp = 100; });
     await play("fleshCurse", "dungling");
@@ -213,6 +213,24 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
       return damage;
     });
     assert.deepEqual(overdraft, [4, 4, 4, 4, 0]);
+
+    const directHits = await page.evaluate(() => {
+      const { enemy, player } = state;
+      const card = CARD_LIBRARY.quick;
+      const attack = getBattleIntents().find((intent) => intent.id === "dungling_funeral_chime");
+      clearTolerance(player);
+      clearTolerance(enemy);
+      const outgoing = resolveCard(card, { target: enemy });
+      enemy.tolerance = 1;
+      const pain = resolveCard(card, { target: enemy });
+      const spell = resolveCard(CARD_LIBRARY.bleed, { target: enemy });
+      const incoming = resolveActorAttack(enemy, attack, attack.damage);
+      const clash = resolveActorAttack(enemy, attack, attack.damage, card, enemy);
+      const results = [outgoing, pain, spell, incoming];
+      return { damaged: results.every((hit) => hit.dealt > 0), direct: [...results, clash].map((hit) => hit.directHit),
+        clash: Boolean(clash.clash) };
+    });
+    assert.deepEqual(directHits, { damaged: true, direct: [true, false, false, true, false], clash: true });
 
     await page.evaluate(() => {
       state.enemy.hp = 49;

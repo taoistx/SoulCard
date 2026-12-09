@@ -12,7 +12,14 @@ window.WORLD_EVENT_SET_BUNDLE = {
           "kind": "battle",
           "enemyId": "dung_swarm",
           "battleSourceId": "swarmTest",
-          "weight": 1
+          "weight": 1,
+          "cardRewardPool": [
+            "cut",
+            "chase",
+            "sweep",
+            "preRead",
+            "fleshCurse"
+          ]
         }
       ]
     },

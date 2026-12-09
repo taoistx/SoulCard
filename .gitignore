@@ -10,12 +10,17 @@ assets/battle-units/*
 !assets/battle-units/dungling.webp
 !assets/battle-units/pending.webp
 !assets/battle-units/card-art.webp
+!assets/battle-units/thick-fungus.webp
+!assets/battle-units/white-fungus.webp
 *.rar
 /ArtSketch
 /.npc-editor-settings.json
 __pycache__/
 /world-dialogues/archive
 /tests/*
+!/tests/battle-card-rewards-flow.cjs
+!/tests/scene-objects-flow.cjs
+!/tests/battle-timeline-stasis-flow.cjs
 !/tests/corrosion-cards-flow.cjs
 !/tests/card-tester-flow.cjs
 !/tests/card-tester-flow.cjs

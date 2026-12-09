@@ -1,6 +1,6 @@
 "use strict";
 
-// 0 = 贴身, 1 = 近距, 2 = 远距. A corpse keeps its last position until the next surge.
+// 0 = 贴身, 1 = 近距, 2 = 远距. Corpses keep their positions when living units fill the front.
 const GROUP_FORMATION = Object.freeze([
   { band: 0, x: 0, y: 0, z: -1.05 },
   { band: 1, x: -1.55, y: 0, z: -4.15 },
@@ -11,8 +11,22 @@ const GROUP_FORMATION = Object.freeze([
 ]);
 
 const BAND_Z = [-1.05, -4.25, -7.55];
+const LARGER_FORMATIONS = Object.freeze({
+  8: [[-1.2, 1.2], [-2.2, 0, 2.2], [-3.1, 0, 3.1]],
+  10: [[-1.8, 0, 1.8], [-3.4, 0, 3.4], [-5, -1.6, 1.6, 5]],
+});
 
-function createEnemyGroup(unitCount, unitHp, damagePerUnit) {
+function startingFormation(unitCount) {
+  if (unitCount === 6) return GROUP_FORMATION;
+  const rows = LARGER_FORMATIONS[unitCount];
+  if (!rows) throw new Error(`不支持 ${unitCount} 只的群怪阵型`);
+  return rows.flatMap((columns, band) => columns.map((x, index) => ({
+    band, x, y: 0, z: BAND_Z[band] + (index % 2 ? -.12 : .12),
+  })));
+}
+
+function createEnemyGroup(unitCount, unitHp, damagePerUnit, encircleDamagePerUnit) {
+  const formation = startingFormation(unitCount);
   return {
     units: Array.from({ length: unitCount }, (_, index) => ({
       id: index,
@@ -20,12 +34,10 @@ function createEnemyGroup(unitCount, unitHp, damagePerUnit) {
       maxHp: unitHp,
       alive: true,
       rank: index,
-      ...(GROUP_FORMATION[index] || { band: 2, x: 0, y: 0, z: BAND_Z[2] }),
+      ...formation[index],
     })),
     damagePerUnit,
-    recentKills: [],
-    recentKillCount: 0,
-    collapsed: false,
+    encircleDamagePerUnit,
   };
 }
 
@@ -57,8 +69,10 @@ function advanceFrontline(group) {
   return getBandCounts(group);
 }
 
-function retreatFrontline(group) {
-  getAliveUnits(group).forEach((unit) => { unit.band = Math.min(2, unit.band + 1); });
+function refillFrontline(group) {
+  const [front, near, far] = getBandCounts(group);
+  if (front || !(near + far)) return null;
+  getAliveUnits(group).forEach((unit) => { unit.band = Math.max(0, unit.band - 1); });
   layoutFrontline(group);
   return getBandCounts(group);
 }
@@ -71,14 +85,17 @@ function getGroupCurrentHP(group) {
   return group.units.reduce((total, unit) => total + unit.hp, 0);
 }
 
-function getGroupAttackDamage(group) {
-  return getAliveCount(group) * group.damagePerUnit;
+function getGroupEventDamage(group, action, bands = getBandCounts(group)) {
+  if (action === "bite") return bands[0] * group.damagePerUnit;
+  if (action === "encircle") return bands[0] >= 4 ? bands[0] * group.encircleDamagePerUnit : 0;
+  return 0;
 }
 
-function getGroupEventDamage(group, action) {
-  if (action === "bite") return Math.min(2, getBandCounts(group)[0]) * group.damagePerUnit;
-  if (action === "encircle") return getAliveCount(group) >= 4 ? getGroupAttackDamage(group) : 0;
-  return 0;
+function canUseGroupAction(action, bands) {
+  if (action === "bite") return bands[0] > 0;
+  if (action === "surge") return bands[1] + bands[2] > 0;
+  if (action === "encircle") return bands[0] >= 4;
+  return false;
 }
 
 function applySequentialDamage(group, amount) {
@@ -118,19 +135,10 @@ function applySpreadDamage(group, targetCount, damagePerTarget) {
   return { dealt, hit, killed };
 }
 
-function recordCardKills(group, kills) {
-  group.recentKills.push(kills);
-  if (group.recentKills.length > 3) group.recentKills.shift();
-  group.recentKillCount = group.recentKills.reduce((sum, count) => sum + count, 0);
-  if (group.collapsed || group.recentKillCount < 3 || getAliveCount(group) === 0) return false;
-  group.collapsed = true;
-  return true;
-}
-
 const GroupCombat = Object.freeze({
   createEnemyGroup, getAliveUnits, getAliveCount, getBandCounts, getGroupCurrentHP,
-  getGroupAttackDamage, getGroupEventDamage, advanceFrontline, retreatFrontline,
-  applySequentialDamage, applySpreadDamage, recordCardKills,
+  getGroupEventDamage, canUseGroupAction, advanceFrontline, refillFrontline,
+  applySequentialDamage, applySpreadDamage,
 });
 
 if (typeof module !== "undefined" && module.exports) module.exports = GroupCombat;

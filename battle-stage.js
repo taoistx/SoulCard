@@ -5,6 +5,10 @@ const UNIT_ART = new Map([
   ["lucy", "lucy"],
   ["dungling", "dungling"],
   ["dung_swarm", "dungling"],
+  ["dung_swarm_8", "dungling"],
+  ["dung_swarm_10", "dungling"],
+  ["thickFungus", "thick-fungus"],
+  ["whiteFungus", "white-fungus"],
 ]);
 const PLACEHOLDER_ART = "pending";
 
@@ -110,8 +114,21 @@ export async function createBattleStage(container, config, group, participants =
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x332e2b);
-  scene.fog = new THREE.FogExp2(0x332e2b, .046);
+  const fogColor = "#414437";
+  const sky = document.createElement("canvas");
+  sky.width = 2;
+  sky.height = 256;
+  const skyContext = sky.getContext("2d");
+  const skyGradient = skyContext.createLinearGradient(0, 0, 0, sky.height);
+  skyGradient.addColorStop(0, "#262820");
+  skyGradient.addColorStop(.45, fogColor);
+  skyGradient.addColorStop(1, fogColor);
+  skyContext.fillStyle = skyGradient;
+  skyContext.fillRect(0, 0, sky.width, sky.height);
+  const skyTexture = new THREE.CanvasTexture(sky);
+  skyTexture.colorSpace = THREE.SRGBColorSpace;
+  scene.background = skyTexture;
+  scene.fog = new THREE.FogExp2(fogColor, .043);
   const camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
   camera.position.set(0, 2.05, 7.2);
   scene.add(new THREE.HemisphereLight(0x9aab9c, 0x282019, 1.7));
@@ -119,40 +136,80 @@ export async function createBattleStage(container, config, group, participants =
   sideLight.position.set(-3, 7, 3);
   scene.add(sideLight);
 
-  const paving = new THREE.TextureLoader().load(new URL("./assets/map-terrain/room-floor-v1.jpg", import.meta.url).href);
+  const terrainLoader = new THREE.TextureLoader();
+  const paving = terrainLoader.load(new URL("./assets/map-terrain/flesh-void-v1.jpg", import.meta.url).href);
   paving.wrapS = paving.wrapT = THREE.RepeatWrapping;
   paving.repeat.set(16, 16);
   paving.colorSpace = THREE.SRGBColorSpace;
   paving.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(70, 70),
-    new THREE.MeshLambertMaterial({ color: 0xb4b4a4, map: paving, side: THREE.DoubleSide }),
+    new THREE.MeshLambertMaterial({
+      map: paving,
+      // Lift the dark texture with its own color so the veins stay readable in dim scenes.
+      emissive: 0xffffff,
+      emissiveMap: paving,
+      emissiveIntensity: 1.6,
+      side: THREE.DoubleSide,
+    }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.03;
   scene.add(ground);
-  // Low, broken stone courses establish the far bank behind the playable space.
-  const stone = new THREE.BoxGeometry(1, 1, 1);
-  const masonry = new THREE.MeshLambertMaterial({ color: 0x39413f });
-  const ruins = new THREE.InstancedMesh(stone, masonry, 36);
-  const block = new THREE.Object3D();
-  for (let i = 0; i < ruins.count; i++) {
-    const side = i < 18 ? -1 : 1;
-    const bay = Math.floor((i % 18) / 3), course = i % 3;
-    block.position.set(side * (5.8 + bay * 2.45) + .17 * course,
-      .43 + course * .83, -12 - bay * .8 + Math.sin(i * 2.4) * .25);
-    block.rotation.set(.025 * Math.cos(i), side * .23, .035 * Math.sin(i));
-    block.scale.set(2.5 - course * .28, .82, 1.6);
-    if (course === 2 && bay % 3 === 1) block.position.y -= 2.2;
-    block.updateMatrix();
-    ruins.setMatrixAt(i, block.matrix);
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const sceneryTextures = [];
+  // Compose the stage with a cropped foreground, landmarks at each flank,
+  // and taller silhouettes behind them. Leave the playable center clear.
+  const scenery = [
+    { name: "fungus-shelves", tint: 0x9a8c83, placements: [
+      { x: -7.15, z: -1.4, height: 3.32, mirrored: true, yaw: 0 },
+      { x: 8.9, z: -13.1, height: 1.45 },
+      { x: -9.9, z: -23.1, height: 2.4, mirrored: true },
+    ] },
+    { name: "strike-rock", tint: 0xc8c0ad, placements: [
+      { x: -7.35, z: -10.4, height: 3.15 },
+    ] },
+    { name: "fungus-caps", tint: 0xa59b90, placements: [
+      { x: -7.15, z: -18.1, height: 2.55 },
+      { x: 7.25, z: -15.5, height: 2.85, mirrored: true },
+      { x: 8.9, z: -9.1, height: 1.18 },
+      { x: -15.15, z: -22.8, height: 4.1, mirrored: true },
+      { x: 17.5, z: -23.4, height: 4.4 },
+    ] },
+    { name: "fungus-tall", tint: 0xa79d90, placements: [
+      { x: 11.6, z: -13.4, height: 5.45, mirrored: true },
+      { x: -9.5, z: -24.4, height: 5.65 },
+      { x: -14.5, z: -19.2, height: 4.4, mirrored: true },
+      { x: 10.2, z: -25.8, height: 5.0 },
+      { x: 5.75, z: -27.2, height: 2.7, mirrored: true },
+    ] },
+  ];
+  for (const { name, tint, placements } of scenery) {
+    const planes = [];
+    const map = terrainLoader.load(new URL(`./assets/map-terrain/${name}.webp`, import.meta.url).href, ({ image }) => {
+      for (const plane of planes) {
+        plane.scale.x *= image.width / image.height;
+        plane.visible = true;
+      }
+    });
+    map.colorSpace = THREE.SRGBColorSpace;
+    sceneryTextures.push(map);
+    const material = new THREE.MeshBasicMaterial({ map, color: tint, alphaTest: .5 });
+    for (const { x, z, height, mirrored, yaw } of placements) {
+      const plane = new THREE.Mesh(geometry, material);
+      plane.scale.set(mirrored ? -height : height, height, 1);
+      plane.position.set(x, height / 2 - .03, z);
+      plane.rotation.y = yaw ?? Math.atan2(camera.position.x - x, camera.position.z - z);
+      plane.visible = false;
+      planes.push(plane);
+      scene.add(plane);
+    }
   }
-  scene.add(ruins);
   const bandLines = [];
   if (group) {
     for (const [z, color] of [[-1.05, 0x595142], [-4.25, 0x4a5142], [-7.55, 0x404c42]]) {
       const line = new THREE.Mesh(
-        new THREE.PlaneGeometry(6.9, .045),
+        new THREE.PlaneGeometry(group.units.length >= 10 ? 10.8 : group.units.length >= 8 ? 8.8 : 6.9, .045),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .55, depthWrite: false }),
       );
       line.rotation.x = -Math.PI / 2;
@@ -161,21 +218,8 @@ export async function createBattleStage(container, config, group, participants =
       bandLines.push({ line, z });
     }
   }
-  for (let i = 0; i < 16; i++) {
-    const x = Math.sin(i * 8.2) * (2.2 + i % 5);
-    const z = 2.7 - i * .75;
-    const stain = new THREE.Mesh(
-      new THREE.CircleGeometry(.23 + i % 4 * .12, 12),
-      new THREE.MeshBasicMaterial({ color: i % 3 ? 0x253129 : 0x3b3328, transparent: true, opacity: .5, depthWrite: false }),
-    );
-    stain.rotation.x = -Math.PI / 2;
-    stain.position.set(x, .002, z);
-    scene.add(stain);
-  }
-
   const primaryArt = art.get(UNIT_ART.get(config?.id));
   const texture = primaryArt || placeholder;
-  const geometry = new THREE.PlaneGeometry(1, 1);
   const figures = new Map();
   const initialUnits = group?.units || (config ? [{ id: 0, x: .55, y: 0, z: -3.55, alive: true }] : []);
   function primaryPosition(unit) {
@@ -206,7 +250,7 @@ export async function createBattleStage(container, config, group, participants =
     const figure = new THREE.Group();
     figure.position.set(actor.position?.x ?? -1.65 - index * 1.35, 0, actor.position?.z ?? -3.1);
     const portrait = art.get(UNIT_ART.get(actor.combatantId || actor.id)) || placeholder;
-    const height = 2.28;
+    const height = actor.combatantId === "whiteFungus" ? 1.05 : 2.28;
     const width = height * portrait.image.width / portrait.image.height;
     const sprite = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       map: portrait, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
@@ -460,7 +504,6 @@ export async function createBattleStage(container, config, group, participants =
 
   let frame = 0;
   let disposed = false;
-  let scatterUntil = 0;
   let previousFrame = performance.now();
   const size = { width: 0, height: 0 };
   const resize = () => {
@@ -513,7 +556,6 @@ export async function createBattleStage(container, config, group, participants =
     const elapsed = Math.min(.1, (now - previousFrame) / 1000);
     previousFrame = now;
     const poseBlend = reducedMotion.matches ? 1 : 1 - Math.exp(-14 * elapsed);
-    if (scatterUntil && now >= scatterUntil) { scatterUntil = 0; settle(); }
     for (const [actor, figure] of participantsOnStage) {
       figure.visible = !actor.departed && !actor.joinAt && actor.hp > 0;
       updateParticipantPose(figure, poseBlend);
@@ -559,7 +601,7 @@ export async function createBattleStage(container, config, group, participants =
 
   function actors(action) {
     if (!group) return living().slice(0, 1);
-    if (action === "bite") return living().filter((unit) => unit.band === 0).slice(0, 2);
+    if (action === "bite" || action === "encircle") return living().filter((unit) => unit.band === 0);
     return living();
   }
 
@@ -626,15 +668,6 @@ export async function createBattleStage(container, config, group, participants =
     }
   }
 
-  function collapse() {
-    for (const unit of living()) {
-      const visual = figures.get(unit.id);
-      visual.targetZ = visual.homeZ - .3;
-      visual.targetX = visual.homeX + (unit.id % 2 ? .28 : -.28);
-    }
-    scatterUntil = performance.now() + 500;
-  }
-
   function getEnemyScreenPoint(id = null) {
     const unit = id == null ? living()[0] : initialUnits.find((entry) => entry.id === id);
     const visual = figures.get(unit?.id) || figures.values().next().value;
@@ -648,7 +681,8 @@ export async function createBattleStage(container, config, group, participants =
     observer.disconnect();
     labels.clear();
     paving.dispose();
-    ruins.dispose();
+    skyTexture.dispose();
+    for (const map of sceneryTextures) map.dispose();
     for (const map of art.values()) map.dispose();
     const geometries = new Set();
     const materials = new Set();
@@ -666,5 +700,5 @@ export async function createBattleStage(container, config, group, participants =
     renderer.domElement.remove();
   }
 
-  return { telegraph, strike, settle, hit, kill, updateFormation, collapse, getEnemyScreenPoint, participantPoint, pickActor, setActorOutline, groundPoint, moveActor, addParticipant, addItemActor, setLabels, setSpeech, setSuppressedActor, dispose };
+  return { telegraph, strike, settle, hit, kill, updateFormation, getEnemyScreenPoint, participantPoint, pickActor, setActorOutline, groundPoint, moveActor, addParticipant, addItemActor, setLabels, setSpeech, setSuppressedActor, dispose };
 }

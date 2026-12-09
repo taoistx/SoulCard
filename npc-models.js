@@ -15,7 +15,7 @@
     for (const [id, model] of Object.entries(bundle.models)) {
       const combatant = combatants[model?.combatantId];
       if (!idPattern.test(id) || typeof model?.name !== "string" || !model.name.trim() ||
-        !combatant || combatant.group || !Object.hasOwn(dialogues, model.dialogueId) ||
+        !combatant || combatant.kind === "object" || combatant.group || !Object.hasOwn(dialogues, model.dialogueId) ||
         !Number.isSafeInteger(model.maxHp) || model.maxHp < 1 ||
         !(model.initialNodeId === null || typeof model.initialNodeId === "string") ||
         !model.initialFlags || typeof model.initialFlags !== "object" || Array.isArray(model.initialFlags) ||

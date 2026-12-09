@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "thickFungus",
+  "kind": "object",
+  "displayName": "粗大菌株",
+  "maxHp": 24,
+  "hard": true,
+  "fireWeakness": true,
+  "observe": true,
+  "dialogueId": "object_thickFungus"
+}

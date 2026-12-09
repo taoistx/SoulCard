@@ -6,6 +6,8 @@
     "event_lucySurvived": "../npc-dialogues/event_lucySurvived.json",
     "event_overhearEddieMor": "../npc-dialogues/event_overhearEddieMor.json",
     "event_questionEddie": "../npc-dialogues/event_questionEddie.json",
+    "object_thickFungus": "object_thickFungus.json",
+    "object_whiteFungus": "object_whiteFungus.json",
     "salvageCamp": "salvageCamp.json",
     "caveSanctuary": "site_caveSanctuary.json",
     "site_circularMountainFortress": "site_circularMountainFortress.json",

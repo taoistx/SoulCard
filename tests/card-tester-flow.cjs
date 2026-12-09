@@ -13,7 +13,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await menu.goto(new URL("/editors.html", process.env.DUNGEON_URL || "http://127.0.0.1:8765").href);
     const [page] = await Promise.all([
       context.waitForEvent("page", { predicate: (page) => page !== menu }),
-      menu.getByRole("link", { name: /卡牌测试器/ }).click(),
+      menu.getByRole("link", { name: /战斗测试器/ }).click(),
     ]);
     const frame = page.frameLocator("#battleHost iframe");
     const enter = page.getByRole("button", { name: "进入战斗" });
@@ -50,12 +50,77 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     let game = page.frames().find((child) => child.url().includes("card-test=1"));
     assert.deepEqual(await game.evaluate(() => [state.hand.map(({ cardId }) => cardId), state.enemy.intents[0].countdown]), [manualHand, 7]);
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
+
+    const equipment = (slot) => page.locator(`#equipmentSettings select[name="${slot}"]`);
+    const returnToSetup = () => page.getByRole("button", { name: "返回配置", exact: true }).click();
+    await page.getByRole("combobox", { name: "左手", exact: true }).selectOption("warHammer");
+    assert.equal(await equipment("rightHand").inputValue(), "warHammer");
+    await equipment("rightHand").selectOption("");
+    assert.equal(await equipment("leftHand").inputValue(), "");
+    await equipment("rightHand").selectOption("warHammer");
+    assert.equal(await equipment("leftHand").inputValue(), "warHammer");
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.deepEqual(await game.evaluate(() => [getCombatModifiers().attackBonus, getEffectiveCardCost(getBattleCard(state.hand[0]))]), [5, 2]);
+    await returnToSetup();
+
+    await equipment("rightHand").selectOption("shield");
+    assert.equal(await equipment("leftHand").inputValue(), "");
+    await equipment("leftHand").selectOption("longSword");
+    await equipment("body").selectOption("protectiveSuit");
+    await equipment("head").selectOption("simpleHelmet");
+    await equipment("accessory").selectOption("storagePouch");
+    await equipment("feet").selectOption("agileBoots");
+    assert.match(await page.locator("#equipmentEffects").innerText(), /暴力卡伤害 \+2/);
+    const equippedOpening = async () => {
+      const child = page.frames().find((candidate) => candidate.url().includes("card-test=1"));
+      return child.evaluate(() => ({
+        hand: state.hand.map(({ cardId }) => cardId),
+        protection: state.player.protection,
+        stats: [getCombatModifiers().attackBonus, getCombatModifiers().refillArmor, getCombatModifiers().refillCooldown],
+      }));
+    };
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    const opening = {
+      hand: [...manualHand, "quick", "endure", "shieldGuard"],
+      protection: 2,
+      stats: [2, 3, 0],
+    };
+    assert.deepEqual(await equippedOpening(), opening);
+    const beforeCut = await game.evaluate(() => state.enemy.hp);
+    await play("cut");
+    assert.equal(await game.evaluate(() => state.enemy.hp), beforeCut - 4);
+    await repeat.click();
+    await waitReady();
+    assert.deepEqual(await equippedOpening(), opening);
+    await returnToSetup();
+    assert.equal(await equipment("leftHand").inputValue(), "longSword");
+    for (const slot of ["leftHand", "rightHand", "body", "head", "accessory", "feet"]) {
+      await equipment(slot).selectOption("");
+    }
+
     await page.evaluate(() => {
       while (document.querySelector("#openingHand button")) document.querySelector("#openingHand button").click();
     });
     assert.equal(await enter.isDisabled(), true);
     await addCard.click();
     assert.equal(await enter.isEnabled(), true);
+
+    await choose("focus");
+    await preset.click();
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    await frame.locator('#hand [data-card-art="focus"]').press("Enter");
+    assert.equal(await frame.locator('#battleActors [data-battle-actor="dungling"].eligible').count(), 1);
+    assert.equal(await game.evaluate(() => state.node), 0);
+    await frame.locator('#battleActors [data-battle-actor="dungling"].eligible .unit-status').click();
+    await game.waitForFunction(() => !processingActions);
+    assert.match(await frame.locator('#battleActors [data-battle-actor="dungling"] .unit-status').getAttribute("aria-label"), /被观察/);
+    const observedHp = await game.evaluate(() => state.enemy.hp);
+    await play("quick");
+    assert.deepEqual(await game.evaluate(() => [state.enemy.hp, state.player.observation]), [observedHp - 9, undefined]);
+    await page.getByRole("button", { name: "返回配置", exact: true }).click();
 
     await page.getByRole("searchbox").fill("");
     assert.deepEqual(await page.evaluate(() => Array.from(document.querySelectorAll("#cardList button")).flatMap((button) => {
@@ -66,6 +131,21 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await page.locator("#schoolFilter").selectOption("arcane");
     assert.equal(await page.locator("#cardList button").count(), Object.values(cards).filter((card) => card.school === "arcane").length);
     await page.locator("#schoolFilter").selectOption("");
+
+    await choose("meditate");
+    await preset.click();
+    const conditions = page.locator("#startingConditions summary");
+    await conditions.click();
+    const painInput = page.getByRole("spinbutton", { name: "玩家疼痛" });
+    assert.equal(await painInput.inputValue(), "6");
+    assert.match(await page.locator("#testCardEffect").innerText(), /消耗 3 点疼痛/);
+    await painInput.fill("2");
+    await conditions.click();
+    await launch();
+    assert.equal(await frame.locator(".player-marker .pain-text").textContent(), "疼痛 2");
+    assert.match(await frame.locator('#hand [data-card-art="meditate"]').getAttribute("aria-label"), /需要 3 点疼痛/);
+    await page.getByRole("button", { name: "返回配置", exact: true }).click();
+
     await choose("execute");
     await preset.click();
     await launch();
@@ -109,9 +189,128 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await launch();
     await play("sweep");
     game = page.frames().find((child) => child.url().includes("card-test=1"));
-    assert.deepEqual(await game.evaluate(() => [state.enemy.hp, intentOf(state.enemy, state.enemy.intents[0]).id]), [63, "dung_swarm_encircle"]);
+    assert.deepEqual(await game.evaluate(() => ({
+      hp: state.enemy.hp,
+      bands: GroupCombat.getBandCounts(state.enemy.group),
+      nextActionEligible: GroupCombat.canUseGroupAction(
+        intentOf(state.enemy, state.enemy.intents[0]).groupAction,
+        GroupCombat.getBandCounts(state.enemy.group)),
+    })), { hp: 99, bands: [3, 3, 0], nextActionEligible: true });
+    assert.deepEqual(await game.evaluate(() => {
+      const actor = state.enemy;
+      const savedIntents = actor.intents;
+      const savedCardTest = activeBattle.cardTest;
+      const savedRandom = Math.random;
+      const picks = [];
+      try {
+        activeBattle.cardTest = null;
+        for (const roll of [0, .999]) {
+          actor.intents = [];
+          Math.random = () => roll;
+          appendEnemyIntents(actor);
+          picks.push(intentOf(actor, actor.intents[0]).groupAction);
+        }
+        const surgeIndex = getBattleIntents(actor).findIndex((skill) => skill.groupAction === "surge");
+        actor.intents = [{ intentIndex: surgeIndex, countdown: 2 }];
+        Math.random = () => .999;
+        appendEnemyIntents(actor);
+        picks.push(intentOf(actor, actor.intents[1]).groupAction);
+      } finally {
+        actor.intents = savedIntents;
+        activeBattle.cardTest = savedCardTest;
+        Math.random = savedRandom;
+      }
+      return picks;
+    }), ["bite", "surge", "encircle"]);
+    assert.deepEqual(await game.evaluate(() => {
+      const actor = state.enemy;
+      GroupCombat.advanceFrontline(actor.group);
+      battleStage.updateFormation();
+      const skills = getBattleIntents(actor);
+      const encircleIndex = skills.findIndex((skill) => skill.groupAction === "encircle");
+      const biteIndex = skills.findIndex((skill) => skill.groupAction === "bite");
+      actor.intents = [
+        { intentIndex: encircleIndex, countdown: 3, interruptDamage: 0 },
+        { intentIndex: biteIndex, countdown: 6, interruptDamage: 0 },
+      ];
+      const previews = [getIntentDamage(skills[encircleIndex], actor.intents[0], actor)];
+      for (let i = 0; i < 3; i++) {
+        damageEnemy(GroupCombat.getAliveUnits(actor.group)[0].hp, true, { knowledgeApplied: true });
+        if (i < 2) previews.push(getIntentDamage(skills[encircleIndex], actor.intents[0], actor));
+      }
+      return {
+        previews,
+        front: GroupCombat.getBandCounts(actor.group)[0],
+        next: intentOf(actor, actor.intents[0]).groupAction,
+        encircleQueued: actor.intents.some((entry) => intentOf(actor, entry).groupAction === "encircle"),
+        interrupted: document.querySelector("#actionBanner").textContent.includes("包围被打断"),
+      };
+    }), { previews: [60, 50, 40], front: 3, next: "bite", encircleQueued: false, interrupted: true });
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
     assert.equal(await page.locator('[name="windup"]').inputValue(), "1");
+
+    await page.locator('[name="enemy"]').selectOption("dung_swarm");
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.deepEqual(await game.evaluate(() => {
+      const actor = state.enemy;
+      const before = state.node;
+      const lead = actor.intents[0];
+      const corpse = GroupCombat.getAliveUnits(actor.group)[0];
+      damageEnemy(corpse.hp, true, { knowledgeApplied: true });
+      return {
+        bands: GroupCombat.getBandCounts(actor.group),
+        elapsed: state.node - before,
+        leadUnchanged: actor.intents[0] === lead,
+        biteDamage: GroupCombat.getGroupEventDamage(actor.group, "bite"),
+        preview: getIntentDamage(intentOf(actor, lead), lead, actor),
+        corpseStayed: !corpse.alive && corpse.band === 0,
+      };
+    }), { bands: [2, 3, 0], elapsed: 0, leadUnchanged: true, biteDamage: 6, preview: 6, corpseStayed: true });
+    await page.getByRole("button", { name: "返回配置", exact: true }).click();
+
+    await page.locator('[name="enemy"]').selectOption("dung_swarm");
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.deepEqual(await game.evaluate(async () => {
+      const actor = state.enemy;
+      const skills = getBattleIntents(actor);
+      const biteIndex = skills.findIndex((skill) => skill.groupAction === "bite");
+      const surgeIndex = skills.findIndex((skill) => skill.groupAction === "surge");
+      actor.wounds = 4;
+      actor.intents = [{ intentIndex: biteIndex, countdown: 1, interruptDamage: 0 }];
+      damageEnemy(54, true, { knowledgeApplied: true });
+      const afterKill = actor.hp;
+      const canceled = document.querySelector("#actionBanner").textContent.includes("扑咬取消");
+      await advanceNode();
+      const invalidLoss = afterKill - actor.hp;
+      actor.intents = [{ intentIndex: surgeIndex, countdown: 1, interruptDamage: 0 }];
+      await advanceNode();
+      return { canceled, invalidLoss, validLoss: afterKill - actor.hp,
+        woundLogged: state.logs.some((entry) => entry.text.includes("因伤口受到 4 点伤害")),
+        front: GroupCombat.getBandCounts(actor.group)[0] };
+    }), { canceled: true, invalidLoss: 0, validLoss: 4, woundLogged: true, front: 3 });
+    await page.getByRole("button", { name: "返回配置", exact: true }).click();
+
+    for (const [id, bands, hp] of [
+      ["dung_swarm_8", [2, 3, 3], 144],
+      ["dung_swarm_10", [3, 3, 4], 180],
+    ]) {
+      await page.locator('[name="enemy"]').selectOption(id);
+      assert.equal(await page.locator('[name="enemyHp"]').inputValue(), String(hp));
+      if (id === "dung_swarm_10") await page.locator('[name="skill"]').selectOption("dung_swarm_10_encircle");
+      await launch();
+      game = page.frames().find((child) => child.url().includes("card-test=1"));
+      assert.deepEqual(await game.evaluate(() => ({
+        hp: state.enemy.hp,
+        bands: GroupCombat.getBandCounts(state.enemy.group),
+      })), { hp, bands });
+      if (id === "dung_swarm_10") assert.notEqual(await game.evaluate(() =>
+        intentOf(state.enemy, state.enemy.intents[0]).groupAction), "encircle");
+      assert.equal(await frame.locator(`[data-battle-actor="${id}"] .unit-hp i`).count(), bands.reduce((sum, count) => sum + count));
+      assert.equal(await frame.locator("#battleStage canvas").count(), 1);
+      await page.getByRole("button", { name: "返回配置", exact: true }).click();
+    }
 
     await choose("glimpse");
     await preset.click();

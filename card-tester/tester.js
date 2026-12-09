@@ -6,13 +6,15 @@ const fields = form.elements;
 const cards = Object.values(CARD_LIBRARY);
 const playerMaxHp = 66;
 const maxOpeningHand = 10;
+const equipmentSlots = ["leftHand", "rightHand", "body", "head", "accessory", "feet"];
+const otherHand = { leftHand: "rightHand", rightHand: "leftHand" };
 const preferredDrawOrder = ["quick", "endure", "thrust", "adjust", "cut", "persist", "timeSlice", "heavy"];
 const drawOrder = [...new Set([...preferredDrawOrder, ...cards.map((card) => card.id)])]
   .filter((id) => Object.hasOwn(CARD_LIBRARY, id)).slice(0, preferredDrawOrder.length);
 const cycleSetupCard = ["timeSlice", "delay"].find((id) => CARD_LIBRARY[id]?.cost === 0 && CARD_LIBRARY[id].delay > 0);
 const defaultFields = {
   windup: 4, stance: "hostile", breakRemaining: 0, wounds: 0, worms: 0, ignition: 0,
-  interruptDamage: 0, playerHp: playerMaxHp, tolerance: 0, bufferedDamage: 0,
+  interruptDamage: 0, playerHp: playerMaxHp, tolerance: 0, pain: 0,
   flammable: 1, sporePowder: 1, freshFlesh: 1,
 };
 const presets = {
@@ -24,21 +26,21 @@ const presets = {
   sweep: { enemy: "dung_swarm", hint: "群体粪怪登场后，观察横扫对最近三只的伤害。" },
   lingeringMind: { hand: ["iaiSlash"], hint: "先打残心，再打居合斩，观察收势期间的耐受累积。" },
   wayOfSword: { hand: ["iaiSlash"], hint: "先打剑之道，再打居合斩，对照 3 时刻收势带来的 15 点加伤。" },
-  willpower: { enemy: "bell", fields: { playerHp: 12, bufferedDamage: 10, windup: 3 },
-    hand: ["quick"], hint: "先取得耐受，再用短促刺击推进时间，观察缓存伤害释放时的 1 点生命保护。" },
+  willpower: { enemy: "bell", fields: { playerHp: 12, pain: 10, windup: 3 },
+    hand: ["quick"], hint: "先取得耐受，再用短促刺击推进时间，观察疼痛结算时的 1 点生命保护。" },
   hatred: { hand: ["cut"], hint: "先打恨意，再打切割，查看翻倍后的伤口层数。" },
   rage: { hand: ["thrust"], hint: "先打愤怒，再检查穿甲突刺的耗时和伤害。" },
-  revenge: { fields: { bufferedDamage: 8 }, hand: ["thrust"], hint: "玩家已有 8 点缓存伤害。打出报复后，用穿甲突刺查看追加伤害。" },
-  unyielding: { fields: { bufferedDamage: 8 }, hint: "以 8 点缓存伤害开场，打出不屈后查看耐受。" },
-  meditate: { fields: { bufferedDamage: 6 }, hint: "以 6 点缓存伤害开场，可立即支付冥想的代价。" },
+  revenge: { fields: { pain: 8 }, hand: ["thrust"], hint: "玩家已有 8 点疼痛。打出报复后，用穿甲突刺查看追加伤害。" },
+  unyielding: { fields: { pain: 8 }, hint: "以 8 点疼痛开场，打出不屈后查看耐受。" },
+  meditate: { fields: { pain: 6 }, hint: "以 6 点疼痛开场，可立即支付冥想的代价。" },
   bruteSurvival: { hand: ["heavy"], hint: "先打蛮力求生，再检查葬仪重斩的耗时和收势。" },
   adrenaline: { hand: ["endure", "thrust"], hint: "打出激发肾上腺后，查看其他牌的耗时变化，并观察自伤。" },
   makeFire: { fields: { windup: 6 }, hand: ["quick"], hint: "背包有 1 份易燃物。可对敌人施加点燃，或对自身施放后接短促刺击。" },
-  regulateBreath: { fields: { tolerance: 9, bufferedDamage: 6 }, hint: "打出后检查起始耐受和缓存是否清除。" },
+  regulateBreath: { fields: { tolerance: 9, pain: 6 }, hint: "打出后检查起始耐受和疼痛是否清除。" },
   disrupt: { fields: { interruptDamage: 4 }, hint: "首招已有 4 点打断累积。消耗孢粉后，观察首招是否被打断。" },
   seizeMoment: { fields: { windup: 5 }, hint: "首招还剩 5 时刻，可直接验证捕捉时机的抽牌条件。" },
-  transferPain: { fields: { bufferedDamage: 9 }, hint: "将 9 点缓存伤害转移给对手。" },
-  reversePain: { fields: { bufferedDamage: 9 }, hint: "打出后观察 9 点缓存伤害转化为耐受。" },
+  transferPain: { fields: { pain: 9 }, hint: "将 9 点疼痛转移给对手。" },
+  reversePain: { fields: { pain: 9 }, hint: "打出后观察 9 点疼痛转化为耐受。" },
   painCycle: {
     hand: cycleSetupCard ? [cycleSetupCard, "echo"] : ["echo"],
     hint: cycleSetupCard
@@ -52,7 +54,7 @@ const presets = {
   glimpse: { hint: "牌库顶部预放了不同卡牌，便于验证挑选和剩余顺序。" },
   echo: { hand: ["cut"], hint: "先打切割，再打回响，验证同一张切割回手。" },
   overdrawFuture: { hand: ["quick", "thrust"], hint: "之后用其他牌推进时刻，观察每刻的伤害和抽牌。" },
-  focus: { hand: ["quick"], hint: "先观察，再用短促刺击查看加伤。" },
+  focus: { hand: ["quick"], hint: "先指定要观察的单位，再用短促刺击攻击该单位。" },
   mend: { fields: { playerHp: 40 }, hint: "受伤开场，可直接观察回复量。" },
   adjustStance: { hand: ["quick"], hint: "起手有另一张牌可作弃牌代价。" },
   recoverStance: { hand: ["quick"], hint: "先打短促刺击，再打收势，可触发抽牌。" },
@@ -92,9 +94,9 @@ function renderLibrary() {
 function updateLibraryActions() {
   const hasVisibleSelection = Boolean(ui("cardList").querySelector('[aria-pressed="true"]'));
   const full = openingHand.length >= maxOpeningHand;
-  ui("addOpeningCard").disabled = !hasVisibleSelection || full;
+  ui("addOpeningCard").disabled = !combatants || !hasVisibleSelection || full;
   ui("addOpeningCard").textContent = full ? "起手已满" : "加入起手";
-  ui("usePreset").disabled = !hasVisibleSelection;
+  ui("usePreset").disabled = !combatants || !hasVisibleSelection;
 }
 
 function renderStartingHand() {
@@ -124,7 +126,9 @@ function chooseEnemy(id) {
   const enemy = combatants[id];
   fields.enemy.value = id;
   fields.skill.replaceChildren(...enemy.skills.filter((skill) => skill.effect !== "parasite").map((skill) => {
-    const damage = skill.damage ? ` · ${skill.damage} 伤害` : "";
+    const damage = skill.groupAction === "bite" ? ` · 贴身数 × ${enemy.group.damagePerUnit} 伤害`
+      : skill.groupAction === "encircle" ? ` · 贴身至少 4 只时，每只 ${enemy.group.encircleDamagePerUnit} 伤害；不足则打断`
+        : skill.damage ? ` · ${skill.damage} 伤害` : "";
     return new Option(`${skill.name} · ${skill.windup} 时刻${damage}`, skill.id);
   }));
   fields.skill.value = enemy.skills.find((skill) => skill.damage > 0 && skill.effect !== "parasite")?.id || fields.skill.value;
@@ -142,6 +146,40 @@ function applyPreset() {
   openingHand = [selected.id, ...(preset.hand || []).filter((id) => Object.hasOwn(CARD_LIBRARY, id))];
   renderStartingHand();
   ui("setupMessage").textContent = "";
+}
+
+function renderEquipmentEffects() {
+  const list = ui("equipmentEffects");
+  const equipped = new Set(equipmentSlots.map((slot) => fields[slot].value).filter(Boolean));
+  list.replaceChildren(...Array.from(equipped, (id) => {
+    const item = ITEM_LIBRARY[id];
+    const entry = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    entry.append(name, ` · ${item.description}`);
+    return entry;
+  }));
+  list.hidden = !equipped.size;
+}
+
+function changeEquipment(event) {
+  const field = event.currentTarget;
+  const opposite = fields[otherHand[field.name]];
+  if (opposite) {
+    if (ITEM_LIBRARY[field.value]?.slot === "bothHands") opposite.value = field.value;
+    else if (ITEM_LIBRARY[opposite.value]?.slot === "bothHands") opposite.value = "";
+  }
+  renderEquipmentEffects();
+}
+
+function initializeEquipment() {
+  for (const slot of equipmentSlots) {
+    const compatible = otherHand[slot] ? ["hand", "bothHands"] : [slot];
+    fields[slot].replaceChildren(new Option("未装备", ""), ...Object.entries(ITEM_LIBRARY)
+      .filter(([, item]) => compatible.includes(item.slot))
+      .map(([id, item]) => new Option(item.name + (item.slot === "bothHands" ? "（双手）" : ""), id)));
+    fields[slot].addEventListener("change", changeEquipment);
+  }
 }
 
 function renderSelectedCard() {
@@ -163,7 +201,7 @@ function readSetup() {
   return {
     enemyId: enemy.id,
     options: {
-      locationLabel: `试牌 · ${CARD_LIBRARY[openingHand[0]].name}`,
+      locationLabel: `战斗测试 · ${CARD_LIBRARY[openingHand[0]].name}`,
       playerMaxHp,
       playerHp: fields.playerHp.valueAsNumber,
       openingDamage: enemy.group ? 0 : enemy.stats.maxHp - fields.enemyHp.valueAsNumber,
@@ -176,7 +214,8 @@ function readSetup() {
       },
       cardTest: {
         handSize: openingHand.length,
-        player: { tolerance: fields.tolerance.valueAsNumber, bufferedDamage: fields.bufferedDamage.valueAsNumber },
+        equipment: Object.fromEntries(equipmentSlots.map((slot) => [slot, fields[slot].value])),
+        player: { tolerance: fields.tolerance.valueAsNumber, pain: fields.pain.valueAsNumber },
         enemy: {
           stance: fields.stance.value,
           breakRemaining: fields.breakRemaining.valueAsNumber,
@@ -202,7 +241,7 @@ function showSetup(message = "") {
 function launchBattle() {
   const { enemyId, options } = lastSetup;
   const frame = document.createElement("iframe");
-  frame.title = "卡牌测试战斗现场";
+  frame.title = "战斗测试现场";
   frame.src = "../index.html?card-test=1";
   battleFrame = frame;
   ui("setup").hidden = true;
@@ -241,8 +280,7 @@ async function initialize() {
     ui("setupMessage").textContent = "卡牌库当前没有启用的卡牌。";
     return;
   }
-  combatants = await window.BattleData.ready;
-  fields.enemy.replaceChildren(...Object.values(combatants).filter((actor) => actor.combatEnabled).map((actor) => new Option(actor.displayName, actor.id)));
+  initializeEquipment();
   for (const [id, label] of Object.entries(CARD_SCHOOL_LABELS)) ui("schoolFilter").add(new Option(label, id));
   ui("schoolFilter").add(new Option("其他", "other"));
   ui("cardSearch").addEventListener("input", renderLibrary);
@@ -287,6 +325,8 @@ async function initialize() {
   ui("backToSetup").addEventListener("click", () => showSetup());
   renderLibrary();
   renderSelectedCard();
+  combatants = await window.BattleData.ready;
+  fields.enemy.replaceChildren(...Object.values(combatants).filter((actor) => actor.combatEnabled).map((actor) => new Option(actor.displayName, actor.id)));
   applyPreset();
 }
 

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "whiteFungus",
+  "kind": "object",
+  "displayName": "白色条株",
+  "maxHp": 2,
+  "dailyHarvest": {
+    "itemId": "whiteFuzzFungus",
+    "amount": 2,
+    "destructionMax": 5
+  },
+  "dialogueId": "object_whiteFungus"
+}

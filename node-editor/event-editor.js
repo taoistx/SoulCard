@@ -130,6 +130,45 @@ function entryName(entry) {
   }
 }
 
+function cardRewardPoolEditor(entry) {
+  const card = h("div", "card wide");
+  card.append(h("strong", "", "胜利奖励卡池（可选）"));
+  card.append(h("p", "subtle", "留空时沿用原结算。配置至少 3 张不同的牌，胜利后随机展示其中 3 张，可选一张或跳过。"));
+  const pool = Array.isArray(entry.cardRewardPool) ? entry.cardRewardPool : [];
+
+  function updatePool(next) {
+    mutate(() => {
+      if (next.length) entry.cardRewardPool = next;
+      else delete entry.cardRewardPool;
+    });
+  }
+
+  if (Object.hasOwn(entry, "cardRewardPool")) {
+    const actions = h("div", "row-actions");
+    pool.forEach((id, index) => {
+      const name = typeof id === "string" && Object.hasOwn(CARD_LIBRARY, id) ? CARD_LIBRARY[id].name : String(id);
+      const remove = h("button", "", `${name} ×`);
+      remove.type = "button";
+      remove.setAttribute("aria-label", `移除奖励牌 ${name}`);
+      remove.addEventListener("click", () => updatePool(pool.filter((_, position) => position !== index)));
+      actions.appendChild(remove);
+    });
+    const clear = h("button", "", "清空卡池");
+    clear.type = "button";
+    clear.addEventListener("click", () => updatePool([]));
+    actions.appendChild(clear);
+    card.appendChild(actions);
+  }
+
+  const choices = Object.entries(CARD_LIBRARY).filter(([id]) => !pool.includes(id))
+    .map(([id, template]) => [id, `${template.name} · ${id}`]);
+  const picker = makeSelect("添加奖励牌", "", [["", "请选择卡牌"], ...choices], (id) => {
+    if (id) updatePool([...pool, id]);
+  });
+  card.appendChild(picker);
+  return card;
+}
+
 function renderEntryInspector() {
   const entry = currentEntry(); if (!entry) return renderSetInspector();
   els.inspectorKind.textContent = "事件元素"; els.inspector.appendChild(h("h3", "", entry.id));
@@ -170,6 +209,7 @@ function renderEntryInspector() {
   if (entry.kind === "battle") {
     fields.appendChild(makeSelect("敌人", entry.enemyId, enemyIds.map((id) => [id, id]), (value) => mutate(() => { entry.enemyId = value; })));
     fields.appendChild(makeInput("战斗来源 ID（可选）", entry.battleSourceId || "", (value) => mutate(() => { if (value) entry.battleSourceId = value; else delete entry.battleSourceId; })));
+    fields.appendChild(cardRewardPoolEditor(entry));
   }
   els.inspector.appendChild(fields);
   els.inspector.appendChild(h("h4", "", "进入权重池的条件 when"));
@@ -211,6 +251,14 @@ function validationResult() {
       if (entry.kind === "npc" && !npcIds.includes(entry.npcId)) errors.push(`${path} · ${entry.npcId ? `未知 NPC 对话 ${entry.npcId}` : "请选择 NPC 对话"}`);
       if (entry.kind === "dialogue" && !Object.hasOwn(DIALOGUES, entry.dialogueId)) errors.push(`${path} 引用了未知世界对话：${entry.dialogueId}`);
       if (entry.kind === "battle" && !enemyIds.includes(entry.enemyId)) errors.push(`${path} 引用了未知敌人：${entry.enemyId}`);
+      if (Object.hasOwn(entry, "cardRewardPool")) {
+        const pool = entry.cardRewardPool;
+        if (entry.kind !== "battle") errors.push(`${path}.cardRewardPool 仅适用于战斗条目`);
+        else if (!Array.isArray(pool) || pool.length < 3 || new Set(pool).size !== pool.length ||
+          pool.some((id) => typeof id !== "string" || !Object.hasOwn(CARD_LIBRARY, id))) {
+          errors.push(`${path} 的胜利奖励卡池必须包含至少 3 张不同的有效卡牌`);
+        }
+      }
       if (entry.kind === "scene" && !battleScenes.some(({ id }) => id === entry.battleSceneId)) errors.push(`${path} · ${battleSceneLoadError || (entry.battleSceneId ? `未知战斗场景 ${entry.battleSceneId}` : "请选择战斗场景")}`);
       if (entry.when && (!["all", "any"].includes(entry.when.mode) || !Array.isArray(entry.when.clauses))) errors.push(`${path}.when 格式无效`);
     });
@@ -258,7 +306,7 @@ async function initialize() {
     npcIds = Object.keys(npc.dialogues || {});
     if (loadedCombatants) {
       combatants = loadedCombatants;
-      enemyIds = Object.keys(combatants);
+      enemyIds = Object.keys(combatants).filter((id) => combatants[id].kind !== "object");
     } else {
       const battle = await fetch("../battle-data/manifest.json", { cache: "no-store" }).then((r) => r.json());
       enemyIds = Object.keys(battle.combatants || {});

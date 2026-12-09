@@ -62,6 +62,9 @@ h1, h2, p { margin: 0; }
 details { padding: 9px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
 summary { cursor: pointer; color: var(--text); }
 .conditions { margin-top: 8px; }
+.equipment-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
+.equipment-effects { padding-inline-start: 18px; margin: 8px 0 0; color: var(--muted); }
+.equipment-effects strong { color: var(--text); }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .primary { border-color: var(--gold); background: var(--gold); color: #21160b; font-weight: 650; }
 #setupMessage:not(:empty), #noCards { margin-top: 8px; color: var(--muted); }

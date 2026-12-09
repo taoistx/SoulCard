@@ -40,8 +40,7 @@ window.WORLD_MAP_BUNDLE = {
         "eventSetId": "v06_node",
         "siteNpcIds": [
           "lucy"
-        ],
-        "description": "岸路在这里爬上硬堤。左侧断口下是松泥，lucy背贴着断边；一只粪怪正沿堤脊向她逼近。你站在仍完整的堤面上，侧下方的残骸坡能容它落脚。"
+        ]
       },
       {
         "id": "swarm_test",
@@ -59,6 +58,7 @@ window.WORLD_MAP_BUNDLE = {
         "x": 275,
         "y": 332,
         "eventSetId": "site_rockySlope",
+        "battleSceneId": "rockySlopeFungi",
         "description": "这是连接近水边和内陆的一段坡地，随着坡度的攀升，泥层逐渐变得更硬实。\n\n远离黑水慢慢从你身后远去，地面出现了各式斑驳的覆盖物。"
       },
       {
@@ -150,10 +150,6 @@ window.WORLD_MAP_BUNDLE = {
         "to": "rockySlope"
       },
       {
-        "from": "eddie",
-        "to": "mudflats"
-      },
-      {
         "from": "rockySlope",
         "to": "humusFields"
       },
@@ -200,6 +196,10 @@ window.WORLD_MAP_BUNDLE = {
       {
         "from": "stoneBush",
         "to": "humusFields"
+      },
+      {
+        "from": "rockySlope",
+        "to": "mudflats"
       }
     ]
   }

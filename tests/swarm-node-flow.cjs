@@ -49,14 +49,14 @@ const beginPoint = require("../npc-dialogues/beginPoint.json");
       count: GroupCombat.getAliveCount(state.enemy.group),
       bands: GroupCombat.getBandCounts(state.enemy.group),
       hp: state.enemy.hp,
-    })), { id: "dung_swarm", count: 6, bands: [1, 2, 3], hp: 72 });
+    })), { id: "dung_swarm", count: 6, bands: [1, 2, 3], hp: 108 });
     const arrival = await snapshot();
     assert.equal(arrival.stamina, before.stamina - 1);
     assert.equal(arrival.day, before.day);
     await page.locator("#hand .card.attack").first().click();
     await page.locator('[data-battle-actor="dung_swarm"]').click();
     await page.waitForFunction(() => !processingActions);
-    assert.ok(await page.evaluate(() => state.enemy.hp < 72));
+    assert.ok(await page.evaluate(() => state.enemy.hp < 108));
     assert.ok(await page.evaluate(() => state.node > 0));
     // Exercise the World result handoff without depending on deck shuffle or a full winning strategy.
     await finishBattle("Win");

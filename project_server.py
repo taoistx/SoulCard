@@ -77,6 +77,7 @@ def check_scenes(bundle):
     battle_folder = ROOT / "battle-data"
     manifest = json.loads((battle_folder / "manifest.json").read_bytes())
     combatants = {key: json.loads((battle_folder / path).read_bytes()) for key, path in manifest["combatants"].items()}
+    combatants.update({key: json.loads((battle_folder / path).read_bytes()) for key, path in manifest.get("objects", {}).items()})
     models = json.loads(NPC_MODELS.read_bytes())["models"]
     dialogues = {kind: project_dialogue_index(ROOT, kind)["dialogues"] for kind in ("npc", "world")}
     scene_ids = set()
@@ -105,7 +106,7 @@ def check_scenes(bundle):
                 model_ids.add(model_id)
                 model = models[model_id]
             config = combatants.get(model["combatantId"] if model else unit.get("combatantId"))
-            if not config or (enemy and not config["combatEnabled"]) or (not enemy and config.get("group")):
+            if not config or (enemy and not config.get("combatEnabled")) or (not enemy and config.get("group")):
                 raise ValueError(f"{label} 引用了无效角色")
             position = unit.get("position")
             if not isinstance(position, dict):
@@ -115,6 +116,12 @@ def check_scenes(bundle):
                 value = position.get(axis)
                 if type(value) not in (int, float) or not math.isfinite(value) or not lower <= value <= upper:
                     raise ValueError(f"{label} 的坐标超出场地范围")
+            if config.get("kind") == "object":
+                if any(field in unit for field in ("npcModelId", "reaction", "maxHp", "interaction")):
+                    raise ValueError(f"{label} 的物件只配置 ID、类型与坐标")
+                if config["dialogueId"] not in dialogues["world"]:
+                    raise ValueError(f"{label} 引用了无效的物件对话")
+                return
             if enemy:
                 return
             reaction = unit.get("reaction")

@@ -83,7 +83,8 @@
       requireInteger(config.group.unitCount, `${expectedId}.group.unitCount`, 1);
       requireInteger(config.group.unitHp, `${expectedId}.group.unitHp`, 1);
       requireInteger(config.group.damagePerUnit, `${expectedId}.group.damagePerUnit`, 1);
-      if (config.group.unitCount !== 6) fail(`${expectedId}.group.unitCount 当前原型固定为 6`);
+      requireInteger(config.group.encircleDamagePerUnit, `${expectedId}.group.encircleDamagePerUnit`, 1);
+      if (![6, 8, 10].includes(config.group.unitCount)) fail(`${expectedId}.group.unitCount 当前支持 6、8、10`);
       if (config.stats.maxHp !== config.group.unitCount * config.group.unitHp) {
         fail(`${expectedId}.stats.maxHp 必须等于群体生命总和`);
       }
@@ -101,6 +102,25 @@
     if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
     Object.values(value).forEach(deepFreeze);
     return Object.freeze(value);
+  }
+
+  function validateSceneObject(config, id) {
+    if (config?.schemaVersion !== SCHEMA_VERSION || config.id !== id || config.kind !== "object") {
+      fail(`${id} 的场景物件格式无效`);
+    }
+    requireNonEmptyString(config.displayName, `${id}.displayName`);
+    requireNonEmptyString(config.dialogueId, `${id}.dialogueId`);
+    requireInteger(config.maxHp, `${id}.maxHp`, 1);
+    for (const field of ["hard", "fireWeakness", "observe"]) {
+      if (config[field] !== undefined && typeof config[field] !== "boolean") fail(`${id}.${field} 必须是布尔值`);
+    }
+    const harvest = config.dailyHarvest;
+    if (harvest !== undefined) {
+      if (!isObject(harvest)) fail(`${id}.dailyHarvest 必须是对象`);
+      requireNonEmptyString(harvest.itemId, `${id}.dailyHarvest.itemId`);
+      requireInteger(harvest.amount, `${id}.dailyHarvest.amount`, 1);
+      requireInteger(harvest.destructionMax, `${id}.dailyHarvest.destructionMax`, 0);
+    }
   }
 
   async function loadRegistry() {
@@ -132,7 +152,17 @@
       validateCombatant(config, id, knownSkillIds);
       loaded[id] = deepFreeze(config);
     });
-
+    if (manifest.objects !== undefined && !isObject(manifest.objects)) fail("manifest.objects 必须是对象");
+    const objects = await Promise.all(Object.entries(manifest.objects || {}).map(async ([id, path]) => {
+      requireNonEmptyString(path, `manifest.objects.${id}`);
+      const config = await fetchJson(new URL(path, MANIFEST_URL));
+      validateSceneObject(config, id);
+      return [id, config];
+    }));
+    for (const [id, config] of objects) {
+      if (Object.hasOwn(loaded, id)) fail(`场景物件 id 重复：${id}`);
+      loaded[id] = deepFreeze(config);
+    }
     return Object.freeze(loaded);
   }
 

@@ -6,6 +6,8 @@
     "bell": "combatants/bell.json",
     "dungling": "combatants/dungling.json",
     "dung_swarm": "combatants/dung_swarm.json",
+    "dung_swarm_8": "combatants/dung_swarm_8.json",
+    "dung_swarm_10": "combatants/dung_swarm_10.json",
     "guard": "combatants/guard.json",
     "lucy": "combatants/lucy.json",
     "genichiro": "combatants/genichiro.json",
@@ -14,5 +16,9 @@
     "emperor": "combatants/emperor.json",
     "hollan": "combatants/hollan.json",
     "church_resident": "combatants/church_resident.json"
+  },
+  "objects": {
+    "thickFungus": "objects/thick_fungus.json",
+    "whiteFungus": "objects/white_fungus.json"
   }
 }

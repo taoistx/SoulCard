@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>卡牌测试器 · 余烬刻度</title>
+    <title>战斗测试器 · 余烬刻度</title>
     <link rel="stylesheet" href="tester.css" />
     <script defer src="../card-catalog.js"></script>
+    <script defer src="../item-catalog.js"></script>
     <script defer src="../battle-data-loader.js"></script>
     <script defer src="tester.js"></script>
   </head>
@@ -13,8 +14,8 @@
     <main id="setup">
       <header class="page-header">
         <div>
-          <h1>卡牌测试器</h1>
-          <p>指定起手和敌人行动，在实战里验证卡牌效果。</p>
+          <h1>战斗测试器</h1>
+          <p>配置起手、装备和对手，在实战里验证效果。</p>
         </div>
         <a href="../editors.html">返回项目导航</a>
       </header>
@@ -53,6 +54,18 @@
             <label>距出手时刻 <input name="windup" type="number" min="1" max="99" value="4" required /></label>
             <label>对手起始生命 <input name="enemyHp" type="number" min="1" required /></label>
           </div>
+          <details id="equipmentSettings" open>
+            <summary>装备配置</summary>
+            <div class="fields equipment-fields">
+              <label><span id="leftHandLabel">左手</span><select name="leftHand" aria-labelledby="leftHandLabel"></select></label>
+              <label><span id="rightHandLabel">右手</span><select name="rightHand" aria-labelledby="rightHandLabel"></select></label>
+              <label><span id="bodyEquipmentLabel">身体</span><select name="body" aria-labelledby="bodyEquipmentLabel"></select></label>
+              <label><span id="headEquipmentLabel">头部</span><select name="head" aria-labelledby="headEquipmentLabel"></select></label>
+              <label><span id="accessoryLabel">饰品</span><select name="accessory" aria-labelledby="accessoryLabel"></select></label>
+              <label><span id="feetEquipmentLabel">鞋</span><select name="feet" aria-labelledby="feetEquipmentLabel"></select></label>
+            </div>
+            <ul id="equipmentEffects" class="equipment-effects" hidden></ul>
+          </details>
           <details id="startingConditions">
             <summary>初始状态与道具</summary>
             <div class="fields conditions">
@@ -66,7 +79,7 @@
               <label>首招打断累积 <input name="interruptDamage" type="number" min="0" max="99" required /></label>
               <label>玩家起始生命 <input name="playerHp" type="number" min="1" max="66" required /></label>
               <label>玩家耐受 <input name="tolerance" type="number" min="0" max="99" required /></label>
-              <label>玩家缓存伤害 <input name="bufferedDamage" type="number" min="0" max="99" required /></label>
+              <label>玩家疼痛 <input name="pain" type="number" min="0" max="99" required /></label>
               <label>易燃物 <input name="flammable" type="number" min="0" max="99" required /></label>
               <label>孢粉 <input name="sporePowder" type="number" min="0" max="99" required /></label>
               <label>新鲜血肉 <input name="freshFlesh" type="number" min="0" max="99" required /></label>
@@ -79,7 +92,7 @@
         </section>
       </form>
     </main>
-    <section id="match" aria-label="卡牌测试战斗" hidden>
+    <section id="match" aria-label="战斗测试现场" hidden>
       <div id="battleHost"></div>
       <p id="loadingBattle" class="loading" role="status">正在准备战斗…</p>
       <div class="match-actions" aria-label="测试操作">
