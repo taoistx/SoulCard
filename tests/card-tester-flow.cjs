@@ -195,7 +195,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
       nextActionEligible: GroupCombat.canUseGroupAction(
         intentOf(state.enemy, state.enemy.intents[0]).groupAction,
         GroupCombat.getBandCounts(state.enemy.group)),
-    })), { hp: 99, bands: [3, 3, 0], nextActionEligible: true });
+    })), { hp: 63, bands: [3, 3, 0], nextActionEligible: true });
     assert.deepEqual(await game.evaluate(() => {
       const actor = state.enemy;
       const savedIntents = actor.intents;
@@ -279,7 +279,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
       const surgeIndex = skills.findIndex((skill) => skill.groupAction === "surge");
       actor.wounds = 4;
       actor.intents = [{ intentIndex: biteIndex, countdown: 1, interruptDamage: 0 }];
-      damageEnemy(54, true, { knowledgeApplied: true });
+      damageEnemy(36, true, { knowledgeApplied: true });
       const afterKill = actor.hp;
       const canceled = document.querySelector("#actionBanner").textContent.includes("扑咬取消");
       await advanceNode();
@@ -293,8 +293,8 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
 
     for (const [id, bands, hp] of [
-      ["dung_swarm_8", [2, 3, 3], 144],
-      ["dung_swarm_10", [3, 3, 4], 180],
+      ["dung_swarm_8", [2, 3, 3], 96],
+      ["dung_swarm_10", [3, 3, 4], 120],
     ]) {
       await page.locator('[name="enemy"]').selectOption(id);
       assert.equal(await page.locator('[name="enemyHp"]').inputValue(), String(hp));

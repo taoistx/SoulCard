@@ -176,6 +176,11 @@ function renderControls() {
       render();
     }, { choices: objectChoices().map((config) => [config.id, config.displayName]) });
     fields.append(make("small", `${object.maxHp} HP · 中立`));
+    const traits = [object.invulnerable && "无敌", object.explosionWeakness && "爆炸弱点"].filter(Boolean);
+    if (traits.length) fields.append(make("small", traits.join(" · ")));
+    if (object.fireBurstDamage) fields.append(make("small", `取火触发全场 ${object.fireBurstDamage} 点爆炸伤害`));
+    const spawn = object.dailySpawn;
+    if (spawn) fields.append(make("small", `第 ${spawn.fromDay} 天起每日生成 1 个${spawn.name}`));
   } else if (model) {
     fields.append(make("small", `初始 HP ${model.maxHp}/${model.maxHp}。游戏中使用 NPC 的当前 HP、技能和临时卡牌，出场节点由世界状态决定。`));
     for (const skill of model.skills || []) fields.append(make("small", `${skill.name} · ${skill.windup} 刻`));

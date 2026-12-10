@@ -6,12 +6,12 @@
   "role": "腐败兽群",
   "intro": "十只粪怪占住三层阵线：贴身 3 只、近距 3 只、远距 4 只。涌动会让它们逐层逼近。",
   "stats": {
-    "maxHp": 180,
+    "maxHp": 120,
     "poise": 3
   },
   "group": {
     "unitCount": 10,
-    "unitHp": 18,
+    "unitHp": 12,
     "damagePerUnit": 3,
     "encircleDamagePerUnit": 10
   },

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "leeFissure",
+  "kind": "object",
+  "displayName": "背风裂隙",
+  "maxHp": 1,
+  "invulnerable": true,
+  "explosionWeakness": true,
+  "dailySpawn": {
+    "fromDay": 3,
+    "combatantId": "dungling",
+    "name": "失败者粪怪"
+  },
+  "dialogueId": "object_leeFissure"
+}

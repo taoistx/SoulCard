@@ -79,7 +79,7 @@ function dealEffectDamage(target, amount, source, options = {}) {
   if (!(amount > 0) || !BattleField.present(target)) return;
   if (target === state.player) damagePlayer(amount, source, { preserveBreakProgress: true });
   else if (target.combatant) damageEnemy(amount, true, { knowledgeApplied: true, sourceName: source, ...options }, target);
-  else damageParticipant(target, amount, source, { fromPlayer: Boolean(options.fromCard) });
+  else damageParticipant(target, amount, source, { fromPlayer: Boolean(options.fromCard), element: options.element });
 }
 
 function shiftIntent(actor, amount) {

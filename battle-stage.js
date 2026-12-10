@@ -7,9 +7,11 @@ const UNIT_ART = new Map([
   ["dung_swarm", "dungling"],
   ["dung_swarm_8", "dungling"],
   ["dung_swarm_10", "dungling"],
+  ["leeFissure", "lee-fissure"],
   ["thickFungus", "thick-fungus"],
   ["whiteFungus", "white-fungus"],
 ]);
+const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05]]);
 const PLACEHOLDER_ART = "pending";
 
 async function loadUnitArt(name) {
@@ -250,7 +252,7 @@ export async function createBattleStage(container, config, group, participants =
     const figure = new THREE.Group();
     figure.position.set(actor.position?.x ?? -1.65 - index * 1.35, 0, actor.position?.z ?? -3.1);
     const portrait = art.get(UNIT_ART.get(actor.combatantId || actor.id)) || placeholder;
-    const height = actor.combatantId === "whiteFungus" ? 1.05 : 2.28;
+    const height = UNIT_HEIGHT.get(actor.combatantId) ?? 2.28;
     const width = height * portrait.image.width / portrait.image.height;
     const sprite = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       map: portrait, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
@@ -270,10 +272,13 @@ export async function createBattleStage(container, config, group, participants =
   let pinnedFigure = null;
   const participantPins = new Map();
 
-  function updateParticipantPose(figure, blend) {
+  function updateParticipantPose(figure, blend, destroyed = false) {
     const portrait = figure.userData.portrait;
     if (!portrait) return;
-    const { sprite, shadow, width, height } = portrait;
+    const { sprite, shadow, width } = portrait;
+    const height = portrait.height * (destroyed ? .55 : 1);
+    sprite.scale.y = height;
+    sprite.material.color.setHex(destroyed ? 0x938a80 : 0xffffff);
     const pinned = figure === pinnedFigure || [...participantPins.values()].includes(figure);
     portrait.fall = THREE.MathUtils.lerp(portrait.fall, Number(pinned), blend);
     const angle = portrait.fall * (Math.PI / 2 - .06);
@@ -373,7 +378,7 @@ export async function createBattleStage(container, config, group, participants =
     const figure = participantsOnStage.get(actor);
     if (!figure) return null;
     const portrait = figure.userData.portrait;
-    const height = portrait ? portrait.sprite.position.y + portrait.height * .11 * (1 - portrait.fall) : figure.userData.headHeight * .61;
+    const height = portrait ? portrait.sprite.position.y + portrait.sprite.scale.y * .11 * (1 - portrait.fall) : figure.userData.headHeight * .61;
     return projectPoint(figure.position, figure.position.y + height);
   }
 
@@ -557,8 +562,9 @@ export async function createBattleStage(container, config, group, participants =
     previousFrame = now;
     const poseBlend = reducedMotion.matches ? 1 : 1 - Math.exp(-14 * elapsed);
     for (const [actor, figure] of participantsOnStage) {
-      figure.visible = !actor.departed && !actor.joinAt && actor.hp > 0;
-      updateParticipantPose(figure, poseBlend);
+      const destroyed = actor.retainsRemains && actor.hp === 0;
+      figure.visible = !actor.departed && !actor.joinAt && (actor.hp > 0 || destroyed);
+      updateParticipantPose(figure, poseBlend, destroyed);
     }
     for (const visual of figures.values()) {
       const { mesh, shadow } = visual;

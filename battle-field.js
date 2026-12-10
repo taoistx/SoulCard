@@ -7,6 +7,10 @@ const BattleField = (() => {
     return Boolean(actor && actor.hp > 0 && !actor.departed && !actor.joinAt);
   }
 
+  function visible(actor) {
+    return present(actor) || Boolean(actor?.retainsRemains && actor.hp === 0 && !actor.departed && !actor.joinAt);
+  }
+
   function initialize(player, enemy, config, encounter = {}) {
     Object.assign(player, { id: "player", name: "玩家", intents: [] });
     const lurable = config?.id === "dungling";
@@ -77,10 +81,11 @@ const BattleField = (() => {
   // canDirectHit is set by a clash-capable attack that resolved without clashing.
   function resolveHit(actor, damage, { bypassTolerance = false, canDirectHit = false, painRate = 1, element } = {}) {
     if (actor.sceneObject) {
-      const { hard, fireWeakness } = actor.sceneObject;
+      const { hard, fireWeakness, invulnerable, explosionWeakness } = actor.sceneObject;
       if (damage <= 0) return { dealt: 0, directHit: false };
-      if (fireWeakness && element === "fire") damage = actor.hp;
-      else if (hard && damage < actor.maxHp) return { dealt: 0, directHit: false, immune: true };
+      const hitsWeakness = (fireWeakness && element === "fire") || (explosionWeakness && element === "explosion");
+      if (hitsWeakness) damage = actor.hp;
+      else if (invulnerable || (hard && damage < actor.maxHp)) return { dealt: 0, directHit: false, immune: true };
       const dealt = Math.min(actor.hp, damage);
       actor.hp -= dealt;
       return { dealt, directHit: canDirectHit && dealt > 0 };
@@ -107,6 +112,6 @@ const BattleField = (() => {
     return resolveHit(actor, damage, options).dealt;
   }
 
-  return Object.freeze({ initialize, present, hostiles, cardTargets, tick, feed, hit, resolveHit, clearPain });
+  return Object.freeze({ initialize, present, visible, hostiles, cardTargets, tick, feed, hit, resolveHit, clearPain });
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = BattleField;

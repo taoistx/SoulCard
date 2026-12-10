@@ -223,6 +223,9 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px; background: #110e0cd9;
   padding-right: 3px; color: #dec199; font: 11px/1.3 "Microsoft YaHei",sans-serif;
 }
+.object-vitals { padding: 1px 4px; }
+.object-vitals .unit-health { color: var(--ivory); font-weight: 600; font-variant-numeric: tabular-nums; }
+.object-vitals.destroyed .unit-health { color: #c8b9aa; }
 .unit-hp { display: flex; flex: none; width: clamp(29px,4vw,67px); gap: 1px; height: 6px; overflow: hidden; background: #462421; border-radius: 2px; }
 .unit-hp i { flex: 1; }
 .unit-hp b { display: block; height: 100%; background: #ad3537; }

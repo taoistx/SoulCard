@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const catalog = require("../card-catalog.js");
 
 (async () => {
-  const { browser, page, errors, fresh, move, snapshot, button } = await require("./sediment-browser.cjs")();
+  const { browser, page, errors, fresh, move, snapshot, button, rest } = await require("./sediment-browser.cjs")();
   const choices = page.locator("#battleRewardCards [data-reward-card]");
   const choiceIds = () => choices.evaluateAll((cards) => cards.map((card) => card.dataset.rewardCard));
   const restart = page.locator("#restartButton");
@@ -161,6 +161,58 @@ const catalog = require("../card-catalog.js");
       if (outcome === "Lose") assert.equal(after.hp, 0);
       console.log(`PASS: ${outcome === "Win" ? "unconfigured victory" : outcome} keeps the original result flow without card rewards`);
     }
+
+    await fresh();
+    const mudflats = page.locator('[data-node-id="mudflats"]');
+    const inspirationTitle = page.locator("#worldModalTitle");
+    const inspirationCards = page.locator("#worldModalBody [data-reward-card]");
+    assert.equal(await mudflats.count(), 0);
+    await page.evaluate(() => WorldGame.setFlag("mudflatFound", true));
+    assert.equal(await mudflats.count(), 0, "Flag alone cannot reveal a node whose parent is unexplored");
+    await page.evaluate(() => { world.exploredNodes.add("rockySlope"); renderWorld(); });
+    await mudflats.waitFor();
+    assert.equal(await inspirationCards.count(), 0, "Revealing the node gives no reward yet");
+    const beforeInspiration = await snapshot();
+    await page.evaluate(() => { world.stamina = 0; renderWorld(); });
+    await mudflats.click();
+    assert.equal(await inspirationTitle.innerText(), "体力不足");
+    assert.equal((await snapshot()).exploredNodes.includes("mudflats"), false);
+    await button(/离开/).click();
+    await page.evaluate(() => { world.stamina = 1; renderWorld(); });
+    await move("mudflats");
+    assert.equal(await inspirationTitle.innerText(), "灵感");
+    assert.equal((await snapshot()).stamina, 0);
+    assert.deepEqual((await snapshot()).deck, beforeInspiration.deck);
+    const inspirationIds = await inspirationCards.evaluateAll((cards) => cards.map((card) => card.dataset.rewardCard));
+    assert.equal(inspirationIds.length, 3);
+    assert.equal(new Set(inspirationIds).size, 3);
+    assert.ok(inspirationIds.every((id) => catalog[id] && catalog[id].type !== "status"));
+    await page.keyboard.press("Escape");
+    assert.equal(await inspirationTitle.innerText(), "灵感");
+    await inspirationCards.first().evaluate((card) => { card.click(); card.click(); });
+    const inspired = await snapshot();
+    assert.equal(inspired.deck.length, beforeInspiration.deck.length + 1);
+    assert.deepEqual(inspired.deck.slice(0, -1), beforeInspiration.deck);
+    assert.equal(inspired.deck.at(-1).cardId, inspirationIds[0]);
+    assert.equal(inspired.deck.at(-1).fatigue, 0);
+    assert.equal(await inspirationTitle.innerText(), "泥滩");
+    await button("继续").click();
+    assert.match(await page.locator("#worldModalBody").innerText(), /腥涩的寒风/);
+    await rest();
+    await move("start");
+    await move("mudflats");
+    assert.equal(await page.locator("#worldModal").isVisible(), false);
+    assert.deepEqual((await snapshot()).deck, inspired.deck);
+
+    await fresh();
+    await page.evaluate(() => { world.exploredNodes.add("rockySlope"); WorldGame.setFlag("mudflatFound", true); renderWorld(); });
+    const beforeInspirationSkip = await snapshot();
+    await move("mudflats");
+    assert.equal(await inspirationTitle.innerText(), "灵感");
+    await button("跳过奖励").click();
+    assert.equal(await inspirationTitle.innerText(), "泥滩");
+    assert.deepEqual((await snapshot()).deck, beforeInspirationSkip.deck);
+    console.log("PASS: flagged node rewards only on first paid arrival, grants one card or allows skipping, then continues the location flow");
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -21,10 +21,20 @@ function worldDialogueActionEnabled(action, context = {}) {
   if (!Object.hasOwn(window.WorldDialogueCatalog.actions, action)) return false;
   if (action === "shop_eddie") return canAccessWorldShop("eddie");
   if (action === "harvest_scene_object") return canHarvestSceneObject(context.sceneObject);
+  if (action === "cross_lee_fissure" || action === "leave_lee_fissure") {
+    const source = context.sceneObject;
+    return source?.session === activeWorldScene && source?.config.id === "leeFissure" && source.progress.hp > 0;
+  }
   if (action.startsWith("talk_")) {
     const id = action.slice(5);
     return Boolean(window.NpcDialogueData.get(id)) && !getFlag(`${id}Killed`);
   }
+  return true;
+}
+
+function leaveSceneFromDialogue(defeatText) {
+  if (!window.BattleBridge.leaveSceneThroughInteraction({ defeatText })) return false;
+  closeWorldModal();
   return true;
 }
 
@@ -40,6 +50,32 @@ async function runWorldDialogueAction(action, context = {}) {
     case "harvest_scene_object":
       context.resultText = harvestSceneObject(context.sceneObject);
       break;
+    case "cross_lee_fissure": {
+      const damage = 1 + Math.floor(Math.random() * 8);
+      const dismissible = worldModalDismissible;
+      worldModalDismissible = false;
+      elsWorld.modal.style.visibility = "hidden";
+      let result;
+      try {
+        result = await window.BattleBridge.resolveScenePlayerDamage(damage, "裂隙碎石");
+      } finally {
+        elsWorld.modal.style.visibility = "";
+        worldModalDismissible = dismissible;
+      }
+      if (!result) return false;
+      const { hp, hpLost, blocked, toleranceSpent, painGained } = result;
+      world.hp = hp;
+      const details = [];
+      if (blocked) details.push(`格挡吸收了 ${blocked} 点伤害。`);
+      if (painGained) details.push(`消耗 ${toleranceSpent} 点耐受，累积 ${painGained} 点疼痛。`);
+      else if (toleranceSpent) details.push("耐受耗尽，结算累积疼痛。");
+      details.push(`实际扣除 ${hpLost} HP。`);
+      const resultText = details.join("");
+      if (hp === 0) return leaveSceneFromDialogue(`穿过狭缝时，伤害掷出 ${damage} 点。${resultText}`);
+      showWorldDialogue(context.sceneObject.config.dialogueId, "crossed", { ...context, damage, resultText });
+      break;
+    }
+    case "leave_lee_fissure": return leaveSceneFromDialogue();
     case "crossroads_battle": {
       const progress = world.eventStates.lucyCrossroads;
       if (!progress || !isCrossroadsSite(getCurrentNode()) || !crossroadsMonsterPresent()) return false;
@@ -51,7 +87,7 @@ async function runWorldDialogueAction(action, context = {}) {
   return true;
 }
 
-function showWorldDialogue(dialogueId, nodeId = null, context = {}, enter = true) {
+function showWorldDialogue(dialogueId, nodeId = null, context = {}, enter = true, present = showWorldModal) {
   const runtime = window.NPCDialogueRuntime, script = window.WorldDialogueData.get(dialogueId);
   if (!script) throw new Error(`未知世界对话：${dialogueId}`);
   const resolvedId = nodeId || runtime.resolveStart(script, worldDialogueContext(context));
@@ -67,7 +103,7 @@ function showWorldDialogue(dialogueId, nodeId = null, context = {}, enter = true
     return;
   }
   resolved = runtime.resolveNode(script, resolvedId, worldDialogueContext(context));
-  showWorldModal({
+  present({
     kicker: resolved.kicker, title: resolved.title, bodyText: resolved.body, allowClose: resolved.allowClose,
     leaveLabel: context.sceneObject ? "离开" : undefined,
     options: resolved.options.map((option) => ({

@@ -68,7 +68,8 @@ window.WORLD_MAP_BUNDLE = {
         "x": 444,
         "y": 184,
         "eventSetId": "site_mudflats",
-        "description": "一阵阵沉闷的水响搅动着泥泞，腥涩的寒风，从无边的黑水面上吹来。\n\n昏沉的天空下，泥滩沿着水岸一直延伸，泥泞中偶尔冒出难以辨认的物件，上面黏附着白色的丝絮。"
+        "description": "一阵阵沉闷的水响搅动着泥泞，腥涩的寒风，从无边的黑水面上吹来。\n\n昏沉的天空下，泥滩沿着水岸一直延伸，泥泞中偶尔冒出难以辨认的物件，上面黏附着白色的丝絮。",
+        "revealFlag": "mudflatFound"
       },
       {
         "id": "shadyTrail",
@@ -135,8 +136,8 @@ window.WORLD_MAP_BUNDLE = {
         "id": "stoneBush",
         "label": "石丛",
         "icon": "?",
-        "x": 561,
-        "y": 445,
+        "x": 558,
+        "y": 374,
         "eventSetId": "swarmTestEncounter"
       }
     ],
@@ -186,20 +187,20 @@ window.WORLD_MAP_BUNDLE = {
         "to": "swarm_test"
       },
       {
-        "from": "mudflats",
-        "to": "humusFields"
+        "from": "rockySlope",
+        "to": "mudflats"
       },
       {
-        "from": "crossroads",
+        "from": "mudflats",
         "to": "stoneBush"
       },
       {
         "from": "stoneBush",
-        "to": "humusFields"
+        "to": "crossroads"
       },
       {
-        "from": "rockySlope",
-        "to": "mudflats"
+        "from": "humusFields",
+        "to": "stoneBush"
       }
     ]
   }

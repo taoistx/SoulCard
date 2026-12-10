@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_leeFissure",
+  "name": "背风裂隙",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "entryNodes": [
+    "crossed",
+    "destroyed",
+    "depleted"
+  ],
+  "nodes": {
+    "root": {
+      "body": "两块巨大的螺纹岩石之间，有一道狭窄的裂隙。风从其中穿过，里面似乎没有多少孢子沉积。\n\n岩壁上残留着一些模糊的刻痕",
+      "options": [
+        {
+          "id": "cross",
+          "label": "尝试穿过缝隙",
+          "action": "cross_lee_fissure"
+        }
+      ]
+    },
+    "crossed": {
+      "body": "碎石擦过你的身体，你顺利穿过了狭缝。\n\n伤害掷出 {{damage}} 点。{{resultText}}",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "mudflatFound",
+          "value": true
+        }
+      ],
+      "allowClose": false,
+      "options": [
+        {
+          "id": "leaveScene",
+          "label": "离开当前场景",
+          "action": "leave_lee_fissure"
+        }
+      ]
+    },
+    "destroyed": {
+      "body": "爆炸的震动，带来了无数碎石把裂隙填满了",
+      "options": []
+    },
+    "depleted": {
+      "body": "碎石已经填满了缝隙",
+      "options": []
+    }
+  }
+}

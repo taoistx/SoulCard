@@ -15,7 +15,7 @@
       }
     ]
   },
-  "entryNodes": ["destroyed"],
+  "entryNodes": ["destroyed", "ignited", "depleted"],
   "nodes": {
     "root": {
       "body": "碎石缝隙之间长着一些白色条状物，表面布满稀碎绒毛。",
@@ -38,6 +38,14 @@
     },
     "destroyed": {
       "body": "你沿着菌毯的根部割下一片完整的菌皮。\n\n{{resultText}}",
+      "options": []
+    },
+    "ignited": {
+      "body": "火苗迅速沿着菌毯蔓延，细碎的菌尘在火光中扬起，随即引发一阵剧烈的爆炸",
+      "options": []
+    },
+    "depleted": {
+      "body": "没什么值得注意的东西。",
       "options": []
     }
   }

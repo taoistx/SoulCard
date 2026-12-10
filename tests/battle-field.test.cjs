@@ -65,6 +65,16 @@ test("tolerance converts post-block damage to pain and applies the full total on
   assert.equal(Field.hit(monster, 4), 4);
 });
 
+test("invulnerable objects only take damage when a hit matches their weakness", () => {
+  const fissure = { hp: 1, maxHp: 1, sceneObject: { invulnerable: true, explosionWeakness: true } };
+  assert.equal(Field.hit(fissure, 500), 0);
+  assert.equal(Field.hit(fissure, 10, { element: "fire" }), 0);
+  assert.equal(Field.hit(fissure, 0, { element: "explosion" }), 0);
+  assert.equal(fissure.hp, 1);
+  assert.equal(Field.hit(fissure, 1, { element: "explosion" }), 1);
+  assert.equal(fissure.hp, 0);
+});
+
 test("hard scene objects compare single hits against maximum HP and are destroyed by fire", () => {
   const fungus = { hp: 24, maxHp: 24, block: 0, sceneObject: { hard: true, fireWeakness: true } };
   assert.equal(Field.hit(fungus, 23), 0);

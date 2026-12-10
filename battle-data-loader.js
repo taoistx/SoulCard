@@ -104,22 +104,31 @@
     return Object.freeze(value);
   }
 
-  function validateSceneObject(config, id) {
+  function validateSceneObject(config, id, combatants) {
     if (config?.schemaVersion !== SCHEMA_VERSION || config.id !== id || config.kind !== "object") {
       fail(`${id} 的场景物件格式无效`);
     }
     requireNonEmptyString(config.displayName, `${id}.displayName`);
     requireNonEmptyString(config.dialogueId, `${id}.dialogueId`);
     requireInteger(config.maxHp, `${id}.maxHp`, 1);
-    for (const field of ["hard", "fireWeakness", "observe"]) {
+    for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe"]) {
       if (config[field] !== undefined && typeof config[field] !== "boolean") fail(`${id}.${field} 必须是布尔值`);
     }
+    if (config.fireBurstDamage !== undefined) requireInteger(config.fireBurstDamage, `${id}.fireBurstDamage`, 1);
     const harvest = config.dailyHarvest;
     if (harvest !== undefined) {
       if (!isObject(harvest)) fail(`${id}.dailyHarvest 必须是对象`);
       requireNonEmptyString(harvest.itemId, `${id}.dailyHarvest.itemId`);
       requireInteger(harvest.amount, `${id}.dailyHarvest.amount`, 1);
       requireInteger(harvest.destructionMax, `${id}.dailyHarvest.destructionMax`, 0);
+    }
+    const spawn = config.dailySpawn;
+    if (spawn !== undefined) {
+      if (!isObject(spawn)) fail(`${id}.dailySpawn 必须是对象`);
+      requireInteger(spawn.fromDay, `${id}.dailySpawn.fromDay`, 1);
+      requireNonEmptyString(spawn.name, `${id}.dailySpawn.name`);
+      const enemy = combatants[spawn.combatantId];
+      if (!enemy?.combatEnabled || enemy.group) fail(`${id}.dailySpawn.combatantId 必须引用单体敌人`);
     }
   }
 
@@ -156,7 +165,7 @@
     const objects = await Promise.all(Object.entries(manifest.objects || {}).map(async ([id, path]) => {
       requireNonEmptyString(path, `manifest.objects.${id}`);
       const config = await fetchJson(new URL(path, MANIFEST_URL));
-      validateSceneObject(config, id);
+      validateSceneObject(config, id, loaded);
       return [id, config];
     }));
     for (const [id, config] of objects) {

@@ -18,6 +18,7 @@
     "church_resident": "combatants/church_resident.json"
   },
   "objects": {
+    "leeFissure": "objects/lee_fissure.json",
     "thickFungus": "objects/thick_fungus.json",
     "whiteFungus": "objects/white_fungus.json"
   }

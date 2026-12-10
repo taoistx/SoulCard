@@ -6,12 +6,12 @@
   "role": "腐败兽群",
   "intro": "六团污秽占住三层阵线：贴身 1 只、近距 2 只、远距 3 只。涌动会让它们逐层逼近。",
   "stats": {
-    "maxHp": 108,
+    "maxHp": 72,
     "poise": 3
   },
   "group": {
     "unitCount": 6,
-    "unitHp": 18,
+    "unitHp": 12,
     "damagePerUnit": 3,
     "encircleDamagePerUnit": 10
   },

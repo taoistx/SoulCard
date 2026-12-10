@@ -648,10 +648,17 @@ function moveAcrossWorldEdge(toId) {
   world.currentNodeId = toId;
   if (firstVisit) world.exploredNodes.add(toId);
   renderWorld(); focusCameraOnNode(node);
-  if (firstVisit && showNodeDescription(node, { arrivalPaid: true })) return false;
-  if (node.battleSceneId && !firstVisit) return true;
-  if (firstVisit || (isCrossroadsSite(node) && crossroadsMonsterPresent())) {
-    triggerNodeEvent(node, { arrivalPaid: firstVisit });
+  if (firstVisit) {
+    const continueArrival = () => {
+      const eventOptions = { arrivalPaid: true };
+      if (!showNodeDescription(node, eventOptions)) return triggerNodeEvent(node, eventOptions);
+    };
+    if (node.revealFlag) showNodeInspiration(continueArrival);
+    else continueArrival();
+    return false;
+  }
+  if (!node.battleSceneId && isCrossroadsSite(node) && crossroadsMonsterPresent()) {
+    triggerNodeEvent(node);
     return false;
   }
   return true;
@@ -718,6 +725,37 @@ function showNodeDescription(node, eventOptions) {
   elsWorld.mapScreen.inert = true;
   elsWorld.modalOptions.querySelector("button").focus();
   return true;
+}
+
+function showNodeInspiration(continueArrival) {
+  const catalog = window.BattleBridge.getCardCatalog();
+  const pool = Object.values(catalog).filter((card) => card.type !== "status").map((card) => card.id);
+  const choices = drawCardRewardChoices(pool);
+  const arrivalWorld = world;
+  let resolved = false;
+  function resolve(cardId) {
+    if (resolved || world !== arrivalWorld) return;
+    resolved = true;
+    if (cardId) addCard(cardId);
+    closeWorldModal();
+    return continueArrival();
+  }
+
+  showWorldModal({
+    kicker: "",
+    title: "灵感",
+    bodyText: "你到达了一个隐藏节点，受到了启发：选择一张卡牌加入牌组",
+    allowClose: false,
+    options: [{ label: "跳过奖励", close: false, action: () => resolve() }],
+  });
+  const cards = document.createElement("div");
+  cards.className = "card-reward-choices";
+  for (const cardId of choices) {
+    cards.append(createCardRewardEntry(catalog[cardId], { onClaim: () => resolve(cardId) }));
+  }
+  elsWorld.modalBody.append(cards);
+  elsWorld.mapScreen.inert = true;
+  cards.querySelector("button")?.focus();
 }
 
 function openCharacterPanel() {
@@ -1314,13 +1352,26 @@ function harvestSceneObject({ config, progress }) {
   return grantSceneHarvest(itemId, amount);
 }
 
-function showSceneObjectDialogue(session, unit, nodeId = null, resultText = "") {
+function showSceneObjectDialogue(session, unit, nodeId = null, resultText = "", present = showWorldModal) {
   const config = battleSceneObjects.get(unit.combatantId);
   session.actorId = unit.id;
   showWorldDialogue(config.dialogueId, nodeId, {
     location: session.node, resultText,
     sceneObject: { session, config, progress: session.saved[unit.id] },
-  });
+  }, true, present);
+}
+
+function dailySceneObjectSpawn(unit, object, progress) {
+  const spawn = object.dailySpawn;
+  if (!spawn || world.day < spawn.fromDay) return null;
+  if (progress.hp > 0 && progress.spawned?.day !== world.day) progress.spawned = { day: world.day };
+  if (progress.spawned?.day !== world.day || progress.spawned.hp === 0) return null;
+  return {
+    id: `${unit.id}:dailySpawn`, combatantId: spawn.combatantId, name: spawn.name,
+    position: { x: unit.position.x, z: Math.min(-2, unit.position.z + 1.6) },
+    hp: progress.spawned.hp, startsHostile: true, spawnedBy: unit.id,
+    reaction: "retaliate", interaction: { kind: "none" },
+  };
 }
 
 function checkpointWorldScene(session, result) {
@@ -1328,19 +1379,27 @@ function checkpointWorldScene(session, result) {
   world.deck = result.deck;
   for (const [id, count] of Object.entries(result.itemsUsed)) removeItem(id, count);
   if (result.won) world.battlesWon++;
+  const notices = [];
   for (const actor of result.units) {
     const unit = session.units.get(actor.id);
+    if (unit?.spawnedBy) {
+      session.saved[unit.spawnedBy].spawned.hp = actor.hp;
+      continue;
+    }
     const object = battleSceneObjects.get(unit?.combatantId);
     if (object) {
       const progress = session.saved[actor.id];
       const destroyed = progress.hp > 0 && actor.hp === 0;
       progress.hp = actor.hp;
-      if (destroyed) {
+      const collectNotice = (panel) => notices.push({ panel, actorId: actor.id });
+      if (destroyed && result.ignitedObjectId === actor.id) {
+        showSceneObjectDialogue(session, unit, "ignited", "", collectNotice);
+      } else if (destroyed) {
         const harvest = object.dailyHarvest;
         const resultText = harvest ? grantSceneHarvest(harvest.itemId, Math.max(0, harvest.destructionMax - (progress.harvestedCount ?? 0))) : "";
-        showSceneObjectDialogue(session, unit, "destroyed", resultText);
+        showSceneObjectDialogue(session, unit, "destroyed", resultText, collectNotice);
       } else if (result.observedObjectId === actor.id && actor.hp > 0) {
-        showSceneObjectDialogue(session, unit, "observed");
+        showSceneObjectDialogue(session, unit, "observed", "", collectNotice);
       }
       continue;
     }
@@ -1355,6 +1414,17 @@ function checkpointWorldScene(session, result) {
       const npcId = unit.interaction.dialogueId;
       applyDefeatRewards(npcId);
     }
+  }
+  if (notices.length) {
+    const primary = notices.find((notice) => notice.actorId === result.ignitedObjectId) || notices[0];
+    const panels = [primary, ...notices.filter((notice) => notice !== primary)].map(({ panel }) => panel);
+    session.actorId = primary.actorId;
+    showWorldModal({
+      ...primary.panel,
+      bodyText: panels.map((panel) => panel.bodyText).join("\n\n"),
+      allowClose: panels.every((panel) => panel.allowClose),
+      options: panels.flatMap((panel) => panel.options),
+    });
   }
   renderWorld();
 }
@@ -1375,7 +1445,10 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
     const object = battleSceneObjects.get(unit.combatantId);
     if (object) {
       const progress = saved[unit.id] ||= { hp: object.maxHp };
-      if (progress.hp > 0) units.push({ ...unit, hp: progress.hp });
+      const retainsRemains = Boolean(window.WorldDialogueData.get(object.dialogueId)?.nodes.depleted);
+      if (progress.hp > 0 || retainsRemains) units.push({ ...unit, hp: progress.hp, retainsRemains });
+      const spawned = dailySceneObjectSpawn(unit, object, progress);
+      if (spawned) units.push(spawned);
     } else if (sceneNpcPresent(unit, node.id) && (unit.npcModelId || saved[unit.id] !== 0)) {
       const npc = unit.npcModelId && world.npcs[unit.npcModelId];
       units.push(npc ? { ...window.BattleSceneData.resolveUnit(unit, world.npcs), ...npcBattleState(npc) } : { ...unit, hp: saved[unit.id] });
@@ -1400,6 +1473,7 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
           if (activeWorldScene !== session || isOverlayOpen()) return;
           if (battleSceneObjects.has(unit.combatantId)) {
             if (saved[unit.id].hp > 0) showSceneObjectDialogue(session, unit);
+            else if (unit.retainsRemains) showSceneObjectDialogue(session, unit, "depleted");
             return;
           }
           if (!sceneNpcPresent(unit, node.id)) return;

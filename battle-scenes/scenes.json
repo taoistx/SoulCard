@@ -42,6 +42,11 @@
           "id": "whiteFungus",
           "combatantId": "whiteFungus",
           "position": { "x": 1.45, "z": -3.05 }
+        },
+        {
+          "id": "leeFissure",
+          "combatantId": "leeFissure",
+          "position": { "x": 0, "z": -6.45 }
         }
       ]
     }
