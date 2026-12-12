@@ -4,11 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>战斗测试器 · 余烬刻度</title>
-    <link rel="stylesheet" href="tester.css" />
+    <link rel="stylesheet" href="tester.css?v=default-deck-1" />
     <script defer src="../card-catalog.js"></script>
+    <script defer src="../deck-config.js?v=deck-recipe-1"></script>
     <script defer src="../item-catalog.js"></script>
     <script defer src="../battle-data-loader.js"></script>
-    <script defer src="tester.js"></script>
+    <script defer src="tester.js?v=default-deck-1"></script>
   </head>
   <body>
     <main id="setup">
@@ -47,6 +48,9 @@
             <legend>起手牌</legend>
             <ul id="openingHand" class="hand-list"></ul>
             <p id="emptyHand" hidden>请从卡牌库加入起手牌。</p>
+            <label class="default-deck-option">
+              <input type="checkbox" name="loadDefaultDeck" checked /> 加载默认卡组
+            </label>
           </fieldset>
           <div class="fields encounter">
             <label>对手 <select name="enemy"></select></label>

@@ -13,18 +13,18 @@
     {
       "id": "dungling_iron_stomp",
       "name": "扑击",
-      "description": "扑倒并压制目标，随后反复发动腐殖寄生",
+      "description": "扑倒并压制目标，获得 10 点耐受，随后反复发动腐殖寄生",
       "effect": "suppress",
-      "interruptThreshold": 12,
-      "windup": 4
+      "interruptThreshold": 24,
+      "windup": 6
     },
     {
       "id": "dungling_funeral_chime",
       "name": "胡乱挥击",
-      "description": "裂钟中积蓄着致命回声",
-      "damage": 4,
-      "interruptThreshold": 6,
-      "windup": 2
+      "description": "挥击目标，造成 12 点伤害",
+      "damage": 12,
+      "interruptThreshold": 12,
+      "windup": 4
     },
     {
       "id": "dungling_parasite",
@@ -33,7 +33,7 @@
       "effect": "parasite",
       "damage": 10,
       "interruptThreshold": 0,
-      "windup": 4
+      "windup": 6
     }
   ]
 }

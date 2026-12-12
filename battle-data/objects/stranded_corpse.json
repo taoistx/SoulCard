@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "strandedCorpse",
+  "kind": "object",
+  "displayName": "搁浅的尸体",
+  "maxHp": 18,
+  "carveOnViolenceHit": true,
+  "dialogueId": "object_strandedCorpse"
+}

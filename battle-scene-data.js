@@ -52,7 +52,8 @@
           if (enemy || unit.npcModelId !== undefined || unit.reaction !== undefined ||
               unit.maxHp !== undefined || unit.interaction !== undefined) errors.push(`${label} 的物件只配置 ID、类型与坐标`);
           const nodes = world?.[config.dialogueId]?.nodes;
-          if (world && (!nodes?.destroyed || (config.observe && !nodes.observed) || (config.fireBurstDamage && !nodes.ignited))) {
+          if (world && (!nodes?.destroyed || (config.observe && !nodes.observed) ||
+              (config.fireBurstDamage && !nodes.ignited) || (config.carveOnViolenceHit && !nodes.carved))) {
             errors.push(`${label} 缺少物件对话节点`);
           }
           return;

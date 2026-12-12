@@ -1,5 +1,7 @@
 "use strict";
 
+const { roundDamage: roundGroupDamage } = typeof module !== "undefined" && module.exports ? require("./battle-field.js") : BattleField;
+
 // 0 = 贴身, 1 = 近距, 2 = 远距. Corpses keep their positions when living units fill the front.
 const GROUP_FORMATION = Object.freeze([
   { band: 0, x: 0, y: 0, z: -1.05 },
@@ -99,7 +101,7 @@ function canUseGroupAction(action, bands) {
 }
 
 function applySequentialDamage(group, amount) {
-  let remaining = Math.max(0, amount);
+  let remaining = roundGroupDamage(amount);
   let dealt = 0;
   const hit = [];
   const killed = [];
@@ -119,11 +121,12 @@ function applySequentialDamage(group, amount) {
 }
 
 function applySpreadDamage(group, targetCount, damagePerTarget) {
+  const roundedDamage = roundGroupDamage(damagePerTarget);
   let dealt = 0;
   const hit = [];
   const killed = [];
   for (const unit of getAliveUnits(group).slice(0, targetCount)) {
-    const damage = Math.min(unit.hp, Math.max(0, damagePerTarget));
+    const damage = Math.min(unit.hp, roundedDamage);
     unit.hp -= damage;
     dealt += damage;
     if (damage > 0) hit.push(unit.id);

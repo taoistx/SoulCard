@@ -4,6 +4,7 @@
     shop_eddie: "打开艾迪商店", restart: "重新开始",
     crossroads_battle: "进入腐叶路口战斗",
     harvest_scene_object: "采集场景物件",
+    sink_floating_satchel: "使漂浮的行囊沉没",
     cross_lee_fissure: "尝试穿过背风裂隙",
     leave_lee_fissure: "经背风裂隙离开当前场景",
   };

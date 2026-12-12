@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
     <link rel="stylesheet" href="styles.css?v=node-inspiration" />
-    <link rel="stylesheet" href="battle-ui.css?v=recovery-preview-line" />
+    <link rel="stylesheet" href="battle-ui.css?v=timeline-12" />
   </head>
   <body>
     <main id="game" class="game" aria-label="余烬刻度战斗界面">
@@ -60,7 +60,7 @@
             <output id="battleExitStatus" class="battle-exit-status" role="status"></output>
           </div>
           <div id="battleHud" class="battle-hud">
-            <section id="battleTimeline" class="battle-timeline" aria-label="行动时间轴，当前刻度及未来八刻">
+            <section id="battleTimeline" class="battle-timeline" aria-label="行动时间轴，当前刻度及未来十二刻">
               <div id="timeline" class="turn-strip"></div>
               <div id="timelineTooltip" class="timeline-tooltip" role="tooltip" hidden></div>
               <output id="timelineHint" class="timeline-hint" aria-live="polite"></output>
@@ -228,7 +228,7 @@
       </div>
     </section>
 
-    <script src="deck-config.js"></script>
+    <script src="deck-config.js?v=deck-recipe-1"></script>
     <script src="card-catalog.js"></script>
     <script src="item-catalog.js"></script>
     <script src="npc-dialogues.js?v=dialogue-commands-1"></script>
@@ -242,7 +242,7 @@
     <script src="world-dialogue-catalog.js"></script>
     <script src="world-dialogue-loader.js"></script>
     <script src="battle-card-effects.js"></script>
-    <script src="game.js?v=node-inspiration"></script>
+    <script src="game.js?v=timeline-12"></script>
     <script>document.write(`<script src="world-events.js?v=${Date.now()}"><\/script><script src="world-map.js?v=${Date.now()}"><\/script>`);</script>
     <script src="world-v06.js"></script>
     <script src="world-dialogue-bridge.js"></script>

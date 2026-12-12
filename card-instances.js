@@ -2,6 +2,8 @@
 
 // A card's identity belongs to the run, not to its current pile or template.
 (function (global) {
+  const { roundDamage } = typeof module !== "undefined" && module.exports ? require("./battle-field.js") : BattleField;
+
   function copyDeck(deck, catalog) {
     const ids = new Set();
     return deck.map((entry, index) => {
@@ -23,7 +25,7 @@
   }
 
   function damageWithKnowledge(amount, multiplier = 1) {
-    return Math.ceil(amount * multiplier);
+    return roundDamage(amount * multiplier);
   }
 
   const api = Object.freeze({ copyDeck, describe, damageWithKnowledge });

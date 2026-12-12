@@ -49,6 +49,22 @@
           "position": { "x": 0, "z": -6.45 }
         }
       ]
+    },
+    {
+      "id": "mudflatsShore",
+      "name": "泥滩 · 黑水岸",
+      "units": [
+        {
+          "id": "strandedCorpse",
+          "combatantId": "strandedCorpse",
+          "position": { "x": -1.5, "z": -3.45 }
+        },
+        {
+          "id": "floatingSatchel",
+          "combatantId": "floatingSatchel",
+          "position": { "x": 1.6, "z": -4.25 }
+        }
+      ]
     }
   ]
 }

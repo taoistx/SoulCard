@@ -159,9 +159,26 @@ test("battle copies preserve world state and reject duplicate identities", () =>
   assert.equal(copy[0].fatigue, 2);
   assert.throws(() => Cards.copyDeck([deck[0], deck[0]], catalog), /重复/);
 });
+test("damage rounds before armor and when reduced damage becomes pain", () => {
+  const [, monster] = roster();
+  monster.block = 4;
+  assert.equal(Field.hit(monster, 4.49), 0);
+  assert.equal(monster.hp, 78);
+  monster.block = 4;
+  assert.equal(Field.hit(monster, 4.5), 1);
+  assert.equal(monster.hp, 77);
+
+  monster.tolerance = 6;
+  assert.equal(Field.hit(monster, 3, { painRate: 0.5 }), 0);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.pain], [77, 3, 2]);
+  assert.equal(Field.hit(monster, 3, { painRate: 0.5 }), 4);
+  assert.deepEqual([monster.hp, monster.tolerance, monster.pain], [73, 0, 0]);
+});
+
 test("knowledge damage rounds at the damage boundary", () => {
   assert.equal(Cards.damageWithKnowledge(6, 1.15), 7);
-  assert.equal(Cards.damageWithKnowledge(3, 1.15), 4);
-  assert.equal(Cards.damageWithKnowledge(36, 1.15), 42);
+  assert.equal(Cards.damageWithKnowledge(3, 1.15), 3);
+  assert.equal(Cards.damageWithKnowledge(36, 1.15), 41);
+  assert.equal(Cards.damageWithKnowledge(50, 1.15), 58);
   assert.equal(Cards.damageWithKnowledge(0, 1.15), 0);
 });

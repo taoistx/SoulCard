@@ -19,7 +19,25 @@ window.PLAYER_DECK_CONFIG = [
 //   { cardId: "recoverStance", count: 1 }, // 收势
 //   { cardId: "preRead", count: 1 }, // 预读
 //   { cardId: "chase", count: 1 }, // 追击
-  { cardId: "endure", count: 1 }, // 忍受
-  { cardId: "persist", count: 1 }, // 坚持
+//  { cardId: "endure", count: 1 }, // 忍受
+  { cardId: "persist", count: 2 }, // 坚持
 //   { cardId: "willpower", count: 1 }, // 凭意志力拼
 ];
+
+function expandDeckConfig(deckConfig, catalog) {
+  const recipe = [];
+  for (const entry of Array.isArray(deckConfig) ? deckConfig : []) {
+    const cardId = entry?.cardId ?? entry?.id;
+    const count = Number(entry?.count ?? 1);
+    if (typeof cardId !== "string" || !Object.hasOwn(catalog, cardId)) {
+      console.warn(`玩家卡组配置忽略未知卡牌：${cardId}`);
+      continue;
+    }
+    if (!Number.isInteger(count) || count <= 0) {
+      console.warn(`玩家卡组配置忽略无效数量：${cardId} x ${entry?.count}`);
+      continue;
+    }
+    for (let i = 0; i < count; i++) recipe.push(cardId);
+  }
+  return recipe;
+}

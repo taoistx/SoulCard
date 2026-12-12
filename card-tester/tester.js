@@ -8,9 +8,7 @@ const playerMaxHp = 66;
 const maxOpeningHand = 10;
 const equipmentSlots = ["leftHand", "rightHand", "body", "head", "accessory", "feet"];
 const otherHand = { leftHand: "rightHand", rightHand: "leftHand" };
-const preferredDrawOrder = ["quick", "endure", "thrust", "adjust", "cut", "persist", "timeSlice", "heavy"];
-const drawOrder = [...new Set([...preferredDrawOrder, ...cards.map((card) => card.id)])]
-  .filter((id) => Object.hasOwn(CARD_LIBRARY, id)).slice(0, preferredDrawOrder.length);
+const defaultDeck = expandDeckConfig(window.PLAYER_DECK_CONFIG, CARD_LIBRARY);
 const cycleSetupCard = ["timeSlice", "delay"].find((id) => CARD_LIBRARY[id]?.cost === 0 && CARD_LIBRARY[id].delay > 0);
 const defaultFields = {
   windup: 4, stance: "hostile", breakRemaining: 0, wounds: 0, worms: 0, ignition: 0,
@@ -110,9 +108,18 @@ function renderStartingHand() {
     row.append(button);
     return row;
   }));
-  ui("emptyHand").hidden = openingHand.length > 0;
-  ui("launchBattle").disabled = !openingHand.length;
+  renderDeckAvailability();
   updateLibraryActions();
+}
+
+function hasBattleCards() {
+  return openingHand.length > 0 || (fields.loadDefaultDeck.checked && defaultDeck.length > 0);
+}
+
+function renderDeckAvailability() {
+  ui("emptyHand").hidden = openingHand.length > 0;
+  ui("emptyHand").textContent = hasBattleCards() ? "将从默认卡组抽取起手牌。" : "请从卡牌库加入起手牌。";
+  ui("launchBattle").disabled = !combatants || !hasBattleCards();
 }
 
 function updateTargetOptions() {
@@ -198,22 +205,23 @@ function readSetup() {
   const enemy = combatants[fields.enemy.value];
   const skill = enemy.skills.find(({ id }) => id === fields.skill.value);
   const windup = fields.windup.disabled ? defaultFields.windup : fields.windup.valueAsNumber;
+  const firstCard = CARD_LIBRARY[openingHand[0]];
   return {
     enemyId: enemy.id,
     options: {
-      locationLabel: `战斗测试 · ${CARD_LIBRARY[openingHand[0]].name}`,
+      locationLabel: `战斗测试 · ${firstCard?.name || "默认卡组"}`,
       playerMaxHp,
       playerHp: fields.playerHp.valueAsNumber,
       openingDamage: enemy.group ? 0 : enemy.stats.maxHp - fields.enemyHp.valueAsNumber,
       encounter: { openingIntent: { skillId: skill.id, windup } },
-      cardInstances: [...openingHand, ...drawOrder],
+      cardInstances: [...openingHand, ...(fields.loadDefaultDeck.checked ? defaultDeck : [])],
       items: {
         flammable: fields.flammable.valueAsNumber,
         sporePowder: fields.sporePowder.valueAsNumber,
         freshFlesh: fields.freshFlesh.valueAsNumber,
       },
       cardTest: {
-        handSize: openingHand.length,
+        handSize: openingHand.length || undefined,
         equipment: Object.fromEntries(equipmentSlots.map((slot) => [slot, fields[slot].value])),
         player: { tolerance: fields.tolerance.valueAsNumber, pain: fields.pain.valueAsNumber },
         enemy: {
@@ -314,10 +322,11 @@ async function initialize() {
   ui("usePreset").addEventListener("click", applyPreset);
   fields.enemy.addEventListener("change", () => chooseEnemy(fields.enemy.value));
   fields.stance.addEventListener("change", updateTargetOptions);
+  fields.loadDefaultDeck.addEventListener("change", renderDeckAvailability);
   form.addEventListener("invalid", openInvalidField, true);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!openingHand.length) return;
+    if (!combatants || !hasBattleCards()) return;
     lastSetup = readSetup();
     launchBattle();
   });

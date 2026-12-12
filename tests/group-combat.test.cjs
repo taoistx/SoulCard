@@ -118,6 +118,14 @@ test("spread hits three nearest living units without overflow", () => {
   assert.deepEqual(enemy.units.map((unit) => unit.hp), [0, 0, 6, 6, 12, 12]);
 });
 
+test("group damage rounds once before overflow or separately for each spread target", () => {
+  const enemy = group();
+  assert.equal(GroupCombat.applySequentialDamage(enemy, 12.5).dealt, 13);
+  assert.deepEqual(enemy.units.map((unit) => unit.hp), [0, 11, 12, 12, 12, 12]);
+  assert.equal(GroupCombat.applySpreadDamage(enemy, 3, 2.5).dealt, 9);
+  assert.deepEqual(enemy.units.map((unit) => unit.hp), [0, 8, 9, 9, 12, 12]);
+});
+
 test("overkill stops at zero and can kill multiple units", () => {
   const enemy = group();
   const result = GroupCombat.applySequentialDamage(enemy, 200);

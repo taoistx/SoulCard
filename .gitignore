@@ -13,6 +13,8 @@ assets/battle-units/*
 !assets/battle-units/lee-fissure.webp
 !assets/battle-units/thick-fungus.webp
 !assets/battle-units/white-fungus.webp
+!assets/battle-units/stranded-corpse.webp
+!assets/battle-units/floating-satchel.webp
 *.rar
 /ArtSketch
 /.npc-editor-settings.json
@@ -21,6 +23,7 @@ __pycache__/
 /tests/*
 !/tests/battle-card-rewards-flow.cjs
 !/tests/scene-objects-flow.cjs
+!/tests/mudflats-objects-flow.cjs
 !/tests/battle-timeline-stasis-flow.cjs
 !/tests/corrosion-cards-flow.cjs
 !/tests/card-tester-flow.cjs

@@ -29,7 +29,7 @@ const ITEM_LIBRARY = {
   clothArmor: { name: "布甲", description: "每次获得耐受时，额外获得 2 点。", slot: "body", modifiers: { toleranceBonus: 2 } },
   leatherArmor: { name: "皮夹", description: "每次获得耐受时，额外获得 4 点。", slot: "body", modifiers: { toleranceBonus: 4 } },
   ironArmor: { name: "铁甲", description: "迟缓（补卡 CD +2）。获得耐受时额外获得 8 点，受耐受保护时仅将伤害的 50% 累积为疼痛。", slot: "body", modifiers: { sluggish: 2, toleranceBonus: 8, halfPain: true } },
-  asceticRobe: { name: "苦修者之衣", description: "补卡时保留耐受与疼痛。", slot: "body", modifiers: { retainTolerance: true } },
+  asceticRobe: { name: "苦修者之衣", description: "补牌时保留疼痛。", slot: "body", modifiers: { retainPainOnRefill: true } },
   simpleHelmet: { name: "简易头盔", description: "补卡后获得 3 层护甲。", slot: "head", modifiers: { refillArmor: 3 } },
   protectiveSuit: { name: "防护服", description: "进入战斗时获得 2 层防护。每层可抵消一次敌方施加的负面状态。", slot: "body", modifiers: { openingProtection: 2 } },
   mantisRobe: { name: "螳流剑道服", description: "收势期间免疫敌方施加的所有负面状态。", slot: "body", modifiers: { recoveryImmunity: true } },

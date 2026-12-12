@@ -21,6 +21,10 @@ function worldDialogueActionEnabled(action, context = {}) {
   if (!Object.hasOwn(window.WorldDialogueCatalog.actions, action)) return false;
   if (action === "shop_eddie") return canAccessWorldShop("eddie");
   if (action === "harvest_scene_object") return canHarvestSceneObject(context.sceneObject);
+  if (action === "sink_floating_satchel") {
+    const source = context.sceneObject;
+    return source?.session === activeWorldScene && source?.config.id === "floatingSatchel" && source.progress.hp > 0;
+  }
   if (action === "cross_lee_fissure" || action === "leave_lee_fissure") {
     const source = context.sceneObject;
     return source?.session === activeWorldScene && source?.config.id === "leeFissure" && source.progress.hp > 0;
@@ -50,6 +54,12 @@ async function runWorldDialogueAction(action, context = {}) {
     case "harvest_scene_object":
       context.resultText = harvestSceneObject(context.sceneObject);
       break;
+    case "sink_floating_satchel": {
+      const source = context.sceneObject;
+      if (!window.BattleBridge.removeSceneObject(source.id)) return false;
+      source.progress.hp = 0;
+      break;
+    }
     case "cross_lee_fissure": {
       const damage = 1 + Math.floor(Math.random() * 8);
       const dismissible = worldModalDismissible;

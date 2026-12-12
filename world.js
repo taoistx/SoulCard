@@ -1357,7 +1357,7 @@ function showSceneObjectDialogue(session, unit, nodeId = null, resultText = "", 
   session.actorId = unit.id;
   showWorldDialogue(config.dialogueId, nodeId, {
     location: session.node, resultText,
-    sceneObject: { session, config, progress: session.saved[unit.id] },
+    sceneObject: { id: unit.id, session, config, progress: session.saved[unit.id] },
   }, true, present);
 }
 
@@ -1398,6 +1398,8 @@ function checkpointWorldScene(session, result) {
         const harvest = object.dailyHarvest;
         const resultText = harvest ? grantSceneHarvest(harvest.itemId, Math.max(0, harvest.destructionMax - (progress.harvestedCount ?? 0))) : "";
         showSceneObjectDialogue(session, unit, "destroyed", resultText, collectNotice);
+      } else if (result.carvedObjectId === actor.id && actor.hp > 0) {
+        showSceneObjectDialogue(session, unit, "carved", "", collectNotice);
       } else if (result.observedObjectId === actor.id && actor.hp > 0) {
         showSceneObjectDialogue(session, unit, "observed", "", collectNotice);
       }
@@ -1445,7 +1447,7 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
     const object = battleSceneObjects.get(unit.combatantId);
     if (object) {
       const progress = saved[unit.id] ||= { hp: object.maxHp };
-      const retainsRemains = Boolean(window.WorldDialogueData.get(object.dialogueId)?.nodes.depleted);
+      const retainsRemains = !object.unstable && Boolean(window.WorldDialogueData.get(object.dialogueId)?.nodes.depleted);
       if (progress.hp > 0 || retainsRemains) units.push({ ...unit, hp: progress.hp, retainsRemains });
       const spawned = dailySceneObjectSpawn(unit, object, progress);
       if (spawned) units.push(spawned);

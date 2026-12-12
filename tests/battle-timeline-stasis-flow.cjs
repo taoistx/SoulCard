@@ -6,6 +6,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
   const { browser, page, errors, fresh, finishBattle } = await require("./sediment-browser.cjs")();
   const idle = () => page.waitForFunction(() => !processingActions);
   const currentLabel = page.locator("#timeline .turn-current-label");
+  const ticks = page.locator("#timeline .turn-cell");
   const refill = page.locator("#refillButton");
   const snapshot = () => page.evaluate(() => ({
     node: state.node, cd: state.player.refillCooldown, hp: state.player.hp,
@@ -48,6 +49,12 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     assert.equal(await currentLabel.isVisible(), true);
     assert.equal(await currentLabel.innerText(), "静止");
     assert.equal(await page.locator("#timeline.timeline-static").count(), 1);
+    assert.equal(await ticks.count(), 13);
+    assert.equal(await ticks.last().locator(".turn-number").innerText(), "12");
+    assert.ok(await ticks.last().evaluate((cell) => {
+      const first = cell.parentElement.firstElementChild;
+      return cell.offsetTop === first.offsetTop && cell.offsetLeft > first.offsetLeft;
+    }));
     const coldSpine = await page.locator("#timeline").evaluate((element) => getComputedStyle(element, "::before").backgroundImage);
     assert.match(coldSpine, /repeating-linear-gradient/);
     assert.equal(await page.locator("#innateButton").isDisabled(), true);
@@ -60,10 +67,11 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
       state.deck = copies.slice(5);
       renderAll();
     });
+    const stackedTolerance = cards.endure.tolerance + cards.persist.tolerance;
     await play("endure");
     await play("persist");
     assert.deepEqual(await page.evaluate(() => [state.node, state.player.tolerance, activeBattle.cardInstances.slice(0, 2).map((card) => card.fatigue)]),
-      [0, cards.endure.tolerance + cards.persist.tolerance, [3, 1]]);
+      [0, stackedTolerance, [3, 1]]);
 
     await page.click("#battleItems");
     assert.match(await page.locator("#battleFlesh").getAttribute("aria-label"), /消耗 0 刻/);
@@ -76,11 +84,11 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     assert.match(await refill.getAttribute("aria-label"), /消耗 0 刻.*CD 1/);
     await refill.click();
     await idle();
-    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: 0, pain: 0, protection: 0, guards: 0, hand: 5 });
+    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: stackedTolerance, pain: 0, protection: 0, guards: 0, hand: 5 });
     await page.evaluate(() => { world.equipment.head = "beakMask"; });
     await refill.click();
     await idle();
-    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: 0, pain: 0, protection: 0, guards: 0, hand: 5 });
+    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: stackedTolerance, pain: 0, protection: 0, guards: 0, hand: 5 });
 
     await page.evaluate(() => {
       world.equipment.body = "protectiveSuit";
@@ -99,14 +107,39 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     await play("counterCut", "dungling");
     assert.deepEqual(await page.evaluate((hp) => [state.node, hp - state.enemy.hp, state.enemy.intents[0].countdown,
       state.discard.find((card) => card.cardId === "counterCut").fatigue], beforeHit.hp), [0, beforeHit.damage, 3, 1]);
-    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: 0, pain: 0, protection: 2, guards: 1, hand: 7 });
+    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: stackedTolerance, pain: 0, protection: 2, guards: 1, hand: 7 });
     assert.equal(await currentLabel.innerText(), "当前");
     assert.equal(await page.locator("#timeline.timeline-static").count(), 0);
+    const originalCountdown = await page.evaluate(() => {
+      const intent = state.enemy.intents.at(-1);
+      const countdown = intent.countdown;
+      intent.countdown = 12;
+      renderTimeline();
+      return countdown;
+    });
+    await ticks.last().hover();
+    assert.match(await page.locator("#timelineTooltip").innerText(), /第 12 刻/);
+    await page.evaluate((countdown) => {
+      state.enemy.intents.at(-1).countdown = countdown;
+      renderTimeline();
+    }, originalCountdown);
     assert.equal(await page.locator("#innateButton").isEnabled(), true);
     await refill.click();
     await idle();
     assert.deepEqual(await page.evaluate(() => [state.node, state.enemy.intents[0].countdown, state.player.protection, state.player.refillCooldown]),
       [1, 2, 3, 6]);
+    assert.equal(await ticks.last().locator(".turn-number").innerText(), "13");
+
+    await page.evaluate(() => {
+      world.equipment.body = "asceticRobe";
+      state.enemy.intents.forEach((intent) => { intent.countdown += 30; });
+      state.player.pain = 3;
+      renderAll();
+    });
+    assert.match(await refill.getAttribute("aria-label"), /保留耐受和疼痛/);
+    await refill.click();
+    await idle();
+    assert.deepEqual(await page.evaluate(() => [state.player.tolerance, state.player.pain]), [stackedTolerance, 3]);
     await finishBattle("Win");
 
     await page.evaluate(() => {
@@ -117,7 +150,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     assert.equal(await currentLabel.innerText(), "当前");
     await play("persist");
     assert.deepEqual(await page.evaluate(() => [state.node, actorById("lucy").departed, state.player.tolerance, state.discard[0].fatigue]),
-      [3, true, cards.persist.tolerance, 0]);
+      [cards.persist.cost + 1, true, cards.persist.tolerance, 0]);
     assert.equal(await currentLabel.innerText(), "静止");
     assert.deepEqual(errors, []);
     console.log("PASS: static timeline, overdraw, repeated refill, equipment, items, opening attack, and last intent");

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_floatingSatchel",
+  "name": "漂浮的行囊",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "entryNodes": [
+    "destroyed"
+  ],
+  "nodes": {
+    "root": {
+      "body": "一只破旧的行囊漂浮在离岸不远的水面上，随着水波缓缓起伏。\n透过微敞的袋口，隐约可见装着一些物品。",
+      "options": [
+        {
+          "id": "take_executionerBone",
+          "label": "拿取 行刑人之骨",
+          "hint": "敌人失衡持续时间 +1 刻。",
+          "action": "sink_floating_satchel",
+          "effects": [
+            {
+              "type": "addItem",
+              "itemId": "executionerBone",
+              "amount": 1
+            }
+          ],
+          "next": "executionerBone"
+        },
+        {
+          "id": "take_assassinNotes",
+          "label": "拿取 刺客笔记",
+          "hint": "敌人失衡时，补卡 CD 可衰减至 0。",
+          "action": "sink_floating_satchel",
+          "effects": [
+            {
+              "type": "addItem",
+              "itemId": "assassinNotes",
+              "amount": 1
+            }
+          ],
+          "next": "assassinNotes"
+        },
+        {
+          "id": "take_wrappedStatue",
+          "label": "拿取 缠布雕像",
+          "hint": "战斗开始时获得 10 点耐受。",
+          "action": "sink_floating_satchel",
+          "effects": [
+            {
+              "type": "addItem",
+              "itemId": "wrappedStatue",
+              "amount": 1
+            }
+          ],
+          "next": "wrappedStatue"
+        }
+      ]
+    },
+    "executionerBone": {
+      "body": "你伸手取出了其中一件饰物，却不慎将袋口压入了水中。\n黑水沿着敞开的袋口灌入，原本漂浮的行囊很快便沉了下去。\n你望着深不见底的黑水，只得作罢。\n\n获得饰品：行刑人之骨",
+      "options": []
+    },
+    "assassinNotes": {
+      "body": "你伸手取出了其中一件饰物，却不慎将袋口压入了水中。\n黑水沿着敞开的袋口灌入，原本漂浮的行囊很快便沉了下去。\n你望着深不见底的黑水，只得作罢。\n\n获得饰品：刺客笔记",
+      "options": []
+    },
+    "wrappedStatue": {
+      "body": "你伸手取出了其中一件饰物，却不慎将袋口压入了水中。\n黑水沿着敞开的袋口灌入，原本漂浮的行囊很快便沉了下去。\n你望着深不见底的黑水，只得作罢。\n\n获得饰品：缠布雕像",
+      "options": []
+    },
+    "destroyed": {
+      "body": "在你的攻击下，行囊沉入到了深不见底的黑水",
+      "options": []
+    }
+  }
+}

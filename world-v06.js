@@ -59,7 +59,7 @@ function crossroadsEncounter(progress) {
   }
   return {
     node: scene?.node || 0, opponent, story: CROSSROADS_BATTLE_STORY, storySeen: scene?.storySeen,
-    openingIntent: scene ? undefined : { skillId: "dungling_iron_stomp", windup: 2 },
+    openingIntent: scene ? undefined : { skillId: "dungling_iron_stomp" },
     participants: [{ ...survivor, departed: Boolean(absent), block: 0, bleedTicks: 0, hostileOnPlayerDamage: true }],
   };
 }

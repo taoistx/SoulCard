@@ -41,7 +41,7 @@
 | 地图节点 | `/node-editor/index.html` 编辑地图布局、揭示边及节点引用，保存到 `world-map.js`。 | [地图节点编辑器](node-editor/编辑器结构与约定.md#地图节点编辑器) |
 | 事件集 | `/node-editor/events.html` 编辑地点事件入口、条件与权重，保存到 `world-events.js`。 | [事件集编辑器](node-editor/编辑器结构与约定.md#事件集编辑器) |
 | 战斗场景 | `/battle-scene-editor/index.html` 在 3D 中摆放角色、配置受击反应与对话，保存到 `battle-scenes/scenes.json`。节点通过 `battleSceneId` 引用。 | [节点引用约定](node-editor/编辑器结构与约定.md#地图节点编辑器) |
-| 战斗测试器 | `/card-tester/index.html` 选择起手、装备、对手和初始条件，通过独立页面实例启动实战。配置保存在当前标签页内存。 | `card-tester/tester.js` 定义试牌预设，通过 `BattleBridge.startBattle` 启动。 |
+| 战斗测试器 | `/card-tester/index.html` 选择起手、装备、对手和初始条件，通过独立页面实例启动实战。配置保存在当前标签页内存。 | `card-tester/tester.js` 定义试牌预设，可选加载 `deck-config.js` 的默认卡组，通过 `BattleBridge.startBattle` 启动。 |
 | 剧情 | `/npc-editor/index.html` 用节点图、文本和状态沙盒编辑 NPC 与世界对话，可写回配置目录。 | [剧情编辑器](npc-editor/编辑器结构与约定.md) |
 
 - 新增编辑器时，在 [editors.html](editors.html) 添加导航链接，并在本表登记页面路径、职责和配置写入位置。需要读写接口时，将路由接入 [project_server.py](project_server.py) 的项目服务，页面使用同源相对地址，沿用相关数据的校验和写回约定。

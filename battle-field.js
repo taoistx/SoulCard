@@ -78,8 +78,14 @@ const BattleField = (() => {
     delete actor.survivePainRelease;
   }
 
+  function roundDamage(amount) {
+    // 校正乘法误差，例如 50 × 1.15 可能略低于 57.5。
+    return Math.max(0, Math.round(amount + Math.abs(amount) * Number.EPSILON));
+  }
+
   // canDirectHit is set by a clash-capable attack that resolved without clashing.
   function resolveHit(actor, damage, { bypassTolerance = false, canDirectHit = false, painRate = 1, element } = {}) {
+    damage = roundDamage(damage);
     if (actor.sceneObject) {
       const { hard, fireWeakness, invulnerable, explosionWeakness } = actor.sceneObject;
       if (damage <= 0) return { dealt: 0, directHit: false };
@@ -96,7 +102,7 @@ const BattleField = (() => {
     let minimumHp = 0;
     const usedTolerance = !bypassTolerance && actor.tolerance > 0 && incoming > 0;
     if (usedTolerance) {
-      actor.pain = (actor.pain || 0) + incoming * painRate;
+      actor.pain = roundDamage((actor.pain || 0) + incoming * painRate);
       actor.tolerance = Math.max(0, actor.tolerance - incoming);
       if (actor.tolerance > 0) return { dealt: 0, directHit: false };
       incoming = actor.pain;
@@ -112,6 +118,6 @@ const BattleField = (() => {
     return resolveHit(actor, damage, options).dealt;
   }
 
-  return Object.freeze({ initialize, present, visible, hostiles, cardTargets, tick, feed, hit, resolveHit, clearPain });
+  return Object.freeze({ initialize, present, visible, hostiles, cardTargets, tick, feed, hit, resolveHit, clearPain, roundDamage });
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = BattleField;

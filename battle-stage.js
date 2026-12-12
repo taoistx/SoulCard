@@ -10,8 +10,10 @@ const UNIT_ART = new Map([
   ["leeFissure", "lee-fissure"],
   ["thickFungus", "thick-fungus"],
   ["whiteFungus", "white-fungus"],
+  ["strandedCorpse", "stranded-corpse"],
+  ["floatingSatchel", "floating-satchel"],
 ]);
-const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05]]);
+const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73]]);
 const PLACEHOLDER_ART = "pending";
 
 async function loadUnitArt(name) {
@@ -474,12 +476,12 @@ export async function createBattleStage(container, config, group, participants =
     if (!label) return;
     const head = projectPoint(position, headY, headXOffset);
     const feet = projectPoint(position, footY);
-    const status = placeLabel(label.status, feet.x - label.status.width / 2, feet.y + 5, {
-      topInset: feet.y + 5, bottomInset: 24,
-    });
+    const status = placeLabel(label.status, head.x - label.status.width / 2, head.y - label.status.height - 7);
     label.status.element.style.transform = `translate(${status.left}px, ${status.top}px)`;
     if (label.intent) {
-      const intent = placeLabel(label.intent, head.x - label.intent.width / 2, head.y - label.intent.height - 7);
+      const intent = placeLabel(label.intent, feet.x - label.intent.width / 2, feet.y + 5, {
+        topInset: feet.y + 5, bottomInset: 24,
+      });
       label.intent.element.style.transform = `translate(${intent.left - status.left}px, ${intent.top - status.top}px)`;
     }
     if (id === speakerId) {

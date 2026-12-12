@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "floatingSatchel",
+  "kind": "object",
+  "displayName": "漂浮的行囊",
+  "maxHp": 1,
+  "unstable": true,
+  "dialogueId": "object_floatingSatchel"
+}

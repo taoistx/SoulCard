@@ -43,6 +43,13 @@ function clearTolerance(actor) {
   if (affected) recordCombatEffect(actor, () => clearTolerance(actor));
 }
 
+function clearAccumulatedPain(actor) {
+  if (!(actor.pain > 0)) return false;
+  actor.pain = 0;
+  recordCombatEffect(actor, () => clearAccumulatedPain(actor));
+  return true;
+}
+
 function spendPain(actor, amount) {
   const spent = Math.min(actor.pain || 0, amount);
   if (!spent) return 0;

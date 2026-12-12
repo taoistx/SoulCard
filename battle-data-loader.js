@@ -111,7 +111,7 @@
     requireNonEmptyString(config.displayName, `${id}.displayName`);
     requireNonEmptyString(config.dialogueId, `${id}.dialogueId`);
     requireInteger(config.maxHp, `${id}.maxHp`, 1);
-    for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe"]) {
+    for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe", "unstable", "carveOnViolenceHit"]) {
       if (config[field] !== undefined && typeof config[field] !== "boolean") fail(`${id}.${field} 必须是布尔值`);
     }
     if (config.fireBurstDamage !== undefined) requireInteger(config.fireBurstDamage, `${id}.fireBurstDamage`, 1);

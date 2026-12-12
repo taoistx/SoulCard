@@ -17,6 +17,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     ]);
     const frame = page.frameLocator("#battleHost iframe");
     const enter = page.getByRole("button", { name: "进入战斗" });
+    const loadDefault = page.getByRole("checkbox", { name: "加载默认卡组" });
     const addCard = page.locator(".library").getByRole("button", { name: "加入起手" });
     const preset = page.getByRole("button", { name: "套用此牌预设" });
     const repeat = page.getByRole("button", { name: "重开同一局" });
@@ -35,6 +36,8 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     };
 
     await page.waitForFunction(() => !document.querySelector("#launchBattle").disabled);
+    assert.equal(await loadDefault.isChecked(), true);
+    const defaultDeck = await page.evaluate(() => expandDeckConfig(window.PLAYER_DECK_CONFIG, CARD_LIBRARY));
     assert.equal(await page.locator("#cardList button").count(), Object.keys(cards).length);
     await page.locator('[name="windup"]').fill("7");
     await choose("heavy");
@@ -49,10 +52,24 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await launch();
     let game = page.frames().find((child) => child.url().includes("card-test=1"));
     assert.deepEqual(await game.evaluate(() => [state.hand.map(({ cardId }) => cardId), state.enemy.intents[0].countdown]), [manualHand, 7]);
+    assert.deepEqual(await game.evaluate(() => state.deck.map(({ cardId }) => cardId).reverse()), defaultDeck);
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
 
     const equipment = (slot) => page.locator(`#equipmentSettings select[name="${slot}"]`);
     const returnToSetup = () => page.getByRole("button", { name: "返回配置", exact: true }).click();
+    await loadDefault.uncheck();
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.deepEqual(await game.evaluate(() => state.hand.map(({ cardId }) => cardId)), manualHand);
+    assert.equal(await game.evaluate(() => state.deck.length), 0);
+    await repeat.click();
+    await waitReady();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.equal(await game.evaluate(() => state.deck.length), 0);
+    await returnToSetup();
+    assert.equal(await loadDefault.isChecked(), false);
+    await loadDefault.check();
+
     await page.getByRole("combobox", { name: "左手", exact: true }).selectOption("warHammer");
     assert.equal(await equipment("rightHand").inputValue(), "warHammer");
     await equipment("rightHand").selectOption("");
@@ -83,7 +100,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await launch();
     game = page.frames().find((child) => child.url().includes("card-test=1"));
     const opening = {
-      hand: [...manualHand, "quick", "endure", "shieldGuard"],
+      hand: [...manualHand, ...defaultDeck.slice(0, 2), "shieldGuard"],
       protection: 2,
       stats: [2, 3, 0],
     };
@@ -103,9 +120,19 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await page.evaluate(() => {
       while (document.querySelector("#openingHand button")) document.querySelector("#openingHand button").click();
     });
+    assert.equal(await enter.isEnabled(), true);
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.deepEqual(await game.evaluate(() => [
+      ...state.hand.map(({ cardId }) => cardId),
+      ...state.deck.map(({ cardId }) => cardId).reverse(),
+    ]), defaultDeck);
+    await returnToSetup();
+    await loadDefault.uncheck();
     assert.equal(await enter.isDisabled(), true);
     await addCard.click();
     assert.equal(await enter.isEnabled(), true);
+    await loadDefault.check();
 
     await choose("focus");
     await preset.click();
@@ -316,7 +343,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await preset.click();
     await launch();
     await frame.locator('#hand [data-card-art="glimpse"]').press("Enter");
-    await frame.getByRole("button", { name: "选择 短促刺击" }).waitFor();
+    await frame.getByRole("button", { name: `选择 ${cards[defaultDeck[0]].name}`, exact: true }).first().waitFor();
     await repeat.click();
     await waitReady();
     assert.equal(await frame.locator('#hand [data-card-art="glimpse"]').count(), 1);
