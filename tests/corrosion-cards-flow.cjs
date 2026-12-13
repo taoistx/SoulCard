@@ -24,7 +24,7 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
       world.equipment.leftHand = world.equipment.rightHand = null;
       world.sacrificed.heart = true;
       window.battleResult = BattleBridge.startBattle("dungling", {
-        playerHp: 150, playerMaxHp: 150, items: { flammable: 2, sporePowder: 1 },
+        playerHp: 150, playerMaxHp: 150,
         encounter: { attackCycle: { first: 100, interval: 100, skillId: "dungling_funeral_chime" } },
         cardInstances: ["makeFire", "cut", "feint", "disrupt", "lingeringMind", "wayOfSword", "iaiSlash",
           "counterCut", "clashTempo", "rage", "bruteSurvival", "thrust", "hatred", "painCycle", "echo", "glimpse",
@@ -53,17 +53,17 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
     await page.evaluate(() => {
       state.enemy.hp = state.enemy.maxHp = 500;
       state.enemy.intents[0].intentIndex = 0;
-      putInHand("makeFire");
+      playCard(putInHand("makeFire"), "player");
     });
+    assert.equal(await page.evaluate(() => state.node), 0);
     await page.getByRole("button", { name: /^取火，/ }).press("Enter");
-    assert.equal(await page.locator("#battleActors .eligible").count(), 2);
-    await page.locator('[data-battle-actor="dungling"] .unit-status').click();
     await waitForPlay();
-    assert.deepEqual(await page.evaluate(() => [state.enemy.hp, state.enemy.ignition, activeBattle.items.flammable]), [490, 1, 1]);
+    assert.deepEqual(await page.evaluate(() => [state.enemy.hp, state.enemy.ignition, activeBattle.items.flammable]), [490, 1, undefined]);
 
     const burn = await page.evaluate(async () => {
       changeCombatStacks(state.enemy, "ignition", 1);
-      const first = { intentIndex: 1, countdown: 2, interruptDamage: 4 };
+      const swing = getBattleIntents(state.enemy)[1];
+      const first = { intentIndex: 1, countdown: 2, interruptDamage: swing.interruptThreshold - 2 };
       const second = { intentIndex: 1, countdown: 3, interruptDamage: 0 };
       state.enemy.intents = [first, second, { intentIndex: 1, countdown: 90 }];
       const start = state.enemy.hp;
@@ -90,13 +90,19 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
     assert.equal(wounds, 4);
     await play("feint", "dungling");
     await play("feint", "dungling");
-    assert.deepEqual(await page.evaluate(() => {
+    const weakened = await page.evaluate(() => {
       const entry = state.enemy.intents[0];
-      return [entry.countdown, getIntentDamage(intentOf(state.enemy, entry), entry)];
-    }), [3, 2]);
-    await page.evaluate(() => { state.enemy.intents[0].interruptDamage = 4; });
+      const skill = intentOf(state.enemy, entry);
+      return { countdown: entry.countdown, damage: getIntentDamage(skill, entry), expected: BattleField.roundDamage(skill.damage * 0.75 ** 2) };
+    });
+    assert.equal(weakened.countdown, 3);
+    assert.equal(weakened.damage, weakened.expected);
+    await page.evaluate(() => {
+      const entry = state.enemy.intents[0];
+      entry.interruptDamage = Math.ceil(intentOf(state.enemy, entry).interruptThreshold / 1.5);
+    });
     await play("disrupt", "dungling");
-    assert.deepEqual(await page.evaluate(() => [activeBattle.items.sporePowder, state.enemy.intents[0].damageMultiplier]), [0, undefined]);
+    assert.deepEqual(await page.evaluate(() => [activeBattle.items.sporePowder, state.enemy.intents[0].damageMultiplier]), [undefined, undefined]);
 
     await play("lingeringMind");
     await play("wayOfSword");
@@ -126,10 +132,9 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
     await play("painCycle", "dungling");
     assert.equal(await page.evaluate(() => state.enemy.intents[0].countdown), recorded[0] - 2 + delayCard.delay);
 
-    await play("makeFire");
     const beforeSlash = await page.evaluate(() => state.enemy.hp);
     await play("cut", "dungling");
-    assert.equal(await page.evaluate((hp) => hp - state.enemy.hp, beforeSlash), 6);
+    assert.equal(await page.evaluate((hp) => hp - state.enemy.hp, beforeSlash), 2);
     await play("echo");
     assert.equal(await page.evaluate(() => state.hand.includes(state.lastOtherCard) && state.lastOtherCard.cardId === "cut"), true);
 
@@ -167,7 +172,6 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
       state.enemy.breakRemaining = 0;
       state.enemy.poise = 3;
       state.enemy.intents = [{ intentIndex: 1, countdown: 90, interruptDamage: 0 }];
-      delete state.player.fireCoat;
     });
     await play("rage");
     await play("bruteSurvival");
@@ -187,9 +191,9 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
     assert.deepEqual(await page.evaluate((hp) => [hp - state.enemy.hp, state.player.pain], beforeTransfer), [9, 0]);
 
     await play("willpower");
-    assert.deepEqual(await page.evaluate(() => [
-      state.player.tolerance, state.player.survivePainRelease, state.discard.some((copy) => copy.cardId === "willpower"),
-    ]), [27, true, true]);
+    assert.deepEqual(await page.evaluate((pile) => [
+      state.player.tolerance, state.player.survivePainRelease, state[pile].some((copy) => copy.cardId === "willpower"),
+    ], catalog.willpower.exhaust ? "exhausted" : "discard"), [7 + catalog.willpower.tolerance, true, true]);
     await page.evaluate(() => {
       state.player.hp = 10;
       damagePlayer(50, "测试疼痛结算", { preserveBreakProgress: true });
@@ -243,9 +247,9 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
       return window.battleResult;
     });
     assert.equal(result.result, "Win");
-    assert.deepEqual(result.itemsUsed, { flammable: 2, sporePowder: 1 });
+    assert.deepEqual(result.itemsUsed, {});
     assert.deepEqual(errors, []);
-    console.log("PASS: corrosion cards, ignition by actions, wound debuffs, feint, recovery, replay, exact card copies, materials");
+    console.log("PASS: corrosion cards, enemy-only unit targeting for fire, material-free fire and disruption, ignition, recovery and replay");
   } finally {
     await browser.close();
   }

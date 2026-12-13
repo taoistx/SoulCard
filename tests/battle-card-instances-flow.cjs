@@ -238,7 +238,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.equal(await page.evaluate(() => world.deck.every((card) => card.fatigue === 0)), true);
     console.log("PASS: fatigue adds time and retains effects, clears only the copy played successfully, and long rest clears the whole deck");
 
-    await page.evaluate(() => { closeWorldModal(); addItem("greatSword"); addItem("heavyArmor"); addItem("ladyHat"); });
+    await page.evaluate(() => { closeWorldModal(); addItem("rustySword"); addItem("greatSword"); addItem("heavyArmor"); addItem("ladyHat"); });
     await page.click("#characterButton");
     await page.click('[data-equip-item="rustySword"][data-equip-slot="leftHand"]');
     assert.equal(await page.evaluate(() => WorldGame.getState().equipment.leftHand), "rustySword");

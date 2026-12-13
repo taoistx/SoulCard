@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_woodBurl",
+  "name": "坚硬木瘤",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "entryNodes": [
+    "destroyed",
+    "depleted"
+  ],
+  "nodes": {
+    "root": {
+      "body": "从地上长出来，表面非常像木质的瘤块，通过厚实的外壳，你依然能闻到里面传出奇妙的芳香",
+      "options": []
+    },
+    "destroyed": {
+      "body": "浓郁的香气，让你精神一振，你获得了灵感",
+      "options": []
+    },
+    "depleted": {
+      "body": "香气物质已经挥发殆尽，没什么值得注意的",
+      "options": []
+    }
+  }
+}

@@ -12,8 +12,10 @@ const UNIT_ART = new Map([
   ["whiteFungus", "white-fungus"],
   ["strandedCorpse", "stranded-corpse"],
   ["floatingSatchel", "floating-satchel"],
+  ["woodBurl", "wood-burl"],
+  ["rottingLeaves", "rotting-leaves"],
 ]);
-const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73]]);
+const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73], ["woodBurl", 1.02], ["rottingLeaves", .74]]);
 const PLACEHOLDER_ART = "pending";
 
 async function loadUnitArt(name) {

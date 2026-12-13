@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_rottingLeaves",
+  "name": "腐叶堆",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "entryNodes": [
+    "observed",
+    "observationMissed",
+    "destroyed"
+  ],
+  "nodes": {
+    "root": {
+      "body": "一堆腐叶，层层叠叠，也许仔细观察会有好东西？",
+      "options": []
+    },
+    "observed": {
+      "body": "你拨开腐叶，发现了一只蠕虫。\n\n获得道具：蠕虫 ×1",
+      "effects": [
+        {
+          "type": "addItem",
+          "itemId": "worm",
+          "amount": 1
+        }
+      ],
+      "options": []
+    },
+    "observationMissed": {
+      "body": "你仔细翻看了一遍腐叶，这次没找到什么。",
+      "options": []
+    },
+    "destroyed": {
+      "body": "火焰烧过腐叶，原地只剩灰烬。",
+      "options": []
+    }
+  }
+}

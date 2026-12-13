@@ -20,10 +20,11 @@ const STACK_LABELS = { wounds: "伤口", ignition: "点燃", worms: "蠕虫寄�
 function changeCombatStacks(actor, status, amount, record = true) {
   if (!amount || !BattleField.present(actor)) return;
   const previous = actor[status] || 0;
-  const current = Math.max(0, previous + amount);
+  const bonus = status === "wounds" && amount > 0 && actor.itemEffects?.erosionDust > state.node ? 1 : 0;
+  const current = Math.max(0, previous + amount + bonus);
   if (current === previous) return;
   actor[status] = current;
-  if (record) recordCombatEffect(actor, () => changeCombatStacks(actor, status, current - previous));
+  if (record) recordCombatEffect(actor, () => changeCombatStacks(actor, status, current - previous - bonus));
   if (amount > 0) addLog(`${actor.name}获得 ${current - previous} 层${STACK_LABELS[status]}。`, "good");
 }
 
@@ -133,9 +134,6 @@ function applySpecialCardEffect(card, target) {
     case "fleshCurse":
       setTimedCardEffect(player, card, target);
       break;
-    case "fireCoat":
-      if (target === player) setTimedCardEffect(player, card, target);
-      break;
     case "unyielding":
       gainTolerance(player, player.pain);
       break;
@@ -201,7 +199,7 @@ function applySpecialCardEffect(card, target) {
   }
 }
 
-function tickCardEffects(joined, brokenActors) {
+function tickCardEffects(joined, brokenActors, infestedActors) {
   const player = state.player;
   if (player.overdrawFuture?.until >= state.node) {
     damagePlayer(4, "透支未来", { preserveBreakProgress: true });
@@ -209,7 +207,7 @@ function tickCardEffects(joined, brokenActors) {
   }
   for (const actor of state.actors.slice(1)) {
     if (!BattleField.present(actor) || joined.includes(actor)) continue;
-    if (actor.worms > 0) {
+    if (infestedActors.has(actor) && actor.worms > 0) {
       changeCombatStacks(actor, "worms", -1);
       if (!brokenActors.has(actor)) reducePoise(actor, "蠕虫寄生");
     }

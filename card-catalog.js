@@ -57,9 +57,9 @@ const CARD_LIBRARY = {
   bruteSurvival: { id: "bruteSurvival", name: "蛮力求生", type: "defense", school: CARD_SCHOOL.WILL, cost: 0, icon: "◇", text: "下一张暴力卡耗时变为 1。每减少 1 时刻耗时，就增加 1 时刻收势。", effect: "bruteSurvival", label: "蓄势" },
   adrenaline: { id: "adrenaline", name: "激发肾上腺", type: "defense", school: CARD_SCHOOL.WILL, cost: 0, icon: "◇", text: "接下来 5 时刻，所有卡牌耗时 -1（最低 0）。每打出一张牌，自身受到 5 点伤害。", effect: "adrenaline", duration: 5, label: "激发" },
 
-  makeFire: { id: "makeFire", name: "取火", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 2, icon: "✦", text: "耗 1 份易燃物。造成 10 点火伤，对敌附加 1 层点燃。对自己使用，8 刻内攻击附加 4 点火伤。点燃白色条株，引发波及全场（含自身）的爆炸。", damage: 10, damageElement: "fire", ignition: 1, target: "selfOrOpponent", material: "flammable", effect: "fireCoat", duration: 8, label: "点火" },
+  makeFire: { id: "makeFire", name: "取火", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 2, icon: "✦", text: "对敌人造成 10 点火伤，附加 1 层点燃。点燃白色条株，引发波及全场（含自身）的爆炸。", damage: 10, damageElement: "fire", ignition: 1, target: "opponent", label: "点火" },
   regulateBreath: { id: "regulateBreath", name: "调整呼吸", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "↺", text: "抽 1 张牌，并清除所有耐受和疼痛。", effect: "regulateBreath", draw: 1, label: "调息" },
-  disrupt: { id: "disrupt", name: "干扰", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "✣", text: "消耗 1 份孢粉。目标当前技能已累积的打断值增加 50%。", target: "opponent", requiresIntent: true, material: "sporePowder", effect: "disrupt", beforeEnemyActions: true, label: "干扰" },
+  disrupt: { id: "disrupt", name: "干扰", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "✣", text: "目标当前技能已累积的打断值增加 50%。", target: "opponent", requiresIntent: true, effect: "disrupt", beforeEnemyActions: true, label: "干扰" },
   seizeMoment: { id: "seizeMoment", name: "捕捉时机", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 0, icon: "◴", text: "目标当前行动剩余时刻大于 3 时，抽 2 张牌。", target: "opponent", requiresIntent: true, minIntentTime: 4, draw: 2, label: "迅捷" },
   painReflex: { id: "painReflex", name: "疼痛反射", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "ϟ", text: "自身受到 6 点伤害，抽 3 张牌。", effect: "painReflex", draw: 3, label: "反射" },
 

@@ -10,10 +10,19 @@ const equipmentSlots = ["leftHand", "rightHand", "body", "head", "accessory", "f
 const otherHand = { leftHand: "rightHand", rightHand: "leftHand" };
 const defaultDeck = expandDeckConfig(window.PLAYER_DECK_CONFIG, CARD_LIBRARY);
 const cycleSetupCard = ["timeSlice", "delay"].find((id) => CARD_LIBRARY[id]?.cost === 0 && CARD_LIBRARY[id].delay > 0);
+const battleItemIds = Object.keys(ITEM_LIBRARY).filter(id => ITEM_LIBRARY[id].battle);
+for (const id of battleItemIds) {
+  const label = document.createElement("label");
+  label.title = ITEM_LIBRARY[id].description;
+  const input = document.createElement("input");
+  Object.assign(input, { name: id, type: "number", min: 0, max: 99, required: true });
+  label.append(ITEM_LIBRARY[id].name, input);
+  fields.pain.parentElement.parentElement.append(label);
+}
 const defaultFields = {
   windup: 4, stance: "hostile", breakRemaining: 0, wounds: 0, worms: 0, ignition: 0,
   interruptDamage: 0, playerHp: playerMaxHp, tolerance: 0, pain: 0,
-  flammable: 1, sporePowder: 1, freshFlesh: 1,
+  ...Object.fromEntries(battleItemIds.map(id => [id, 1])),
 };
 const presets = {
   ambush: { fields: { stance: "neutral" }, hint: "攻击未敌对的目标，可看到偷袭追加的 10 点伤害。" },
@@ -33,9 +42,9 @@ const presets = {
   meditate: { fields: { pain: 6 }, hint: "以 6 点疼痛开场，可立即支付冥想的代价。" },
   bruteSurvival: { hand: ["heavy"], hint: "先打蛮力求生，再检查葬仪重斩的耗时和收势。" },
   adrenaline: { hand: ["endure", "thrust"], hint: "打出激发肾上腺后，查看其他牌的耗时变化，并观察自伤。" },
-  makeFire: { fields: { windup: 6 }, hand: ["quick"], hint: "背包有 1 份易燃物。可对敌人施加点燃，或对自身施放后接短促刺击。" },
+  makeFire: { fields: { windup: 6 }, hint: "对敌人施加点燃，观察其每时刻受到的伤害。" },
   regulateBreath: { fields: { tolerance: 9, pain: 6 }, hint: "打出后检查起始耐受和疼痛是否清除。" },
-  disrupt: { fields: { interruptDamage: 4 }, hint: "首招已有 4 点打断累积。消耗孢粉后，观察首招是否被打断。" },
+  disrupt: { fields: { interruptDamage: 4 }, hint: "首招已有 4 点打断累积。打出干扰后，观察首招是否被打断。" },
   seizeMoment: { fields: { windup: 5 }, hint: "首招还剩 5 时刻，可直接验证捕捉时机的抽牌条件。" },
   transferPain: { fields: { pain: 9 }, hint: "将 9 点疼痛转移给对手。" },
   reversePain: { fields: { pain: 9 }, hint: "打出后观察 9 点疼痛转化为耐受。" },
@@ -215,11 +224,7 @@ function readSetup() {
       openingDamage: enemy.group ? 0 : enemy.stats.maxHp - fields.enemyHp.valueAsNumber,
       encounter: { openingIntent: { skillId: skill.id, windup } },
       cardInstances: [...openingHand, ...(fields.loadDefaultDeck.checked ? defaultDeck : [])],
-      items: {
-        flammable: fields.flammable.valueAsNumber,
-        sporePowder: fields.sporePowder.valueAsNumber,
-        freshFlesh: fields.freshFlesh.valueAsNumber,
-      },
+      items: Object.fromEntries(battleItemIds.map(id => [id, fields[id].valueAsNumber])),
       cardTest: {
         handSize: openingHand.length || undefined,
         equipment: Object.fromEntries(equipmentSlots.map((slot) => [slot, fields[slot].value])),

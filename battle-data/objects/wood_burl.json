@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "woodBurl",
+  "kind": "object",
+  "displayName": "坚硬木瘤",
+  "maxHp": 16,
+  "hard": true,
+  "inspirationOnDestroy": true,
+  "dialogueId": "object_woodBurl"
+}

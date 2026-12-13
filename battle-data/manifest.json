@@ -20,8 +20,10 @@
   "objects": {
     "floatingSatchel": "objects/floating_satchel.json",
     "leeFissure": "objects/lee_fissure.json",
+    "rottingLeaves": "objects/rotting_leaves.json",
     "strandedCorpse": "objects/stranded_corpse.json",
     "thickFungus": "objects/thick_fungus.json",
-    "whiteFungus": "objects/white_fungus.json"
+    "whiteFungus": "objects/white_fungus.json",
+    "woodBurl": "objects/wood_burl.json"
   }
 }

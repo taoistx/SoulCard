@@ -51,6 +51,22 @@
       ]
     },
     {
+      "id": "fallenLeafField",
+      "name": "腐叶原野",
+      "units": [
+        {
+          "id": "woodBurl",
+          "combatantId": "woodBurl",
+          "position": { "x": -1.7, "z": -3.55 }
+        },
+        {
+          "id": "rottingLeaves",
+          "combatantId": "rottingLeaves",
+          "position": { "x": 1.65, "z": -4.15 }
+        }
+      ]
+    },
+    {
       "id": "mudflatsShore",
       "name": "泥滩 · 黑水岸",
       "units": [

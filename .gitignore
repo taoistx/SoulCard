@@ -15,6 +15,8 @@ assets/battle-units/*
 !assets/battle-units/white-fungus.webp
 !assets/battle-units/stranded-corpse.webp
 !assets/battle-units/floating-satchel.webp
+!assets/battle-units/wood-burl.webp
+!assets/battle-units/rotting-leaves.webp
 *.rar
 /ArtSketch
 /.npc-editor-settings.json
@@ -28,3 +30,4 @@ __pycache__/
 !/tests/corrosion-cards-flow.cjs
 !/tests/card-tester-flow.cjs
 !/tests/card-tester-flow.cjs
+!/tests/battle-consumables-flow.cjs

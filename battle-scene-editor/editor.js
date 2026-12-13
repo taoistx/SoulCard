@@ -176,10 +176,11 @@ function renderControls() {
       render();
     }, { choices: objectChoices().map((config) => [config.id, config.displayName]) });
     fields.append(make("small", `${object.maxHp} HP · 中立`));
-    const traits = [object.invulnerable && "无敌", object.explosionWeakness && "爆炸弱点", object.unstable && "不稳定"].filter(Boolean);
+    const traits = [object.hard && "强韧", object.invulnerable && "无敌", object.explosionWeakness && "爆炸弱点", object.unstable && "不稳定"].filter(Boolean);
     if (traits.length) fields.append(make("small", traits.join(" · ")));
     if (object.fireBurstDamage) fields.append(make("small", `取火触发全场 ${object.fireBurstDamage} 点爆炸伤害`));
     if (object.carveOnViolenceHit) fields.append(make("small", "受到暴力卡的非致命伤害时触发采集"));
+    if (object.inspirationOnDestroy) fields.append(make("small", "击破时获得灵感，可从三张卡牌中选一张"));
     const spawn = object.dailySpawn;
     if (spawn) fields.append(make("small", `第 ${spawn.fromDay} 天起每日生成 1 个${spawn.name}`));
   } else if (model) {

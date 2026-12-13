@@ -88,6 +88,7 @@ window.WORLD_MAP_BUNDLE = {
         "x": 404,
         "y": 426,
         "eventSetId": "flat",
+        "battleSceneId": "fallenLeafField",
         "description": "这是群山之间一片相对空旷的阔地，地上铺满层层枯败的有机质，踩上去，每一步都有种粘稠的质感。\n\n螺旋纹的岩石崎岖错落提示着上山的路，而在这旷地四周，时不时传来着陌生的响声。"
       },
       {

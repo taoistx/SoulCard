@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "rottingLeaves",
+  "kind": "object",
+  "displayName": "腐叶堆",
+  "maxHp": 1,
+  "invulnerable": true,
+  "fireWeakness": true,
+  "observe": true,
+  "observationChancePercent": 5,
+  "observationBonusPerMiss": 5,
+  "dialogueId": "object_rottingLeaves"
+}

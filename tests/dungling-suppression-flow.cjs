@@ -182,7 +182,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await dragTo(await center(esc));
     assert.deepEqual(await scene(), unchanged);
     await dragTo(await center(unit("lucy")));
-    assert.match(await unit("lucy").innerText(), /16\/16 HP/);
+    assert.match(await unit("lucy").innerText(), /11\/16 HP/);
     assert.equal((await scene()).node, firstParasiteTick + 1);
     await play("quick", "dungling");
     const held = await scene();
@@ -325,16 +325,16 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await page.click("#refillButton"); await idle();
     assert.equal((await scene()).node, 4);
     await dragTo(await center(page.locator(".player-marker")));
-    assert.deepEqual([(await scene()).node, (await scene()).playerHp], [6, 55 - 10 * Math.floor(5 / parasiteWindup)]);
+    assert.deepEqual([(await scene()).node, (await scene()).playerHp], [6, 50 - 10 * Math.floor(5 / parasiteWindup)]);
     const thirdParasiteTick = 1 + 3 * parasiteWindup;
     await ticks(thirdParasiteTick - 2 - (await scene()).node);
-    assert.equal((await scene()).playerHp, 35);
+    assert.equal((await scene()).playerHp, 30);
     await page.evaluate(() => { delete state.player.observation; renderAll(); });
     const quick = await ensureHand("quick");
     assert.match(await quick.getAttribute("aria-label"), /消耗 2/);
     assert.doesNotMatch(await quick.getAttribute("class"), /clash-ready/);
     await play("quick", "dungling");
-    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).next], [thirdParasiteTick, 25, "腐殖寄生"]);
+    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).next], [thirdParasiteTick, 20, "腐殖寄生"]);
     assert.deepEqual(await page.evaluate(() => ({
       spores: new Set([...activeBattle.addedSpores].map((card) => card.instanceId)).size,
       poise: state.enemy.poise,
@@ -387,7 +387,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     }
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await idle();
-    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).flesh], [4, 55, 0]);
+    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).flesh], [4, 50, 0]);
     console.log("PASS: same-tick pounce has no clash, touch drag heals the player");
 
     await fresh();

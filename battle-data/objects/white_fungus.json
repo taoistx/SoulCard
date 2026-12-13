@@ -6,7 +6,7 @@
   "maxHp": 2,
   "fireBurstDamage": 25,
   "dailyHarvest": {
-    "itemId": "whiteFuzzFungus",
+    "itemId": "flammable",
     "amount": 3,
     "destructionMax": 5
   },

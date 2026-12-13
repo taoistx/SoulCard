@@ -254,12 +254,14 @@ function createInitialWorld() {
     day: 1,
     hp: 60,
     maxHp: 60,
+    maxHpBonus: 0,
+    maxMana: 0,
     currentNodeId: WORLD_MAP.startNodeId,
     exploredNodes: new Set([WORLD_MAP.startNodeId]),
     startDescriptionSeen: false,
     flags: {},
     npcs: window.NpcModels.createStates(),
-    inventory: { rustySword: 1, freshFlesh: 1 },
+    inventory: {},
     equipment: Object.fromEntries(BODY_SLOTS.map(([slotId]) => [slotId, null])),
     sacrificed: {},
     deck,
@@ -416,7 +418,7 @@ function removeCard(cardId, amount = 1) {
 }
 
 function getMaxHp() {
-  return Object.keys(world.sacrificed).length === 0 ? 66 : 60;
+  return (Object.keys(world.sacrificed).length === 0 ? 66 : 60) + world.maxHpBonus;
 }
 
 function syncMaxHp() {
@@ -728,23 +730,30 @@ function showNodeDescription(node, eventOptions) {
 }
 
 function showNodeInspiration(continueArrival) {
+  showInspiration({
+    title: "灵感",
+    bodyText: "你到达了一个隐藏节点，受到了启发：选择一张卡牌加入牌组",
+  }, continueArrival);
+}
+
+function showInspiration(panel, onResolved, rewardsLeft = 1) {
   const catalog = window.BattleBridge.getCardCatalog();
   const pool = Object.values(catalog).filter((card) => card.type !== "status").map((card) => card.id);
   const choices = drawCardRewardChoices(pool);
-  const arrivalWorld = world;
+  const rewardWorld = world;
   let resolved = false;
   function resolve(cardId) {
-    if (resolved || world !== arrivalWorld) return;
+    if (resolved || world !== rewardWorld) return;
     resolved = true;
     if (cardId) addCard(cardId);
+    if (rewardsLeft > 1) return showInspiration(panel, onResolved, rewardsLeft - 1);
     closeWorldModal();
-    return continueArrival();
+    return onResolved?.();
   }
 
   showWorldModal({
+    ...panel,
     kicker: "",
-    title: "灵感",
-    bodyText: "你到达了一个隐藏节点，受到了启发：选择一张卡牌加入牌组",
     allowClose: false,
     options: [{ label: "跳过奖励", close: false, action: () => resolve() }],
   });
@@ -777,7 +786,11 @@ function equipmentLabel(slotId) {
 }
 
 function inventoryActionMarkup(itemId, item) {
-  if (item.usable) return `<button type="button" data-item-use="${itemId}" ${world.hp >= world.maxHp || world.hp <= 0 ? "disabled" : ""}>食用 · 恢复10 HP</button>`;
+  if (item.fatigueRelief) {
+    const available = world.deck.some(card => card.fatigue > 0);
+    return `<button type="button" data-item-use="${itemId}" ${available ? "" : "disabled"}>${available ? "选择卡牌" : "暂无透支"}</button>`;
+  }
+  if (item.usable) return `<button type="button" data-item-use="${itemId}" ${world.hp >= world.maxHp || world.hp <= 0 ? "disabled" : ""}>食用 · 恢复 ${item.heal} HP</button>`;
   if (item.slot === "hand") {
     return `<div class="inventory-actions">
       <button type="button" data-equip-item="${itemId}" data-equip-slot="leftHand" ${world.sacrificed.leftHand ? "disabled" : ""}>装左手</button>
@@ -801,6 +814,8 @@ function renderCharacterPanel() {
   elsWorld.humanSynergy.textContent = fullBody
     ? "Human Synergy 生效：完整身体令最大生命 +6、攻击 +1、格挡 +2；正常人仍愿意相信你。"
     : "Human Synergy 已失效。失去的身体槽位不能再装备物品，但献祭规则已经生效。";
+
+  if (world.maxMana) elsWorld.humanSynergy.textContent += ` 蓝量上限 ${world.maxMana}。`;
 
   elsWorld.bodySlots.innerHTML = BODY_SLOTS.map(([slotId, label, kind]) => {
     const sacrificed = Boolean(world.sacrificed[slotId]);
@@ -854,8 +869,32 @@ function renderCharacterPanel() {
 }
 
 function useItem(itemId) {
+  const item = ITEM_LIBRARY[itemId];
+  if (item?.fatigueRelief) {
+    if (!hasItem(itemId) || !world.deck.some(card => card.fatigue > 0)) return false;
+    const catalog = window.BattleBridge.getCardCatalog();
+    closeCharacterPanel();
+    showWorldModal({
+      kicker: item.name, title: "选择要恢复的卡牌", body: item.description,
+      showLeaveOption: false,
+      options: [
+        ...world.deck.flatMap((card, index) => card.fatigue > 0 ? [{
+          label: `${catalog[card.cardId].name} · 副本 ${index + 1}`,
+          hint: `透支 ${card.fatigue} → ${Math.max(0, card.fatigue - item.fatigueRelief)} 层`,
+          action: () => {
+            if (world.deck.includes(card) && card.fatigue > 0 && removeItem(itemId)) {
+              card.fatigue = Math.max(0, card.fatigue - item.fatigueRelief);
+            }
+            openCharacterPanel();
+          },
+        }] : []),
+        { label: "取消", hint: "返回背包", action: openCharacterPanel },
+      ],
+    });
+    return true;
+  }
   if (itemId !== "freshFlesh" || world.hp <= 0 || world.hp >= world.maxHp || !removeItem(itemId)) return false;
-  world.hp = Math.min(world.maxHp, world.hp + 10);
+  world.hp = Math.min(world.maxHp, world.hp + ITEM_LIBRARY[itemId].heal);
   renderWorld();
   return true;
 }
@@ -1149,13 +1188,22 @@ function showSacrificeMenu(npcId) {
   });
 }
 
+function restItemSummary() {
+  const { livingAmber, marrowCore } = world.inventory;
+  const gains = [];
+  if (livingAmber) gains.push(`生灵琥珀 ×${livingAmber}，生命上限 +${livingAmber}`);
+  if (marrowCore) gains.push(`髓核 ×${marrowCore}，蓝量上限 +${marrowCore}`);
+  return gains.join("。");
+}
+
 function showLongRestPrompt() {
   if (world.hp <= 0 || getFlag("becameDung")) return;
   if (isWorldShopOpen() || !isWorldActive()) return;
+  const gains = world.day < 5 ? restItemSummary() : "";
   showWorldModal({
     kicker: "固有操作 · 长休",
     title: "就地长休",
-    body: `当前 ${world.hp}/${world.maxHp} HP，体力 ${world.stamina}/${world.maxStamina}，第 ${world.day} 天。\n长休会完全恢复生命、体力并清空卡牌透支，然后经过一天。移动和对话不会推进天数。`,
+    body: `当前 ${world.hp}/${world.maxHp} HP，体力 ${world.stamina}/${world.maxStamina}，第 ${world.day} 天。\n长休会完全恢复生命、体力并清空卡牌透支，然后经过一天。移动和对话不会推进天数。${gains ? `\n将自动消耗${gains}。` : ""}`,
     options: [{
       label: world.day < 5 ? "长休到次日" : "闭眼，让第五天结束",
       hint: world.day < 5 ? "HP / 体力完全恢复 · 天数 +1" : "你将化为粪怪",
@@ -1172,6 +1220,11 @@ function longRest() {
     showWorldDialogue("ending_dung");
     return;
   }
+  const gains = restItemSummary();
+  const { livingAmber = 0, marrowCore = 0 } = world.inventory;
+  if (livingAmber && removeItem("livingAmber", livingAmber)) world.maxHpBonus += livingAmber;
+  if (marrowCore && removeItem("marrowCore", marrowCore)) world.maxMana += marrowCore;
+  syncMaxHp();
   world.day++;
   world.hp = world.maxHp;
   world.stamina = world.maxStamina;
@@ -1182,7 +1235,7 @@ function longRest() {
   showWorldModal({
     kicker: "时间推进",
     title: `第 ${world.day} 天`,
-    body: `伤口完全闭合，体力恢复到 ${world.maxStamina} 点，卡牌透支清空。艾迪换了货，幸存者离极限更近了一天。世界中的死人和已经搜过的地方仍保持原样。`,
+    body: `伤口完全闭合，体力恢复到 ${world.maxStamina} 点，卡牌透支清空。艾迪换了货，幸存者离极限更近了一天。世界中的死人和已经搜过的地方仍保持原样。${gains ? `\n已消耗${gains}。` : ""}`,
   });
 }
 
@@ -1391,7 +1444,9 @@ function checkpointWorldScene(session, result) {
       const progress = session.saved[actor.id];
       const destroyed = progress.hp > 0 && actor.hp === 0;
       progress.hp = actor.hp;
-      const collectNotice = (panel) => notices.push({ panel, actorId: actor.id });
+      const collectNotice = (panel) => notices.push({
+        panel, actorId: actor.id, inspiration: destroyed && object.inspirationOnDestroy,
+      });
       if (destroyed && result.ignitedObjectId === actor.id) {
         showSceneObjectDialogue(session, unit, "ignited", "", collectNotice);
       } else if (destroyed) {
@@ -1401,7 +1456,14 @@ function checkpointWorldScene(session, result) {
       } else if (result.carvedObjectId === actor.id && actor.hp > 0) {
         showSceneObjectDialogue(session, unit, "carved", "", collectNotice);
       } else if (result.observedObjectId === actor.id && actor.hp > 0) {
-        showSceneObjectDialogue(session, unit, "observed", "", collectNotice);
+        let found = true;
+        if (object.observationChancePercent !== undefined) {
+          const misses = progress.observationMisses ?? 0;
+          const chance = Math.min(100, object.observationChancePercent + misses * (object.observationBonusPerMiss ?? 0));
+          found = Math.random() < chance / 100;
+          progress.observationMisses = found ? 0 : misses + 1;
+        }
+        showSceneObjectDialogue(session, unit, found ? "observed" : "observationMissed", "", collectNotice);
       }
       continue;
     }
@@ -1421,12 +1483,15 @@ function checkpointWorldScene(session, result) {
     const primary = notices.find((notice) => notice.actorId === result.ignitedObjectId) || notices[0];
     const panels = [primary, ...notices.filter((notice) => notice !== primary)].map(({ panel }) => panel);
     session.actorId = primary.actorId;
-    showWorldModal({
+    const modal = {
       ...primary.panel,
       bodyText: panels.map((panel) => panel.bodyText).join("\n\n"),
       allowClose: panels.every((panel) => panel.allowClose),
       options: panels.flatMap((panel) => panel.options),
-    });
+    };
+    const inspirations = notices.filter((notice) => notice.inspiration).length;
+    if (inspirations) showInspiration(modal, undefined, inspirations);
+    else showWorldModal(modal);
   }
   renderWorld();
 }
@@ -1562,6 +1627,7 @@ window.WorldGame = Object.freeze({
     eventStates: structuredClone(world.eventStates),
     hp: world.hp,
     maxHp: world.maxHp,
+    maxMana: world.maxMana,
     flags: worldFlagsSnapshot(),
     npcs: Object.fromEntries(Object.values(world.npcs).map((npc) => [npc.id, npcStateSnapshot(npc)])),
     inventory: { ...world.inventory },

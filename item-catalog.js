@@ -1,7 +1,17 @@
 "use strict";
 
 const ITEM_LIBRARY = {
-  freshFlesh: { name: "新鲜血肉", description: "食用恢复10 HP，不改变五日期限；也可交易、供食或直接用作诱饵，每次消耗一份。", usable: true, stackable: true },
+  freshFlesh: { name: "新鲜血肉", description: "食用恢复 5 点生命，也可投放到地面引诱腐殖者，或与艾迪交易。", heal: 5, battle: { icon: "🥩", target: "flesh" }, usable: true, stackable: true },
+  alkaliSalt: { name: "碱盐", description: "有腐蚀性的粉末。目标腐蚀 10 刻，伤害无视韧性，直接累积打断值。", stackable: true, battle: { icon: "🧂", target: "enemy", status: "腐蚀" } },
+  rotBalm: { name: "腐蜜膏", description: "散发油脂香气的黑色膏体。清除自身全部疼痛。", stackable: true, battle: { icon: "🍯", target: "self" } },
+  venomClaw: { name: "毒鳌", description: "使目标中毒 10 刻。期间每次拼刀，无论胜负，目标都降低 1 点韧性。", stackable: true, battle: { icon: "🦂", target: "enemy", status: "中毒" } },
+  divineMolt: { name: "神蜕", description: "目标下一次失衡延长 3 刻，生效后消失。", stackable: true, battle: { icon: "🪶", target: "enemy" } },
+  clarityDew: { name: "回神露", description: "选择一张有透支的卡牌，清除最多 2 层透支。仅对选中的副本生效。", stackable: true, fatigueRelief: 2, battle: { icon: "💧", target: "card" } },
+  livingAmber: { name: "生灵琥珀", description: "蕴含着生命能量。长休至次日时自动消耗全部，每份使生命上限提高 1 点。增益在当前存档内跨天累积，新存档从零开始。", stackable: true },
+  marrowCore: { name: "髓核", description: "蕴含着神秘气息。长休至次日时自动消耗全部，每份使蓝量上限提高 1 点。增益在当前存档内跨天累积，新存档从零开始。", stackable: true },
+  marrowFluid: { name: "髓液", description: "恢复蓝量。蓝量系统尚未开放，暂不可使用。", stackable: true },
+  worm: { name: "蠕虫", description: "使目标获得 1 层蠕虫寄生，从下一刻开始结算。", stackable: true, battle: { icon: "🪱", target: "enemy" } },
+  erosionDust: { name: "风蚀粉", description: "使附着物表面变得脆弱。目标脆弱 10 刻，期间每次获得伤口时额外获得 1 层。", stackable: true, battle: { icon: "🌪️", target: "enemy", status: "脆弱" } },
   rottenFlesh: { name: "腐败血肉", description: "已经腐败或菌化的尸体部分，不能安全食用。不能交易给艾迪，也不能作为新鲜血肉诱饵。", stackable: true },
   oldKey: { name: "老旧钥匙", description: "粪锈遮住了齿纹，也许能打开山道的锁。", keyItem: true },
   mistWrapMaterial: { name: "韧膜", description: "用于包扎、试制防护或保护作业位，每次消耗一份。", stackable: true },
@@ -19,8 +29,8 @@ const ITEM_LIBRARY = {
   warHammer: { name: "战锤", description: "双手武器。笨重 1（卡牌耗时 +1）。暴力卡伤害 +5，所有拼刀视为成功。", slot: "bothHands", modifiers: { cumbersome: 1, attackBonus: 5, alwaysWinClash: true } },
   executionerAxe: { name: "处刑者之斧", description: "双手武器。暴力卡伤害 +2，对失衡目标的暴力卡伤害翻倍。", slot: "bothHands", modifiers: { attackBonus: 2, doubleBrokenDamage: true } },
   katana: { name: "武士刀", description: "双手武器。暴力卡伤害 +2，带收势的暴力卡伤害再提高 25%。", slot: "bothHands", modifiers: { attackBonus: 2, recoveryDamageBonus: 0.25 } },
-  flammable: { name: "易燃物", description: "打出「取火」时消耗 1 份。", stackable: true },
-  sporePowder: { name: "孢粉", description: "打出「干扰」时消耗 1 份。", stackable: true },
+  flammable: { name: "硝粉", description: "白色菌株绒毛磨成的易燃粉末。对自己使用后，暴力卡额外造成 2 点火焰伤害，持续 10 刻。", battle: { icon: "🔥", target: "self", status: "硝粉附火" }, stackable: true },
+  sporePowder: { name: "孢粉", description: "自身获得神经麻木，持续 10 刻。耐受吸收的伤害只有 50% 转化为疼痛。重复使用刷新时长，与「缓冲」的疼痛转化率相乘。", battle: { icon: "🍄", target: "self", status: "神经麻木", painRates: { numbness: 0.5 } }, stackable: true },
   whiteFuzzFungus: { name: "白绒菌", description: "从白色条株采下的菌皮，表面覆着细碎的白绒。", stackable: true },
   greatSword: { name: "排污双手剑", description: "占据双手；攻击耗时 +1，拼刀伤害翻倍。", slot: "bothHands", modifiers: { attackCost: 1, doubleClashDamage: true } },
   shield: { name: "井盖盾", description: "单手盾。补卡 CD +1。进入战斗和补卡后生成 1 张「格挡」。", slot: "hand", modifiers: { refillCooldown: 1, shieldGuards: 1 } },
@@ -28,8 +38,8 @@ const ITEM_LIBRARY = {
   gi: { name: "污白道服", description: "补卡时保留手牌，只补到 5 张。", slot: "body", modifiers: { preserveHandOnRefill: true } },
   clothArmor: { name: "布甲", description: "每次获得耐受时，额外获得 2 点。", slot: "body", modifiers: { toleranceBonus: 2 } },
   leatherArmor: { name: "皮夹", description: "每次获得耐受时，额外获得 4 点。", slot: "body", modifiers: { toleranceBonus: 4 } },
-  ironArmor: { name: "铁甲", description: "迟缓（补卡 CD +2）。获得耐受时额外获得 8 点，受耐受保护时仅将伤害的 50% 累积为疼痛。", slot: "body", modifiers: { sluggish: 2, toleranceBonus: 8, halfPain: true } },
-  asceticRobe: { name: "苦修者之衣", description: "补牌时保留疼痛。", slot: "body", modifiers: { retainPainOnRefill: true } },
+  ironArmor: { name: "铁甲", description: "迟缓（补卡 CD +2）。获得耐受时额外获得 8 点。「缓冲」使耐受吸收的伤害只有 75% 转化为疼痛。与「神经麻木」叠加时为 37.5%。", slot: "body", modifiers: { sluggish: 2, toleranceBonus: 8, painRates: { buffering: 0.75 } } },
+  asceticRobe: { name: "苦修者之衣", description: "补牌时保留疼痛。「缓冲」使耐受吸收的伤害只有 50% 转化为疼痛。与「神经麻木」叠加时为 25%。", slot: "body", modifiers: { retainPainOnRefill: true, painRates: { buffering: 0.5 } } },
   simpleHelmet: { name: "简易头盔", description: "补卡后获得 3 层护甲。", slot: "head", modifiers: { refillArmor: 3 } },
   protectiveSuit: { name: "防护服", description: "进入战斗时获得 2 层防护。每层可抵消一次敌方施加的负面状态。", slot: "body", modifiers: { openingProtection: 2 } },
   mantisRobe: { name: "螳流剑道服", description: "收势期间免疫敌方施加的所有负面状态。", slot: "body", modifiers: { recoveryImmunity: true } },
@@ -55,7 +65,8 @@ function getEquipmentCombatModifiers(equipment = {}) {
     const item = ITEM_LIBRARY[itemId];
     if (slot === "rightHand" && item?.slot === "bothHands") continue;
     for (const [key, value] of Object.entries(item?.modifiers || {})) {
-      if (typeof value === "number") modifiers[key] = (modifiers[key] || 0) + value;
+      if (key === "painRates") Object.assign(modifiers.painRates ||= {}, value);
+      else if (typeof value === "number") modifiers[key] = (modifiers[key] || 0) + value;
       else if (value) modifiers[key] = true;
     }
   }

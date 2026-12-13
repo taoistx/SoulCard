@@ -111,8 +111,15 @@
     requireNonEmptyString(config.displayName, `${id}.displayName`);
     requireNonEmptyString(config.dialogueId, `${id}.dialogueId`);
     requireInteger(config.maxHp, `${id}.maxHp`, 1);
-    for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe", "unstable", "carveOnViolenceHit"]) {
+    for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe", "unstable", "carveOnViolenceHit", "inspirationOnDestroy"]) {
       if (config[field] !== undefined && typeof config[field] !== "boolean") fail(`${id}.${field} 必须是布尔值`);
+    }
+    for (const field of ["observationChancePercent", "observationBonusPerMiss"]) {
+      if (config[field] === undefined) continue;
+      requireInteger(config[field], `${id}.${field}`, 0);
+      if (!config.observe || config.observationChancePercent === undefined || config[field] > 100) {
+        fail(`${id}.${field} 需要启用观察并配置基础概率，数值范围为 0 到 100`);
+      }
     }
     if (config.fireBurstDamage !== undefined) requireInteger(config.fireBurstDamage, `${id}.fireBurstDamage`, 1);
     const harvest = config.dailyHarvest;

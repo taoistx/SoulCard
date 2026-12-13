@@ -62,7 +62,8 @@
 .battle-deck-dialog > header { display: flex; flex: none; align-items: start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
 .battle-deck-dialog h2 { margin: 0 0 8px; font-size: 28px; font-weight: 400; letter-spacing: .12em; }
 .battle-deck-dialog header p { margin: 0; color: #a6a09b; font: 12px/1.6 sans-serif; }
-.battle-deck-dialog header button { flex: none; padding: 8px 12px; color: #d9d0c4; border: 1px solid #635548; background: #191619; cursor: pointer; }
+.battle-deck-dialog .deck-item-use { width: 100%; margin-top: 6px; }
+.battle-deck-dialog header button, .battle-deck-dialog .deck-item-use { flex: none; padding: 8px 12px; color: #d9d0c4; border: 1px solid #635548; background: #191619; cursor: pointer; }
 .battle-deck-dialog header small { margin-left: 8px; color: #99918a; }
 .battle-deck-dialog button:focus-visible { outline: 2px solid #d4b577; outline-offset: 3px; }
 .battle-deck-cards { display: grid; min-height: 0; overflow-y: auto; grid-template-columns: repeat(auto-fill,minmax(170px,1fr)); gap: 16px; padding: 4px; align-items: start; }
@@ -354,6 +355,14 @@
   flex: 0 0 var(--hand-card-width); min-width: 0; isolation: isolate;
 }
 .battle-hand .card + .card { margin-inline-start: calc(var(--hand-step) - var(--hand-card-width)); }
+.battle-hand .hand:has(.dealing) { overflow: visible; z-index: 6; }
+.battle-hand .card:is(.dealing,.discard-flight) {
+  transform-origin: center; transition: none; pointer-events: none; z-index: 6;
+}
+.battle-hand .card.discard-flight {
+  position: absolute; margin: 0; border-color: #d77b5a;
+  box-shadow: inset 0 0 0 3px #301812,0 5px 16px #0009,0 0 14px #b4442e70;
+}
 .card.battle-card-face::before,.card.drag-ghost::before { display: none; }
 .card.battle-card-face::after,.card.drag-ghost::after { inset: 4px; border-color: #b5915a5c; border-radius: 4px; }
 .battle-hand .card:not(.drag-source):is(:hover,:focus-visible) { transform: translateY(calc(-1 * var(--hand-lift))); z-index: 4; }
@@ -427,7 +436,7 @@
 .battle-items { position: relative; }
 .battle-item-menu {
   position: absolute; right: 0; bottom: calc(100% + 6px); display: flex; gap: 6px;
-  max-width: 85vw; padding: 6px; border: 1px solid var(--rim); background: #1b110e; z-index: 4;
+  width: max-content; max-width: min(85vw, 390px); flex-wrap: wrap; padding: 6px; border: 1px solid var(--rim); background: #1b110e; z-index: 4;
 }
 .battle-item-menu .battle-item { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 6px; touch-action: none; }
 .battle-item-icon { grid-row: span 2; font-size: 25px; line-height: 1; }
@@ -462,6 +471,7 @@
   100% { opacity: 0; transform: translate(-50%, -50%) scale(.9); }
 }
 .deck-counts { color: #c7a77e; font-size: 11px; text-align: center; }
+.deck-counts b { display: inline-block; }
 .battle-commands .refill-ready { animation: refill-ready .7s ease; }
 .game.three-stage-active .grain { opacity: .025; }
 @media (max-width: 950px) {

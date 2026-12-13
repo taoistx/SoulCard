@@ -78,17 +78,17 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     await page.click("#battleFlesh");
     await page.locator(".player-marker").click();
     await idle();
-    assert.deepEqual(await page.evaluate(() => [state.node, state.player.hp, activeBattle.items.freshFlesh]), [0, 45, 0]);
+    assert.deepEqual(await page.evaluate(() => [state.node, state.player.hp, activeBattle.items.freshFlesh]), [0, 40, 0]);
 
     await page.evaluate(() => { state.player.pain = 4; });
     assert.match(await refill.getAttribute("aria-label"), /消耗 0 刻.*CD 1/);
     await refill.click();
     await idle();
-    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: stackedTolerance, pain: 0, protection: 0, guards: 0, hand: 5 });
+    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 40, tolerance: stackedTolerance, pain: 0, protection: 0, guards: 0, hand: 5 });
     await page.evaluate(() => { world.equipment.head = "beakMask"; });
     await refill.click();
     await idle();
-    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: stackedTolerance, pain: 0, protection: 0, guards: 0, hand: 5 });
+    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 40, tolerance: stackedTolerance, pain: 0, protection: 0, guards: 0, hand: 5 });
 
     await page.evaluate(() => {
       world.equipment.body = "protectiveSuit";
@@ -107,7 +107,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     await play("counterCut", "dungling");
     assert.deepEqual(await page.evaluate((hp) => [state.node, hp - state.enemy.hp, state.enemy.intents[0].countdown,
       state.discard.find((card) => card.cardId === "counterCut").fatigue], beforeHit.hp), [0, beforeHit.damage, 3, 1]);
-    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 45, tolerance: stackedTolerance, pain: 0, protection: 2, guards: 1, hand: 7 });
+    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 40, tolerance: stackedTolerance, pain: 0, protection: 2, guards: 1, hand: 7 });
     assert.equal(await currentLabel.innerText(), "当前");
     assert.equal(await page.locator("#timeline.timeline-static").count(), 0);
     const originalCountdown = await page.evaluate(() => {
