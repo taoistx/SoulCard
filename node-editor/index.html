@@ -36,7 +36,7 @@
           </section>
           <section>
             <p class="panel-kicker">图例</p>
-            <p class="help"><i class="entry-dot"></i> 已选择节点<br />左下角为 (0,0)，X 向右、Y 向上。从父节点右侧端口拖到子节点即可建立有向连线，箭头指向子节点；双击连线可断开。选中节点后可用 Ctrl+C / Ctrl+V 复制粘贴，按 Delete 删除；复制不会包含连线。父节点探索后揭示子节点；任意已揭示节点均可到达。<br />用启动批处理打开时，保存会直接覆盖根目录 world-map.js。</p>
+            <p class="help"><i class="entry-dot"></i> 已选择节点<br />左下角为 (0,0)，X 向右、Y 向上。从父节点右侧端口拖到子节点建立有向连线。单击连线设置揭示 Flag，双击断开。选中节点后可用 Ctrl+C / Ctrl+V 复制粘贴，按 Delete 删除。复制不含连线。任一路径满足揭示条件即可到达子节点。<br />用启动批处理打开时，保存会直接覆盖根目录 world-map.js。</p>
           </section>
         </aside>
 
@@ -59,10 +59,11 @@
 
     <script src="../world-events.js"></script>
     <script src="../world-map.js"></script>
+    <script src="../world-map-migration.js"></script>
     <script src="../item-catalog.js"></script>
     <script src="../npc-dialogues.js?v=dialogue-commands-1"></script>
     <script src="../battle-scene-data.js"></script>
     <script src="../editor-auto-id.js"></script>
-    <script src="editor.js"></script>
+    <script src="editor.js?v=edge-reveal-1"></script>
   </body>
 </html>

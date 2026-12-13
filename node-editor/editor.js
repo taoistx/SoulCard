@@ -58,6 +58,7 @@ function normalizeBundle(source) {
     node.label ||= node.id;
     node.eventSetId ||= Object.keys(eventSets)[0] || "";
   });
+  migrateNodeRevealFlags(next.map);
   next.map.startNodeId ||= next.map.nodes[0].id;
   delete next.map.viewBox;
   delete next.map.initialRevealed;
@@ -143,7 +144,7 @@ function makeSelect(label, value, choices, onChange, options = {}) {
 
 function jsonConditionEditor(value, onChange) {
   const card = h("div", "card");
-  card.appendChild(h("p", "subtle", "留空表示始终可通行。条件格式与 NPC 对话条件一致。"));
+  card.appendChild(h("p", "subtle", "只控制已揭示连线的激活状态，不限制节点揭示或移动。条件格式与 NPC 对话一致。"));
   const textarea = document.createElement("textarea");
   textarea.rows = 7;
   textarea.placeholder = '{ "mode": "all", "clauses": [] }';
@@ -209,7 +210,7 @@ function renderEdges() {
     const start = { x: a.x + ux * 20, y: a.y + uy * 20 };
     const end = { x: b.x - ux * 25, y: b.y - uy * 25 };
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("class", `graph-edge${selectedEdgeIndex === index ? " selected" : ""}${edge.activeWhen ? " locked" : ""}`);
+    line.setAttribute("class", `graph-edge${selectedEdgeIndex === index ? " selected" : ""}${edge.activeWhen || edge.revealFlag ? " locked" : ""}`);
     line.setAttribute("x1", start.x); line.setAttribute("y1", start.y); line.setAttribute("x2", end.x); line.setAttribute("y2", end.y);
     line.setAttribute("marker-end", "url(#edgeArrow)");
     const hit = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -401,7 +402,7 @@ function renderNodeList() {
     button.type = "button";
     const scene = battleScenes.find(({ id }) => id === node.battleSceneId);
     const entry = node.battleSceneId ? `场景 · ${scene?.name || node.battleSceneId}` : eventSets[node.eventSetId]?.name || node.eventSetId || "未绑定";
-    button.append(h("span", "", node.label), h("small", "", `${node.fog ? "迷雾 · " : ""}${node.revealFlag ? "隐藏 · " : ""}${entry}`));
+    button.append(h("span", "", node.label), h("small", "", `${node.fog ? "迷雾 · " : ""}${entry}`));
     button.addEventListener("click", () => { selectedNodeId = node.id; selectedEdgeIndex = null; renderAll(); });
     els.nodeList.appendChild(button);
   });
@@ -412,7 +413,7 @@ function renderMapInspector() {
   els.inspector.appendChild(h("h3", "", map.meta.title || "未命名地图"));
   const fields = h("div", "field-grid");
   fields.append(makeInput("眉题", map.meta.eyebrow || "", (value) => mutate(() => { map.meta.eyebrow = value; })), makeInput("标题", map.meta.title || "", (value) => mutate(() => { map.meta.title = value; })));
-  fields.appendChild(makeSelect("起点", map.startNodeId, map.nodes.map((node) => [node.id, `${node.label} · ${node.id}`]), (value) => mutate(() => { map.startNodeId = value; const start = map.nodes.find((node) => node.id === value); if (start) delete start.revealFlag; }), { wide: true }));
+  fields.appendChild(makeSelect("起点", map.startNodeId, map.nodes.map((node) => [node.id, `${node.label} · ${node.id}`]), (value) => mutate(() => { map.startNodeId = value; }), { wide: true }));
   els.inspector.appendChild(fields);
   els.inspector.appendChild(h("p", "subtle", "地图没有固定宽高。画布会按最大节点坐标自动向右、向上扩展。"));
 }
@@ -462,13 +463,6 @@ function renderNodeInspector() {
   fields.append(makeInput("X（向右）", node.x, (value) => mutate(() => { node.x = Math.max(0, value || 0); }), { type: "number" }), makeInput("Y（向上）", node.y, (value) => mutate(() => { node.y = Math.max(0, value || 0); }), { type: "number" }));
   fields.appendChild(makeInput("描述", node.description || "", (value) => mutate(() => { if (value) node.description = value; else delete node.description; }), { multiline: true, rows: 3, wide: true }));
   els.inspector.appendChild(fields);
-  const hiddenCard = h("div", "card");
-  const hiddenLabel = h("label", "toggle-row");
-  const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.checked = Boolean(node.revealFlag); checkbox.disabled = node.id === map.startNodeId;
-  checkbox.addEventListener("change", () => mutate(() => { if (checkbox.checked) node.revealFlag = "storyFlag"; else delete node.revealFlag; }));
-  hiddenLabel.append(checkbox, document.createTextNode("隐藏节点：必须由 Flag 与已探索父节点共同揭示")); hiddenCard.appendChild(hiddenLabel);
-  if (node.revealFlag) hiddenCard.appendChild(makeInput("揭示 Flag", node.revealFlag, (value) => mutate(() => { node.revealFlag = value; }), { wide: true }));
-  els.inspector.appendChild(hiddenCard);
   const fogCard = h("div", "card");
   const fogLabel = h("label", "toggle-row");
   const fogCheckbox = document.createElement("input"); fogCheckbox.type = "checkbox"; fogCheckbox.checked = node.fog === true;
@@ -481,7 +475,8 @@ function renderNodeInspector() {
     if (edge.from !== node.id) return;
     const target = map.nodes.find((item) => item.id === edge.to);
     const button = h("button", `option-summary${selectedEdgeIndex === index ? " active" : ""}`);
-    button.type = "button"; button.append(h("span", "", target?.label || edge.to), h("small", "", edge.activeWhen ? "条件通路" : "通路"));
+    const summary = edge.revealFlag ? `揭示 Flag · ${edge.revealFlag}` : edge.activeWhen ? "条件通路" : "通路";
+    button.type = "button"; button.append(h("span", "", target?.label || edge.to), h("small", "", summary));
     button.addEventListener("click", () => { selectedEdgeIndex = index; renderAll(); }); els.inspector.appendChild(button);
   });
 }
@@ -494,6 +489,11 @@ function renderEdgeInspector() {
   const choices = map.nodes.map((node) => [node.id, `${node.label} · ${node.id}`]);
   const fields = h("div", "field-grid");
   fields.append(makeSelect("父节点", edge.from, choices, (value) => mutate(() => { edge.from = value; selectedNodeId = value; })), makeSelect("子节点", edge.to, choices, (value) => mutate(() => { edge.to = value; })));
+  fields.appendChild(makeInput("揭示 Flag", edge.revealFlag || "", (value) => mutate(() => {
+    if (value.trim()) edge.revealFlag = value.trim();
+    else delete edge.revealFlag;
+  }), { wide: true }));
+  fields.appendChild(h("p", "wide subtle", "留空时，探索父节点即可揭示子节点。填写后还需满足该 Flag，仅影响这条连线。"));
   fields.appendChild(makeInput("备注", edge.note || "", (value) => mutate(() => { if (value) edge.note = value; else delete edge.note; }), { wide: true }));
   els.inspector.appendChild(fields);
   els.inspector.appendChild(h("h4", "", "通行条件 activeWhen"));
@@ -541,6 +541,7 @@ function copySelectedNode() {
 function pasteCopiedNode() {
   if (!nodeClipboard) return showFeedback("还没有复制节点", true);
   const source = clone(nodeClipboard);
+  delete source.revealFlag;
   const id = uniqueId(`${source.id}Copy`);
   let offset = 40;
   while (map.nodes.some((node) => node.x === source.x + offset && node.y === source.y + offset)) offset += 40;
@@ -582,15 +583,14 @@ function validationResult() {
     if (!Number.isFinite(node.x) || node.x < 0 || !Number.isFinite(node.y) || node.y < 0) errors.push(`节点 ${node.id} 坐标必须为非负数`);
     if (!eventSets[node.eventSetId]) errors.push(`节点 ${node.id} 引用了未知事件集：${node.eventSetId || "(空)"}`);
     if (node.battleSceneId && !battleScenes.some(({ id }) => id === node.battleSceneId)) errors.push(battleSceneLoadError || `节点 ${node.id} 引用了未知战斗场景：${node.battleSceneId}`);
-    if (node.revealFlag !== undefined && !String(node.revealFlag).trim()) errors.push(`节点 ${node.id} 的揭示 Flag 为空`);
     if (node.fog !== undefined && typeof node.fog !== "boolean") errors.push(`节点 ${node.id} 的迷雾属性 fog 必须是布尔值`);
     if (node.id !== map.startNodeId && !map.edges.some((edge) => edge.to === node.id)) warnings.push(`节点 ${node.id} 没有父节点，运行时不可见`);
   });
   if (!ids.has(map.startNodeId)) errors.push("起点必须指向现有节点");
-  if (map.nodes.find((node) => node.id === map.startNodeId)?.revealFlag) errors.push("起点不能是隐藏节点");
   map.edges.forEach((edge, index) => {
     if (!ids.has(edge.from) || !ids.has(edge.to)) errors.push(`连线 ${index + 1} 指向未知节点`);
     if (edge.from === edge.to) errors.push(`连线 ${index + 1} 不能连接自身`);
+    if (edge.revealFlag !== undefined && (typeof edge.revealFlag !== "string" || !edge.revealFlag.trim())) errors.push(`连线 ${edge.from} → ${edge.to} 的揭示 Flag 无效`);
     if (map.edges.some((other, otherIndex) => otherIndex < index && other.from === edge.from && other.to === edge.to)) errors.push(`重复连线：${edge.from} → ${edge.to}`);
     validateCondition(edge.activeWhen, `edges[${index}].activeWhen`, errors);
   });
@@ -638,7 +638,13 @@ function initialize() {
     const saved = sessionStorage.getItem("node-editor-v3-draft");
     let source = window.WORLD_MAP_BUNDLE;
     if (saved) { try { const parsed = JSON.parse(saved); if (parsed?.schemaVersion === 3) source = parsed; } catch {} }
-    bundle = normalizeBundle(source); map = bundle.map; selectedNodeId = map.startNodeId; resetHistory(); renderAll(); els.app.classList.remove("is-loading");
+    bundle = normalizeBundle(source); map = bundle.map; selectedNodeId = map.startNodeId; resetHistory();
+    if (window.WORLD_MAP_BUNDLE?.map?.nodes?.some(node => node.revealFlag !== undefined)) {
+      cleanSnapshot = "";
+      updateHistoryUi();
+      showFeedback("揭示 Flag 已迁移到连线，保存后写入 world-map.js");
+    }
+    renderAll(); els.app.classList.remove("is-loading");
     requestAnimationFrame(() => { els.graph.scrollLeft = 0; els.graph.scrollTop = els.graph.scrollHeight; });
   } catch (error) { els.dirty.textContent = "载入失败"; showFeedback(error.message, true); console.error(error); }
 }

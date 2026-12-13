@@ -40,6 +40,33 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await fogToggle.uncheck();
     assert.equal(await page.evaluate(() => currentNode().fog), undefined);
     console.log("PASS editor: toggle, undo/redo, copy, draft reload and export preserve fog; default is off");
+    assert.equal(await page.getByLabel("揭示 Flag").count(), 0);
+    await page.locator("#inspector .option-summary").first().click();
+    const flag = page.getByLabel("揭示 Flag", { exact: true });
+    await flag.fill(" testGate ");
+    await flag.blur();
+    await page.click("#undoButton");
+    assert.equal(await flag.inputValue(), "");
+    await page.click("#redoButton");
+    assert.equal(await flag.inputValue(), "testGate");
+    await page.click("#exportButton");
+    await page.waitForFunction(() => document.querySelector("#feedback").textContent.includes("已保存"));
+    vm.runInContext(exported, context);
+    const edited = context.window.WORLD_MAP_BUNDLE.map;
+    assert.equal(edited.nodes.some(node => "revealFlag" in node), false);
+    assert.equal(edited.edges.find(edge => edge.from === edited.startNodeId).revealFlag, "testGate");
+    await page.locator("#inspector .option-summary").first().click();
+    await flag.fill("");
+    await flag.blur();
+    assert.equal(await page.evaluate(() => "revealFlag" in currentEdge()), false);
+    assert.deepEqual(await page.evaluate(() => {
+      const legacy = normalizeBundle({ map: {
+        nodes: [{ id: "C", revealFlag: "legacy" }],
+        edges: [{ from: "A", to: "C" }, { from: "B", to: "C" }, { from: "C", to: "D" }],
+      } }).map;
+      return ["revealFlag" in legacy.nodes[0], ...legacy.edges.map(edge => edge.revealFlag || null)];
+    }), [false, "legacy", "legacy", null]);
+    console.log("PASS editor: per-edge Flag, undo/redo, export, clearing and legacy draft migration");
 
     // Inject a small directed graph through the actual map script loader; no disk writes.
     await page.route(/\/world-map\.js(?:\?|$)/, async (route) => {
@@ -49,10 +76,12 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
         const eventSetId = map.nodes[0].eventSetId;
         const ids = ["start", "parent", "parent2", "mist", "mist2", "child", "grandchild", "sibling", "gated", "unrevealedParent"];
         map.nodes = ids.map((id, i) => ({ id, label: id, icon: "?", x: 80 + (i % 5) * 150, y: 80 + Math.floor(i / 5) * 160, eventSetId,
-          ...(["mist", "mist2"].includes(id) ? { fog: true } : {}), ...(id === "gated" ? { revealFlag: "fogGate" } : {}) })).concat(map.nodes.filter(node => !ids.includes(node.id)));
+          ...(["mist", "mist2"].includes(id) ? { fog: true } : {}) })).concat(map.nodes.filter(node => !ids.includes(node.id)));
         map.startNodeId = "start";
         map.edges = [["start","parent"], ["start","parent2"], ["parent","mist"], ["parent2","mist"], ["parent","sibling"], ["mist","mist2"], ["mist","child"], ["mist2","grandchild"], ["mist","gated"], ["unrevealedParent","mist"]].map(([from,to]) => ({from,to}));
         map.edges.find(e => e.to === "child").activeWhen = { mode: "all", clauses: [{source:"flag", key:"lockedFogEdge", operator:"eq", value:true}] };
+        map.edges.find(e => e.to === "gated").revealFlag = "fogGate";
+        map.edges.push({ from: "parent", to: "gated", revealFlag: "parentGate" });
       })();` });
     });
     await page.goto(`${base}/index.html`);
@@ -64,6 +93,21 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     });
     const visible = () => page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId).sort());
     const all = await visible();
+    assert.ok(!all.includes("gated"));
+    const lineCount = () => page.locator("#worldEdges line").count();
+    const initialLines = await lineCount();
+    await page.evaluate(() => {
+      world.exploredNodes.delete("parent");
+      setFlag("parentGate", true);
+    });
+    assert.ok(!(await visible()).includes("gated"), "cannot combine one parent's exploration with another parent's Flag");
+    await page.evaluate(() => { world.exploredNodes.add("parent"); renderWorld(); });
+    assert.ok((await visible()).includes("gated"));
+    assert.equal(await lineCount(), initialLines + 1, "the second path stays hidden even when both endpoints are visible");
+    assert.equal(await page.evaluate(() => areNodesConnected("mist", "gated")), false);
+    await page.evaluate(() => setFlag("fogGate", true));
+    assert.equal(await lineCount(), initialLines + 2);
+    await page.evaluate(() => setFlag("fogGate", false));
     const explored = await page.evaluate(() => [...world.exploredNodes]);
     async function move(id) {
       await page.evaluate((id) => focusCameraOnNode(NODE_BY_ID.get(id), true), id);
@@ -73,6 +117,8 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     }
     await move("mist");
     assert.deepEqual(await visible(), ["child", "mist", "mist2", "parent", "parent2"]);
+    assert.deepEqual(await page.evaluate(() => findReachablePath("mist", "gated")), ["mist", "gated"]);
+    await page.evaluate(() => setFlag("parentGate", false));
     assert.equal(await page.locator("#worldEdges line").count(), 4, "hide edges with either endpoint outside fog view");
     assert.equal(await page.locator("#worldEdges line.locked").count(), 1, "locked edge does not change direct relationship visibility");
     assert.match(await page.locator("#mapHint").innerText(), /迷雾中/);
@@ -81,6 +127,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.evaluate(() => { setFlag("fogGate", true); renderWorld(); });
     assert.deepEqual(await visible(), ["child", "gated", "mist", "mist2", "parent", "parent2"]);
     await page.evaluate(() => { setFlag("fogGate", false); renderWorld(); });
+    assert.equal(await page.evaluate(() => isNodeAvailable(NODE_BY_ID.get("gated"))), false);
     await move("mist2");
     assert.deepEqual(await visible(), ["grandchild", "mist", "mist2"], "consecutive fog uses the new current node's direct relatives");
     await move("grandchild");
@@ -91,6 +138,14 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.deepEqual(await visible(), ["child", "mist", "mist2", "parent", "parent2"]);
     await move("child");
     assert.deepEqual(await visible(), all);
+    await page.evaluate(() => { world.exploredNodes.add("gated"); renderWorld(); });
+    assert.ok((await visible()).includes("gated"), "an explored child stays revealed");
+    assert.equal(await lineCount(), initialLines, "exploring a child never bypasses a path Flag");
+    assert.equal(await page.evaluate(() => {
+      const copy = structuredClone(window.WORLD_MAP_BUNDLE);
+      copy.map.edges[0].revealFlag = " ";
+      return validateWorldConfiguration(copy, window.WORLD_EVENT_SET_BUNDLE).some(error => error.includes("revealFlag"));
+    }), true);
     assert.equal(await page.evaluate(() => world.day), 1);
     assert.equal(await page.evaluate(() => {
       const copy = JSON.parse(JSON.stringify(window.WORLD_MAP_BUNDLE));

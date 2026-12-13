@@ -57,21 +57,22 @@ function validateWorldConfiguration(mapBundle, eventBundle) {
     if (!Number.isFinite(node?.x) || node.x < 0) errors.push(`节点 ${node?.id || "(空)"} x 必须大于等于 0`);
     if (!Number.isFinite(node?.y) || node.y < 0) errors.push(`节点 ${node?.id || "(空)"} y 必须大于等于 0`);
     if (typeof node?.eventSetId !== "string" || !eventSetIds.has(node.eventSetId)) errors.push(`节点 ${node?.id || "(空)"} 引用了未知事件集`);
-    if (node?.revealFlag !== undefined && (typeof node.revealFlag !== "string" || !node.revealFlag.trim())) errors.push(`节点 ${node.id} revealFlag 无效`);
+    if (node?.revealFlag !== undefined) errors.push(`节点 ${node.id} 的 revealFlag 请迁移到指向它的连线`);
     if (node?.battleSceneId !== undefined && (typeof node.battleSceneId !== "string" || !node.battleSceneId.trim())) errors.push(`节点 ${node.id} battleSceneId 无效`);
     if (node?.fog !== undefined && typeof node.fog !== "boolean") errors.push(`节点 ${node.id} fog 必须是布尔值`);
   });
   if (!nodeIds.has(map.startNodeId)) errors.push("startNodeId 必须指向现有节点");
-  if (map.nodes?.find((node) => node.id === map.startNodeId)?.revealFlag) errors.push("起点不能是隐藏节点");
   (Array.isArray(map.edges) ? map.edges : []).forEach((edge, index) => {
     if (!nodeIds.has(edge?.from)) errors.push(`edges[${index}].from 指向未知节点`);
     if (!nodeIds.has(edge?.to)) errors.push(`edges[${index}].to 指向未知节点`);
     if (edge?.from === edge?.to) errors.push(`edges[${index}] 不能连接自身`);
+    if (edge?.revealFlag !== undefined && (typeof edge.revealFlag !== "string" || !edge.revealFlag.trim())) errors.push(`edges[${index}].revealFlag 无效`);
     validateConditionConfig(edge?.activeWhen, `edges[${index}].activeWhen`, errors);
   });
   return [...new Set(errors)];
 }
 
+migrateNodeRevealFlags(window.WORLD_MAP_BUNDLE?.map);
 const MAP_CONFIG_ERRORS = validateWorldConfiguration(window.WORLD_MAP_BUNDLE, window.WORLD_EVENT_SET_BUNDLE);
 const WORLD_MAP_BUNDLE = MAP_CONFIG_ERRORS.length ? {
   schemaVersion: 3,
@@ -470,15 +471,14 @@ function getNpcLocationForToday(npcId) {
   return getFlag(`${npcId}Location`) || world.dailyNpcLocations[npcId] || null;
 }
 
-function incomingEdges(nodeId) {
-  return WORLD_EDGES.filter((edge) => edge.to === nodeId);
+function canRevealThrough(edge) {
+  return world.exploredNodes.has(edge.from) && (!edge.revealFlag || Boolean(getFlag(edge.revealFlag)));
 }
 
 function isNodeAvailable(node) {
   if (!node) return false;
   if (world.exploredNodes.has(node.id) || node.id === WORLD_MAP.startNodeId) return true;
-  if (node.revealFlag && !getFlag(node.revealFlag)) return false;
-  return incomingEdges(node.id).some((edge) => world.exploredNodes.has(edge.from));
+  return WORLD_EDGES.some((edge) => edge.to === node.id && canRevealThrough(edge));
 }
 
 // 迷雾只过滤地图显示，不改写揭示状态或已揭示节点的可达性。
@@ -486,9 +486,8 @@ function isNodeVisibleOnMap(node) {
   if (!isNodeAvailable(node)) return false;
   const current = getCurrentNode();
   if (!current?.fog || node.id === current.id) return true;
-  return WORLD_EDGES.some((edge) =>
-    (edge.from === current.id && edge.to === node.id) ||
-    (edge.to === current.id && edge.from === node.id));
+  return edgesForNode(current.id).some((edge) =>
+    (edge.from === node.id || edge.to === node.id) && isEdgeRevealed(edge));
 }
 
 function isEventEntryResolved(entry, node = null) {
@@ -517,6 +516,8 @@ function isNodeResolved(node) {
 }
 
 function isEdgeRevealed(edge) {
+  // 普通连线仍在两端可见时显示。隐藏连线必须独立满足自己的揭示条件。
+  if (edge.revealFlag) return canRevealThrough(edge);
   return isNodeAvailable(NODE_BY_ID.get(edge.from)) && isNodeAvailable(NODE_BY_ID.get(edge.to));
 }
 
@@ -571,13 +572,13 @@ function renderPointCrawl() {
   const visibleNodeIds = new Set(WORLD_NODES.filter(isNodeVisibleOnMap).map((node) => node.id));
 
   for (const edge of WORLD_EDGES) {
-    if (!visibleNodeIds.has(edge.from) || !visibleNodeIds.has(edge.to)) continue;
+    if (!visibleNodeIds.has(edge.from) || !visibleNodeIds.has(edge.to) || !isEdgeRevealed(edge)) continue;
     const from = NODE_BY_ID.get(edge.from);
     const to = NODE_BY_ID.get(edge.to);
     if (!from || !to) continue;
     const line = document.createElementNS(SVG_NS, "line");
     line.classList.add("world-edge");
-    if (!isEdgeActive(edge)) line.classList.add("locked");
+    if (!evaluateWorldCondition(edge.activeWhen)) line.classList.add("locked");
     const fromPoint = mapPoint(from);
     const toPoint = mapPoint(to);
     line.setAttribute("x1", fromPoint.x);
@@ -646,6 +647,10 @@ function moveAcrossWorldEdge(toId) {
   const node = NODE_BY_ID.get(toId);
   const firstVisit = !world.exploredNodes.has(toId);
   if (firstVisit && !canSpendStamina()) return false;
+  // 可从任意位置直达。优先按当前父节点判定灵感，远程直达时普通入口优先。
+  const entrances = firstVisit ? WORLD_EDGES.filter((edge) => edge.to === toId && canRevealThrough(edge)) : [];
+  const entrance = entrances.find((edge) => edge.from === world.currentNodeId)
+    || entrances.find((edge) => !edge.revealFlag) || entrances[0];
   if (firstVisit) world.stamina--;
   world.currentNodeId = toId;
   if (firstVisit) world.exploredNodes.add(toId);
@@ -655,7 +660,7 @@ function moveAcrossWorldEdge(toId) {
       const eventOptions = { arrivalPaid: true };
       if (!showNodeDescription(node, eventOptions)) return triggerNodeEvent(node, eventOptions);
     };
-    if (node.revealFlag) showNodeInspiration(continueArrival);
+    if (entrance?.revealFlag) showNodeInspiration(continueArrival);
     else continueArrival();
     return false;
   }

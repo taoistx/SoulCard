@@ -69,8 +69,7 @@ window.WORLD_MAP_BUNDLE = {
         "y": 184,
         "eventSetId": "site_mudflats",
         "battleSceneId": "mudflatsShore",
-        "description": "一阵阵沉闷的水响搅动着泥泞，腥涩的寒风，从无边的黑水面上吹来。\n\n昏沉的天空下，泥滩沿着水岸一直延伸，泥泞中偶尔冒出难以辨认的物件，上面黏附着白色的丝絮。",
-        "revealFlag": "mudflatFound"
+        "description": "一阵阵沉闷的水响搅动着泥泞，腥涩的寒风，从无边的黑水面上吹来。\n\n昏沉的天空下，泥滩沿着水岸一直延伸，泥泞中偶尔冒出难以辨认的物件，上面黏附着白色的丝絮。"
       },
       {
         "id": "shadyTrail",
@@ -190,7 +189,8 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "from": "rockySlope",
-        "to": "mudflats"
+        "to": "mudflats",
+        "revealFlag": "mudflatFound"
       },
       {
         "from": "mudflats",
@@ -198,11 +198,12 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "from": "stoneBush",
-        "to": "crossroads"
+        "to": "humusFields"
       },
       {
-        "from": "humusFields",
-        "to": "stoneBush"
+        "from": "crossroads",
+        "to": "stoneBush",
+        "revealFlag": "lucyfootstep"
       }
     ]
   }
