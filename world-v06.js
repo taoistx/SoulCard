@@ -1,6 +1,7 @@
 "use strict";
 
 function isCrossroadsSite(node) {
+  if (node?.battleSceneId) return node.battleSceneId === "lucyCrossroads";
   const entries = WORLD_EVENT_SETS[node?.eventSetId]?.entries;
   return entries?.length === 1 && entries[0].kind === "dialogue" && entries[0].dialogueId === "site_node";
 }
@@ -59,12 +60,12 @@ function crossroadsEncounter(progress) {
   }
   return {
     node: scene?.node || 0, opponent, story: CROSSROADS_BATTLE_STORY, storySeen: scene?.storySeen,
-    openingIntent: scene ? undefined : { skillId: "dungling_iron_stomp" },
-    participants: [{ ...survivor, departed: Boolean(absent), block: 0, bleedTicks: 0, hostileOnPlayerDamage: true }],
+    openingIntent: scene ? undefined : { skillId: "dungling_iron_stomp", windup: 2 },
+    participants: absent ? [] : [{ ...survivor, block: 0, bleedTicks: 0, hostileOnPlayerDamage: true }],
   };
 }
 
-function settleCrossroads(progress, scene) {
+function settleCrossroads(progress, scene, npcCommitted = false) {
   const lucy = world.npcs.lucy;
   const actor = scene.participants.find((unit) => unit.id === lucy.id);
   progress.scene = { ...scene, participants: scene.participants.map(({ id, stance, departed, intents, interruptedFlee }) =>
@@ -73,11 +74,11 @@ function settleCrossroads(progress, scene) {
   progress.resolved = scene.opponent.hp === 0;
   world.flags.crossroadsMonsterKilled = progress.resolved;
   if (!actor || lucy.flags.rescue !== "unresolved") return;
-  commitLucyBattle(actor);
+  if (!npcCommitted) commitLucyBattle(actor);
   if (lucy.hp <= 0) return;
   if (actor.departed) {
     leaveLucy();
-  } else if (progress.resolved) {
+  } else if (progress.resolved && actor.stance !== "hostile") {
     Object.assign(lucy.flags, { rescue: "rescued", stayed: true });
   }
 }
@@ -88,6 +89,8 @@ async function enterCrossroadsBattle(progress, prepaid) {
   elsWorld.modal.classList.add("hidden");
   try {
     const encounter = crossroadsEncounter(progress);
+    const node = getCurrentNode();
+    if (node.battleSceneId) return await enterWorldScene(node, node.battleSceneId, prepaid, encounter);
     const result = await runBattle("dungling", "crossroadsMonster", {
       prepaid, encounter,
       onResult: (battle) => settleCrossroads(progress, battle.scene),
@@ -95,7 +98,7 @@ async function enterCrossroadsBattle(progress, prepaid) {
     if (!result || result.result === "Lose") return result;
     if (result.result === "Escape") {
       const survivor = result.scene.participants.find((actor) => actor.id === "lucy");
-      const news = survivor.hp <= 0 ? "lucy倒在断堤上。" : survivor.departed ? "lucy已脱险。" : "lucy仍在断堤边。";
+      const news = getFlag("lucyKilled") ? "露西倒在断堤上。" : !survivor || survivor.departed ? "露西已脱险。" : "露西仍在断堤边。";
       showWorldModal({ title: "离开腐叶路口", bodyText: news + "粪怪仍在原地，再次进入会遇到它。" });
     } else if (getFlag("lucyStayed") && getFlag("lucyLocation") === progress.nodeId) showNpcDialogue("lucy");
     else showCrossroadsSite(getCurrentNode());
@@ -106,7 +109,10 @@ async function enterCrossroadsBattle(progress, prepaid) {
 }
 
 function showCrossroadsSite(node, arrivalPaid = false) {
-  if (!crossroadsMonsterPresent()) return showWorldDialogue("site_node", "root", { location: node });
+  if (!crossroadsMonsterPresent()) {
+    if (node.battleSceneId) return enterWorldScene(node, node.battleSceneId, arrivalPaid);
+    return showWorldDialogue("site_node", "root", { location: node });
+  }
   const progress = world.eventStates.lucyCrossroads ||= { nodeId: node.id, resolved: false };
   progress.prepaid = Boolean(progress.prepaid || arrivalPaid);
   if (!progress.scene && getFlag("lucyRescue") === "unresolved" && !getFlag("lucyKilled")) {

@@ -629,8 +629,7 @@ function handleNodeClick(nodeId) {
   if (suppressMapClick) return;
   if (nodeId === world.currentNodeId) {
     const node = getCurrentNode();
-    if (node.battleSceneId) return;
-    if (node.eventSetId === "eddieMeeting" || isCrossroadsSite(node)) {
+    if (isCrossroadsSite(node) || (!node.battleSceneId && node.eventSetId === "eddieMeeting")) {
       interactWithCurrentNode();
     }
     return;
@@ -1110,8 +1109,8 @@ function resolveNodeEventEntry(node) {
 function showNoEvent(node) { showWorldDialogue("world_status", "root", { location: node }); }
 
 function triggerNodeEvent(node, { arrivalPaid = false } = {}) {
-  if (node.battleSceneId) return enterWorldScene(node, node.battleSceneId, arrivalPaid);
   if (isCrossroadsSite(node)) return showCrossroadsSite(node, arrivalPaid);
+  if (node.battleSceneId) return enterWorldScene(node, node.battleSceneId, arrivalPaid);
   if (getFlag("lucyStayed") && getNpcLocationForToday("lucy") === node.id &&
       world.eventStates.lucyCrossroads?.nodeId === node.id) return showNpcDialogue("lucy");
   const entry = resolveNodeEventEntry(node);
@@ -1484,6 +1483,16 @@ function checkpointWorldScene(session, result) {
       applyDefeatRewards(npcId);
     }
   }
+  if (result.encounter && isCrossroadsSite(session.node)) {
+    const progress = world.eventStates.lucyCrossroads;
+    settleCrossroads(progress, result.encounter, true);
+    if (result.won && progress.resolved) {
+      if (getFlag("lucyStayed") && getFlag("lucyLocation") === session.node.id) {
+        session.actorId = "lucy";
+        showNpcDialogue("lucy");
+      } else showWorldDialogue("site_node", "root", { location: session.node });
+    }
+  }
   if (notices.length) {
     const primary = notices.find((notice) => notice.actorId === result.ignitedObjectId) || notices[0];
     const panels = [primary, ...notices.filter((notice) => notice !== primary)].map(({ panel }) => panel);
@@ -1501,11 +1510,12 @@ function checkpointWorldScene(session, result) {
   renderWorld();
 }
 
-async function enterWorldScene(node, sceneId, arrivalPaid) {
+async function enterWorldScene(node, sceneId, arrivalPaid, encounter) {
   if (activeWorldScene) return;
   const scene = battleScenes.get(sceneId);
   if (!scene) return;
   const saved = (world.battleScenes[node.id] ||= {})[scene.id] ||= {};
+  if (scene.enemy && isCrossroadsSite(node) && !crossroadsMonsterPresent()) saved[scene.enemy.id] = 0;
   const enemy = scene.enemy && saved[scene.enemy.id] !== 0 ? { ...scene.enemy, hp: saved[scene.enemy.id] } : null;
   if (enemy && !arrivalPaid && !canSpendStamina()) {
     return showWorldModal({ title: "无法进入战斗", bodyText: "战斗需要 1 点体力。可以长休恢复体力。" });
@@ -1533,7 +1543,7 @@ async function enterWorldScene(node, sceneId, arrivalPaid) {
   try {
     result = await window.BattleBridge.startBattle(enemy?.combatantId || null, {
       locationLabel: node.label, playerHp: world.hp, playerMaxHp: world.maxHp,
-      items: world.inventory, cardInstances: world.deck,
+      items: world.inventory, cardInstances: world.deck, encounter,
       scene: {
         enemy, units,
         readPlayer: () => ({ hp: world.hp, maxHp: world.maxHp, items: world.inventory, deck: world.deck }),

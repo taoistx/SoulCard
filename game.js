@@ -561,10 +561,15 @@ function resetState() {
       enemy.id = scene.enemy.id;
       enemy.sceneUnit = scene.enemy;
       enemy.combatantId = config.id;
-      enemy.hostileWhenHit = false;
+      enemy.hostileWhenHit = activeBattle.encounter.opponent?.hostileWhenHit ?? false;
       state.sceneCombatants.add(enemy);
     }
-    state.actors.push(...scene.units.map(makeSceneActor));
+    for (const unit of scene.units) {
+      // 剧情参与者已有逃跑等意图，沿用同一实例并绑定场景中的位置和交互。
+      const participant = actorById(unit.id);
+      if (participant) Object.assign(participant, { sceneUnit: unit, position: unit.position });
+      else state.actors.push(makeSceneActor(unit));
+    }
   }
   if (enemy?.suppression) {
     interruptFlee(actorById(state.enemy.suppression.targetId));
@@ -1876,6 +1881,12 @@ function renderBattleActions() {
   renderTimeline();
 }
 
+function canTalkToSceneUnit(actor) {
+  const kind = actor.sceneUnit?.interaction?.kind;
+  if (!kind || kind === "none" || BattleField.hostiles(state.actors).length) return false;
+  return actor !== crossroadsLucy() || !BattleField.present(state.enemy);
+}
+
 function activateUnit(actor) {
   if (!state.active || processingActions || state.choice || sceneOverlayOpen() || !BattleField.visible(actor)) return;
   if (state.selection) {
@@ -1884,7 +1895,7 @@ function activateUnit(actor) {
     state.selection = null;
     selection.select(actor.id);
     renderBattleActions();
-  } else if (actor.sceneObject || (actor.sceneUnit?.interaction?.kind && actor.sceneUnit.interaction.kind !== "none" && !BattleField.hostiles(state.actors).length)) {
+  } else if (actor.sceneObject || canTalkToSceneUnit(actor)) {
     clearBattlePointer();
     activeBattle.scene.onInteract(actor.sceneUnit);
   } else {
@@ -2053,8 +2064,7 @@ function renderUnitMarkers() {
       }
     }
     const visibleStatus = statusRow?.textContent;
-    const interaction = actor.sceneUnit?.interaction?.kind;
-    const canTalk = interaction && interaction !== "none" && !BattleField.hostiles(state.actors).length && !state.selection;
+    const canTalk = !state.selection && canTalkToSceneUnit(actor);
     const summary = [label, STANCE_LABELS[stanceOf(actor)], canTalk && "对话", object && "物件", ...traits, plan, suppression, !broken && poiseStatus]
       .filter(Boolean).join(" · ");
     const description = visibleStatus ? summary + " · " + visibleStatus : summary;
@@ -3398,6 +3408,18 @@ function claimBattleReward(cardId) {
   else $("#battleRewardStatus").textContent = "领取未成功，请重试或跳过奖励。";
 }
 
+function encounterSnapshot() {
+  const enemy = state.enemy;
+  return {
+    node: state.node,
+    opponent: { hp: Math.max(0, enemy.hp), stance: enemy.stance, targetId: enemy.targetId,
+      pacified: Boolean(enemy.pacified), intents: structuredClone(enemy.intents),
+      suppression: structuredClone(enemy.suppression), tolerance: enemy.tolerance, pain: enemy.pain },
+    participants: structuredClone(state.actors.slice(2).filter((actor) => !actor.itemId)),
+    storySeen: [...state.storySeen],
+  };
+}
+
 function finishBattle(outcome, { sceneExit = false, defeatText } = {}) {
   if (!state.active) return;
   if (outcome === "Escape" && (processingActions || state.choice || (!sceneExit && BattleField.hostiles(state.actors).length))) return;
@@ -3419,17 +3441,7 @@ function finishBattle(outcome, { sceneExit = false, defeatText } = {}) {
   pendingBattleResult.itemsUsed = { ...activeBattle.itemsUsed };
   if (activeBattle.addedSpores.size) pendingBattleResult.addedCardIds = [...activeBattle.addedSpores].map((card) => card.cardId);
   if (activeBattle.removedCards.size) pendingBattleResult.removedCardIds = [...activeBattle.removedCards];
-  if (activeBattle.encounter.participants) {
-    pendingBattleResult.scene = {
-      node: state.node,
-      opponent: { hp: Math.max(0, state.enemy.hp), stance: state.enemy.stance, targetId: state.enemy.targetId,
-        pacified: Boolean(state.enemy.pacified), intents: structuredClone(state.enemy.intents),
-        suppression: structuredClone(state.enemy.suppression), tolerance: state.enemy.tolerance,
-        pain: state.enemy.pain },
-      participants: structuredClone(state.actors.slice(2).filter((actor) => !actor.itemId)),
-      storySeen: [...state.storySeen],
-    };
-  }
+  if (!activeBattle.scene && activeBattle.encounter.participants) pendingBattleResult.scene = encounterSnapshot();
   if (activeBattle.scene && result === "Escape") {
     returnBattleResult();
     return;
@@ -3529,7 +3541,10 @@ function syncScenePlayer() {
 function checkpointScene(outcome) {
   const scene = activeBattle.scene;
   const hostiles = BattleField.hostiles(state.actors);
-  const combatEnded = outcome !== "Lose" && !hostiles.length && state.sceneCombatants.size > 0;
+  // 路口粪怪最初以露西为目标，对玩家中立时遭遇仍未结束。
+  const hasEncounter = Boolean(activeBattle.encounter.participants);
+  const combatEnded = outcome !== "Lose" && !hostiles.length && state.sceneCombatants.size > 0 &&
+    !(hasEncounter && BattleField.present(state.enemy));
   const won = combatEnded && [...state.sceneCombatants].every((actor) => actor.hp <= 0);
   const namedBattle = activeBattle.namedSceneBattle;
   if (combatEnded) {
@@ -3547,7 +3562,18 @@ function checkpointScene(outcome) {
     state.discard.push(...state.exhausted.splice(0));
     if (won) showBanner("敌对单位已击败", "break");
   }
+  if (won && hasEncounter) {
+    const survivor = crossroadsLucy();
+    if (survivor) {
+      survivor.intents.length = 0;
+      survivor.hostileOnPlayerDamage = false;
+    }
+    state.storyLine = "";
+  }
+  const snapshot = hasEncounter ? encounterSnapshot() : undefined;
+  if (won && hasEncounter) activeBattle.encounter = {};
   scene.onCheckpoint({
+    encounter: snapshot,
     playerHp: Math.max(0, state.player.hp), won: won && !namedBattle,
     observedObjectId: state.observedObjectId,
     ignitedObjectId: state.ignitedObjectId,

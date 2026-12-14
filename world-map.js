@@ -38,6 +38,7 @@ window.WORLD_MAP_BUNDLE = {
         "x": 452,
         "y": 553,
         "eventSetId": "v06_node",
+        "battleSceneId": "lucyCrossroads",
         "siteNpcIds": [
           "lucy"
         ]

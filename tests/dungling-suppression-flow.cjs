@@ -4,7 +4,7 @@ const { skills } = require("../battle-data/combatants/dungling.json");
 const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windup;
 
 (async () => {
-  const { browser, page, errors, fresh, seed, button, snapshot } = await require("./sediment-browser.cjs")();
+  const { browser, page, errors, fresh, seed, button, snapshot, move, rest } = await require("./sediment-browser.cjs")();
   const unit = (id) => page.locator(`[data-battle-actor="${id}"] .unit-status`);
   const esc = page.locator("#escapeBattleButton");
   const item = page.locator("#battleFlesh");
@@ -12,6 +12,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
   const idle = () => page.waitForFunction(() => !processingActions);
   const ticks = (steps) => page.evaluate(async (steps) => {
     for (let step = 0; step < steps; step++) await advanceNode();
+    if (activeBattle.scene) checkpointScene();
     renderAll();
   }, steps);
   const scene = () => page.evaluate(() => {
@@ -66,7 +67,9 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
   }
   async function exit() {
     await esc.click();
-    await page.locator("#endOverlay.visible #restartButton").click();
+    if (await page.evaluate(() => pendingBattleResult !== null)) {
+      await page.locator("#endOverlay.visible #restartButton").click();
+    }
     await page.waitForFunction(() => !pendingBattleResolve);
   }
   async function dragTo(point, closeMenu = true) {
@@ -97,7 +100,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await enterCrossroads();
     const opening = await scene();
     const standing = await standingPose();
-    const openingTick = 6;
+    const openingTick = 2;
     const fleeWindup = await page.evaluate(() => actorById("lucy").intents.find((intent) => intent.action === "flee").windup);
     const barks = await page.evaluate(() => activeBattle.encounter.story.barks);
     const flee = page.locator('[data-battle-actor="lucy"] .overhead-intent');
@@ -150,7 +153,6 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(saved.opponent.tolerance, 10);
     assert.equal(saved.opponent.suppression.startedAt, openingTick);
     assert.equal(saved.participants.find((actor) => actor.id === "lucy").interruptedFlee.action, "flee");
-    await button(/返回地图/).click();
     await page.locator('[data-node-id="crossroads"]').click();
     await page.waitForFunction(() => state.active);
     assert.equal((await scene()).node, openingTick);
@@ -268,7 +270,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await story(), "她茫然地看着自己的伤口，无法理解地看着你。\n\n“为什么……？”");
 
     await enterCrossroads();
-    const interruptTick = 4;
+    const interruptTick = openingTick - 1;
     await play("heavy", "dungling", interruptTick);
     const interrupted = await scene();
     assert.deepEqual([interrupted.node, interrupted.targetId, interrupted.next], [interruptTick, "player", "胡乱挥击"]);
@@ -308,7 +310,35 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await play("thrust", "dungling", openingTick);
     const lethalHit = await scene();
     assert.deepEqual([lethalHit.hp, lethalHit.suppression, lethalHit.seen], [0, null, ["pounced"]]);
-    assert.equal(await page.evaluate(() => pendingBattleResult.result), "Win");
+    assert.equal((await snapshot()).battlesWon, 1);
+    assert.equal((await snapshot()).flags.lucyRescue, "rescued");
+    assert.equal(await page.locator("#worldModal").isVisible(), true);
+    await page.keyboard.press("Escape");
+    await exit();
+    const afterWin = await snapshot();
+    await move("start");
+    await move("crossroads");
+    assert.equal(await page.locator("#interactionPrompt span").textContent(), "进入腐叶路口");
+    await page.keyboard.press("e");
+    await page.waitForFunction(() => activeBattle?.scene && state.active);
+    assert.equal(await unit("dungling").count(), 0);
+    assert.equal(await unit("lucy").count(), 1);
+    assert.equal(await flee.count(), 0);
+    await unit("lucy").click();
+    await button(/告诉她岸台营地/).click();
+    await page.keyboard.press("Escape");
+    await exit();
+    assert.equal((await snapshot()).stamina, afterWin.stamina);
+    assert.equal((await snapshot()).battlesWon, 1);
+    await rest();
+    assert.equal((await snapshot()).flags.lucyLocation, "eddie");
+    await page.keyboard.press("e");
+    await page.waitForFunction(() => activeBattle?.scene && state.active);
+    assert.equal(await unit("dungling").count(), 0);
+    assert.equal(await unit("lucy").count(), 0);
+    await exit();
+    assert.equal((await snapshot()).battlesWon, 1);
+    console.log("PASS: victory leaves a revisitable scene before and after Lucy moves to camp");
 
     await fresh();
     await page.evaluate(() => { world.hp = 45; world.innateCardId = "focus"; world.inventory.freshFlesh = 2; });
@@ -366,7 +396,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     console.log("PASS: player action costs, no parasite clash, distinct spores, exact-copy removal across battles");
 
     await fresh();
-    await page.evaluate(() => { world.hp = 45; });
+    await page.evaluate(() => { world.hp = 45; world.inventory.freshFlesh = 1; });
     await openPlayerFight(2, "dungling_iron_stomp");
     assert.doesNotMatch(await (await ensureHand("thrust")).getAttribute("class"), /clash-ready/);
     await play("thrust", "dungling");

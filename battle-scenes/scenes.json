@@ -30,6 +30,23 @@
       ]
     },
     {
+      "id": "lucyCrossroads",
+      "name": "腐叶路口",
+      "enemy": {
+        "id": "dungling",
+        "combatantId": "dungling",
+        "position": { "x": 0.55, "z": -3.55 }
+      },
+      "units": [
+        {
+          "id": "lucy",
+          "npcModelId": "lucy",
+          "position": { "x": -1.65, "z": -3.1 },
+          "reaction": "neutral"
+        }
+      ]
+    },
+    {
       "id": "rockySlopeFungi",
       "name": "土石坡 · 菌株",
       "units": [

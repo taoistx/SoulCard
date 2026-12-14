@@ -25,6 +25,9 @@ test("current map nodes lead to the registered campsite, crossroads, humus field
   assert.equal(campScene.units[0].interaction.dialogueId, "eddie");
   assert.equal(campScene.units[0].reaction, "retaliate");
   assert.equal(sets[nodes.crossroads.eventSetId].entries[0].dialogueId, "site_node");
+  const crossroads = json("battle-scenes/scenes.json").scenes.find((scene) => scene.id === nodes.crossroads.battleSceneId);
+  assert.equal(crossroads.enemy.combatantId, "dungling");
+  assert.ok(crossroads.units.some((unit) => unit.id === "lucy" && unit.npcModelId === "lucy"));
   const { dialogues } = json("world-dialogues/manifest.json");
   for (const id of ["mudflats", "rockySlope", "humusFields", "shadyTrail", "caveSanctuary", "circularMountainFortress", "stoneMountainRoad"]) {
     const [entry] = sets[nodes[id].eventSetId].entries;
