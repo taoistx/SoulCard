@@ -83,6 +83,7 @@ function dialogueReferences(dialogue) {
       references.push(`world-events.js · ${setId}.${entry.id}`);
     }
   }
+  if (!worldDialogue && dialogue.id === "event_lucySurvived") references.push("world.js · 石丛首次重逢（lucy）");
   if (worldDialogue && (dialogue.entryNodes?.length || dialogue.id.startsWith("ending_"))) references.push(`World 具名入口 · ${dialogue.entryNodes?.join("、") || dialogue.start.default}`);
   return references;
 }
@@ -749,11 +750,12 @@ function validationResult() {
   const warnings = [...result.warnings];
   if (window.DialogueEditorEnvironment?.sampleOnly) return { errors: result.errors, warnings };
   const manifest = dataSource().getManifest();
-  const id = current().id;
-  if (!manifest?.dialogues?.[id]) warnings.push(`manifest.json 尚未登记 ${id}`);
+  const dialogueId = current().id;
+  if (!manifest?.dialogues?.[dialogueId]) warnings.push(`manifest.json 尚未登记 ${dialogueId}`);
   if (isWorldDialogue()) {
     return { errors: result.errors, warnings: [...new Set(warnings)] };
   }
+  const id = dialogueId === "event_lucySurvived" ? "lucy" : dialogueId;
   const placed = window.WORLD_MAP_BUNDLE?.map?.nodes?.some((node) =>
     (node.type === "npc" && node.npcId === id) || node.siteNpcIds?.includes(id) ||
     (window.WORLD_EVENT_SET_BUNDLE?.eventSets?.[node.eventSetId]?.entries || []).some((entry) =>
@@ -875,7 +877,10 @@ function enterSandboxNode(nodeId) {
     });
     els.previewOptions.appendChild(button);
   });
-  els.previewOptions.appendChild(h("p", "help", isWorldDialogue() ? (node.allowClose ? "可离开并返回地图。" : "此节点必须选择选项，不能直接关闭。") : "World 会在这里自动追加献祭身体与离开选项。"));
+  const help = isWorldDialogue() ? (node.allowClose ? "可离开并返回地图。" : "此节点必须选择选项，不能直接关闭。")
+    : ["eddie", "event_lucySurvived"].includes(dialogue.id) ? "游戏中只显示台本配置的选项。"
+      : "World 会在这里自动追加献祭身体与离开选项。";
+  els.previewOptions.appendChild(h("p", "help", help));
   if (JSON.stringify(before) !== JSON.stringify(sandboxResources())) appendSandboxLog(`进入节点：${nodeId}`, before);
 }
 

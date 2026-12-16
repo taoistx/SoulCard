@@ -140,7 +140,11 @@ window.WORLD_MAP_BUNDLE = {
         "icon": "?",
         "x": 558,
         "y": 374,
-        "eventSetId": "swarmTestEncounter"
+        "eventSetId": "stoneBushVisit",
+        "battleSceneId": "stoneBush",
+        "siteNpcIds": [
+          "lucy"
+        ]
       }
     ],
     "edges": [

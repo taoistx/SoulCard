@@ -4,6 +4,10 @@
 window.WORLD_EVENT_SET_BUNDLE = {
   "schemaVersion": 1,
   "eventSets": {
+    "stoneBushVisit": {
+      "name": "石丛",
+      "entries": [{ "id": "stoneBush", "kind": "scene", "weight": 1, "battleSceneId": "stoneBush" }]
+    },
     "swarmTestEncounter": {
       "name": "粪怪群 · 群战测试",
       "entries": [

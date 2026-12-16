@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_lucyFungus",
+  "name": "纤维化的菌株",
+  "start": {
+    "default": "root"
+  },
+  "entryNodes": [
+    "observed",
+    "destroyed",
+    "depleted"
+  ],
+  "nodes": {
+    "root": {
+      "body": {
+        "default": "粪怪伏在原地，鼓胀的身体已经长成了一株坚硬的菌株。底下传来断断续续的声音。\n“救……救我……”",
+        "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyMature",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "菌株已经完全长成。你在旁边站了很久，四周静悄悄的。"
+          },
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "day",
+                  "operator": "eq",
+                  "value": 3
+                }
+              ]
+            },
+            "text": "“救……”\n余下的声音散在一声短促的喘息里。"
+          }
+        ]
+      },
+      "options": []
+    },
+    "observed": {
+      "body": {
+        "default": "她每吸一口气，埋在肩头的白色细丝就跟着绷紧。你顺着细丝往上看，一直看到菌株深处。",
+        "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyMature",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "菌株表面只剩一层交错的硬纤维。细丝不再起伏了。"
+          },
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "day",
+                  "operator": "eq",
+                  "value": 3
+                }
+              ]
+            },
+            "text": "一根绷紧的细丝颤了颤。底下那只手也跟着蜷了起来。"
+          }
+        ]
+      },
+      "options": []
+    },
+    "destroyed": {
+      "body": {
+        "default": "菌株裂开了。缠在她身上的纤维一齐绷断。\n你终于能看见她的脸了。她已经没了呼吸。",
+        "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyMature",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "干硬的纤维碎了一地。你在断面上辨出一只手的轮廓。\n\n获得卡牌「绝望」×1"
+          }
+        ]
+      },
+      "options": []
+    },
+    "depleted": {
+      "body": {
+        "default": "断裂的纤维垂落在地。那阵求救声再也没有响起。",
+        "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyMature",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "只剩下一堆干裂的菌株残骸。"
+          }
+        ]
+      },
+      "options": []
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_lucyFootprints",
+  "name": "露西的脚印",
+  "start": { "default": "root" },
+  "entryNodes": ["destroyed"],
+  "nodes": {
+    "root": {
+      "title": "露西的脚印",
+      "body": "脚步越过了空地，延伸到了旁边的石丛",
+      "effects": [
+        { "type": "setFlag", "key": "lucyfootstep", "value": true }
+      ],
+      "options": []
+    },
+    "destroyed": {
+      "body": "脚印依旧清晰可见。",
+      "options": []
+    }
+  }
+}

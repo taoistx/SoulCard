@@ -18,8 +18,11 @@
     "church_resident": "combatants/church_resident.json"
   },
   "objects": {
+    "lucyFungus": "objects/lucy_fungus.json",
+    "lucyRemains": "objects/lucy_remains.json",
     "floatingSatchel": "objects/floating_satchel.json",
     "leeFissure": "objects/lee_fissure.json",
+    "lucyFootprints": "objects/lucy_footprints.json",
     "rottingLeaves": "objects/rotting_leaves.json",
     "strandedCorpse": "objects/stranded_corpse.json",
     "thickFungus": "objects/thick_fungus.json",

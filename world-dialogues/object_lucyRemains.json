@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_lucyRemains",
+  "name": "露西的遗体",
+  "start": {
+    "default": "root"
+  },
+  "entryNodes": [
+    "observed",
+    "destroyed"
+  ],
+  "nodes": {
+    "root": {
+      "body": "露西侧卧在石头旁，双手还拢在胸前。你叫了她一声。她的身体已经冷了。",
+      "options": []
+    },
+    "observed": {
+      "body": {
+        "default": "石头上留着几道浅浅的指痕。她似乎试过撑着自己站起来。",
+        "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyInfected",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "她的衣领里落满褐色的细粉。几缕菌丝从衣袖中探了出来。"
+          }
+        ]
+      },
+      "options": []
+    },
+    "destroyed": {
+      "body": "露西已经没有了呼吸。",
+      "options": []
+    }
+  }
+}

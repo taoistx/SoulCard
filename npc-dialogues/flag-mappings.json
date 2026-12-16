@@ -22,5 +22,16 @@
   "幸存者社区": "knowsMorSurvivorCommunity",
   "教堂的路": "knowsMorChurchRoute",
   "察觉": "morSuspicionNoticed",
-  "孢子雾": "storyFlag_30c4150a32365a0702dacfd776bef58ec1c03311c85ca1d6e71ce1d9eb17dc4b"
+  "孢子雾": "storyFlag_30c4150a32365a0702dacfd776bef58ec1c03311c85ca1d6e71ce1d9eb17dc4b",
+  "露西首次重逢": "lucyReunited",
+  "露西的去向": "lucyPlan",
+  "露西聊过的话题": "lucyTopic",
+  "露西被叮嘱避险": "lucyToldToHide",
+  "露西答应听命": "lucyAgreedToObey",
+  "露西恐惧玩家": "lucyFearsPlayer",
+  "露西实际获救": "lucyHelped",
+  "露西体力不支": "lucyWeak",
+  "露西完全菌株化": "lucyMature",
+  "露西入住营地": "lucyAtCamp",
+  "露西携带孢子": "lucyInfected"
 }

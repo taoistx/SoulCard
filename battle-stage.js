@@ -1,8 +1,12 @@
 import * as THREE from "./vendor/three.module.js";
+import { addInkForest, bindCameraGestures, makeInkPlane } from "./ink-forest.js";
 
 const UNIT_ART = new Map([
   ["eddie", "eddie"],
   ["lucy", "lucy"],
+  ["lucyRemains", "lucy"],
+  ["lucyFungus", "thick-fungus"],
+  ["lucyFootprints", "lucy-footprints"],
   ["dungling", "dungling"],
   ["dung_swarm", "dungling"],
   ["dung_swarm_8", "dungling"],
@@ -14,8 +18,9 @@ const UNIT_ART = new Map([
   ["floatingSatchel", "floating-satchel"],
   ["woodBurl", "wood-burl"],
   ["rottingLeaves", "rotting-leaves"],
+  ["freshFlesh", "fresh-flesh"],
 ]);
-const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73], ["woodBurl", 1.02], ["rottingLeaves", .74]]);
+const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73], ["woodBurl", 1.02], ["rottingLeaves", .74], ["lucyFootprints", .86]]);
 const PLACEHOLDER_ART = "pending";
 
 async function loadUnitArt(name) {
@@ -45,12 +50,12 @@ function hitsVisiblePixel(hit) {
   return mask.data[(y * mask.width + x) * 4 + 3] >= material.alphaTest * 255;
 }
 
-function makeSpriteOutline(sprite, pixelRatio) {
+function makeSpriteOutline(sprite, pixelRatio, width = 2.25) {
   const outline = new THREE.Mesh(sprite.geometry, new THREE.ShaderMaterial({
     uniforms: {
       spriteMap: { value: sprite.material.map },
       cutoff: { value: sprite.material.alphaTest },
-      thickness: { value: 2.25 * pixelRatio },
+      thickness: { value: width * pixelRatio },
       outlineColor: { value: new THREE.Color() },
     },
     transparent: true,
@@ -110,106 +115,37 @@ export async function createBattleStage(container, config, group, participants =
   const primaryId = options.actorId || config?.id;
   const anchor = options.position && { ...options.position };
   const artNames = new Set([config, ...participants].filter(Boolean).map((unit) => UNIT_ART.get(unit.combatantId || unit.id)).filter(Boolean));
+  if (participants.some((unit) => unit.combatantId === "lucyFungus" && !unit.sceneUnit?.mature)) artNames.add(UNIT_ART.get("lucy"));
   artNames.add(PLACEHOLDER_ART);
+  // 投放诱饵时需要立即显示，随场景一起加载。
+  artNames.add(UNIT_ART.get("freshFlesh"));
   const art = new Map(await Promise.all([...artNames].map(async (name) => [name, await loadUnitArt(name)])));
   const placeholder = art.get(PLACEHOLDER_ART);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
+  const home = new THREE.Vector3(0, 1.48, 7.2);
+  camera.position.copy(home);
+  const { floor: ground } = await addInkForest(scene, camera);
+
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  const fogColor = "#414437";
-  const sky = document.createElement("canvas");
-  sky.width = 2;
-  sky.height = 256;
-  const skyContext = sky.getContext("2d");
-  const skyGradient = skyContext.createLinearGradient(0, 0, 0, sky.height);
-  skyGradient.addColorStop(0, "#262820");
-  skyGradient.addColorStop(.45, fogColor);
-  skyGradient.addColorStop(1, fogColor);
-  skyContext.fillStyle = skyGradient;
-  skyContext.fillRect(0, 0, sky.width, sky.height);
-  const skyTexture = new THREE.CanvasTexture(sky);
-  skyTexture.colorSpace = THREE.SRGBColorSpace;
-  scene.background = skyTexture;
-  scene.fog = new THREE.FogExp2(fogColor, .043);
-  const camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-  camera.position.set(0, 2.05, 7.2);
-  scene.add(new THREE.HemisphereLight(0x9aab9c, 0x282019, 1.7));
-  const sideLight = new THREE.DirectionalLight(0xc4a88b, 1.1);
-  sideLight.position.set(-3, 7, 3);
-  scene.add(sideLight);
-
-  const terrainLoader = new THREE.TextureLoader();
-  const paving = terrainLoader.load(new URL("./assets/map-terrain/flesh-void-v1.jpg", import.meta.url).href);
-  paving.wrapS = paving.wrapT = THREE.RepeatWrapping;
-  paving.repeat.set(16, 16);
-  paving.colorSpace = THREE.SRGBColorSpace;
-  paving.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(70, 70),
-    new THREE.MeshLambertMaterial({
-      map: paving,
-      // Lift the dark texture with its own color so the veins stay readable in dim scenes.
-      emissive: 0xffffff,
-      emissiveMap: paving,
-      emissiveIntensity: 1.6,
-      side: THREE.DoubleSide,
-    }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -.03;
-  scene.add(ground);
-  const geometry = new THREE.PlaneGeometry(1, 1);
-  const sceneryTextures = [];
-  // Compose the stage with a cropped foreground, landmarks at each flank,
-  // and taller silhouettes behind them. Leave the playable center clear.
-  const scenery = [
-    { name: "fungus-shelves", tint: 0x9a8c83, placements: [
-      { x: -7.15, z: -1.4, height: 3.32, mirrored: true, yaw: 0 },
-      { x: 8.9, z: -13.1, height: 1.45 },
-      { x: -9.9, z: -23.1, height: 2.4, mirrored: true },
-    ] },
-    { name: "strike-rock", tint: 0xc8c0ad, placements: [
-      { x: -7.35, z: -10.4, height: 3.15 },
-    ] },
-    { name: "fungus-caps", tint: 0xa59b90, placements: [
-      { x: -7.15, z: -18.1, height: 2.55 },
-      { x: 7.25, z: -15.5, height: 2.85, mirrored: true },
-      { x: 8.9, z: -9.1, height: 1.18 },
-      { x: -15.15, z: -22.8, height: 4.1, mirrored: true },
-      { x: 17.5, z: -23.4, height: 4.4 },
-    ] },
-    { name: "fungus-tall", tint: 0xa79d90, placements: [
-      { x: 11.6, z: -13.4, height: 5.45, mirrored: true },
-      { x: -9.5, z: -24.4, height: 5.65 },
-      { x: -14.5, z: -19.2, height: 4.4, mirrored: true },
-      { x: 10.2, z: -25.8, height: 5.0 },
-      { x: 5.75, z: -27.2, height: 2.7, mirrored: true },
-    ] },
-  ];
-  for (const { name, tint, placements } of scenery) {
-    const planes = [];
-    const map = terrainLoader.load(new URL(`./assets/map-terrain/${name}.webp`, import.meta.url).href, ({ image }) => {
-      for (const plane of planes) {
-        plane.scale.x *= image.width / image.height;
-        plane.visible = true;
-      }
-    });
-    map.colorSpace = THREE.SRGBColorSpace;
-    sceneryTextures.push(map);
-    const material = new THREE.MeshBasicMaterial({ map, color: tint, alphaTest: .5 });
-    for (const { x, z, height, mirrored, yaw } of placements) {
-      const plane = new THREE.Mesh(geometry, material);
-      plane.scale.set(mirrored ? -height : height, height, 1);
-      plane.position.set(x, height / 2 - .03, z);
-      plane.rotation.y = yaw ?? Math.atan2(camera.position.x - x, camera.position.z - z);
-      plane.visible = false;
-      planes.push(plane);
-      scene.add(plane);
+  const geometry = makeInkPlane();
+  function makeUnitSprite(map) {
+    // 线描贴图用灰度区分材质，只接受场景光。粪怪保留原有的纵向渐变。
+    const sprite = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
+      map, vertexColors: map === art.get("dungling") || map === placeholder,
+      transparent: true, alphaTest: .07, side: THREE.DoubleSide,
+    }));
+    // 远排也保留约一像素的外墨线。
+    if (map !== placeholder) {
+      const contour = makeSpriteOutline(sprite, renderer.getPixelRatio(), 1.1);
+      contour.material.uniforms.outlineColor.value.setHex(0x100e0d);
+      sprite.userData.contour = contour;
     }
+    return sprite;
   }
   const bandLines = [];
   if (group) {
@@ -236,9 +172,7 @@ export async function createBattleStage(container, config, group, participants =
     const { x, z } = primaryPosition(unit);
     const height = group ? 1.74 : 2.85;
     const width = height * texture.image.width / texture.image.height;
-    const visual = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-      map: texture, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
-    }));
+    const visual = makeUnitSprite(texture);
     visual.scale.set(width, height, 1);
     visual.position.set(x, height / 2, z);
     visual.lookAt(camera.position);
@@ -258,9 +192,7 @@ export async function createBattleStage(container, config, group, participants =
     const portrait = art.get(UNIT_ART.get(actor.combatantId || actor.id)) || placeholder;
     const height = UNIT_HEIGHT.get(actor.combatantId) ?? 2.28;
     const width = height * portrait.image.width / portrait.image.height;
-    const sprite = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-      map: portrait, transparent: true, alphaTest: .07, side: THREE.DoubleSide,
-    }));
+    const sprite = makeUnitSprite(portrait);
     sprite.scale.set(width, height, 1);
     sprite.position.y = height / 2;
     sprite.userData.actorId = actor.id;
@@ -269,6 +201,32 @@ export async function createBattleStage(container, config, group, participants =
     figure.userData.portrait = { sprite, shadow, width, height, fall: 0 };
     scene.add(figure);
     participantsOnStage.set(actor, figure);
+    if (actor.combatantId === "lucyRemains") figure.userData.remains = true;
+    if (actor.combatantId === "lucyFungus" && !actor.sceneUnit?.mature) {
+      // 两张面片共用一个拾取目标。菌株完全长成后，露西也被纤维裹住。
+      const texture = art.get(UNIT_ART.get("lucy"));
+      const body = makeUnitSprite(texture);
+      const breadth = 2.18 * texture.image.width / texture.image.height;
+      body.scale.set(breadth, 2.18, 1);
+      body.rotation.z = Math.PI / 2 - .06;
+      body.position.set(-.16, breadth * .28, -.06);
+      body.material.color.setHex(0xb8a493);
+      body.userData.actorId = actor.id;
+      figure.add(body);
+      figure.userData.portrait.body = body;
+    }
+    if (actor.combatantId === "lucyFootprints") {
+      // 贴地印痕固定在路面上，沿纵深补偿低机位的透视缩短。
+      figure.userData.groundItem = true;
+      figure.userData.headHeight = .41;
+      figure.rotation.y = .23;
+      shadow.visible = false;
+      sprite.rotation.x = -Math.PI / 2;
+      sprite.material.color.setHex(0xb4a99f);
+      sprite.scale.y = 4.2;
+      sprite.position.y = .012;
+      return;
+    }
     figure.rotation.y = Math.atan2(camera.position.x - figure.position.x, camera.position.z - figure.position.z);
   }
   participants.forEach(addParticipant);
@@ -278,16 +236,18 @@ export async function createBattleStage(container, config, group, participants =
 
   function updateParticipantPose(figure, blend, destroyed = false) {
     const portrait = figure.userData.portrait;
-    if (!portrait) return;
-    const { sprite, shadow, width } = portrait;
+    if (!portrait || figure.userData.groundItem) return;
+    const { sprite, shadow, width, body } = portrait;
+    if (body && destroyed) body.material.color.setHex(0x938a80);
     const height = portrait.height * (destroyed ? .55 : 1);
     sprite.scale.y = height;
-    sprite.material.color.setHex(destroyed ? 0x938a80 : 0xffffff);
-    const pinned = figure === pinnedFigure || [...participantPins.values()].includes(figure);
+    sprite.material.color.setHex(figure.userData.remains || destroyed ? 0x938a80 : 0xffffff);
+    const pinned = figure.userData.remains || figure === pinnedFigure || [...participantPins.values()].includes(figure);
     portrait.fall = THREE.MathUtils.lerp(portrait.fall, Number(pinned), blend);
     const angle = portrait.fall * (Math.PI / 2 - .06);
     sprite.rotation.z = angle;
     sprite.position.y = (height * Math.cos(angle) + width * Math.sin(angle)) / 2;
+    if (figure.userData.remains) sprite.position.y -= width * .2;
     shadow.scale.x = 1 + portrait.fall * 1.7;
   }
 
@@ -340,9 +300,12 @@ export async function createBattleStage(container, config, group, participants =
     figure.position.set(point.x, 0, point.z);
     figure.userData.headHeight = .33;
     figure.userData.groundItem = true;
-    const flesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.28, 1), new THREE.MeshLambertMaterial({ color: 0x813c31 }));
-    flesh.position.y = .14;
-    flesh.scale.set(1.4, .52, .9);
+    const texture = art.get(UNIT_ART.get(actor.itemId)) || placeholder;
+    const flesh = makeUnitSprite(texture);
+    const height = figure.userData.headHeight;
+    flesh.position.y = height / 2;
+    flesh.scale.set(height * texture.image.width / texture.image.height, height, 1);
+    figure.rotation.y = Math.atan2(camera.position.x - point.x, camera.position.z - point.z);
     flesh.userData.actorId = actor.id;
     figure.add(flesh);
     makeShadow(figure, 0, 0, .23);
@@ -361,18 +324,23 @@ export async function createBattleStage(container, config, group, participants =
   }
   let outlinedSprites = [];
   function setActorOutline(actorId, color) {
-    for (const sprite of outlinedSprites) sprite.userData.outline.visible = false;
+    for (const sprite of outlinedSprites) {
+      sprite.userData.outline.visible = false;
+      if (sprite.userData.contour) sprite.userData.contour.visible = true;
+    }
     outlinedSprites = [];
     if (!actorId || !color) return;
     if (actorId === primaryId) {
       outlinedSprites = [...figures.values()].filter((figure) => !figure.dead).map((figure) => figure.mesh);
     } else {
       const entry = [...participantsOnStage].find(([actor]) => actor.id === actorId);
-      const sprite = entry?.[1].userData.portrait?.sprite;
-      if (sprite) outlinedSprites.push(sprite);
+      const portrait = entry?.[1].userData.portrait;
+      if (portrait) outlinedSprites.push(portrait.sprite);
+      if (portrait?.body) outlinedSprites.push(portrait.body);
     }
     for (const sprite of outlinedSprites) {
       const outline = sprite.userData.outline ||= makeSpriteOutline(sprite, renderer.getPixelRatio());
+      if (sprite.userData.contour) sprite.userData.contour.visible = false;
       outline.material.uniforms.outlineColor.value.set(color);
       outline.visible = true;
     }
@@ -382,6 +350,7 @@ export async function createBattleStage(container, config, group, participants =
     const figure = participantsOnStage.get(actor);
     if (!figure) return null;
     const portrait = figure.userData.portrait;
+    if (figure.userData.groundItem && portrait) return projectPoint(figure.position, portrait.sprite.position.y);
     const height = portrait ? portrait.sprite.position.y + portrait.sprite.scale.y * .11 * (1 - portrait.fall) : figure.userData.headHeight * .61;
     return projectPoint(figure.position, figure.position.y + height);
   }
@@ -393,7 +362,9 @@ export async function createBattleStage(container, config, group, participants =
   speech.setAttribute("role", "status");
   speech.hidden = true;
   container.append(speech);
-  const storyPanel = container.closest(".battle-layout")?.querySelector("#battleStory");
+  const layout = container.closest(".battle-layout");
+  const storyPanel = layout?.querySelector("#battleStory");
+  const hud = layout?.querySelector("#battleHud");
   let storyBounds = null;
   let speechSize;
 
@@ -440,7 +411,7 @@ export async function createBattleStage(container, config, group, participants =
 
   function placeLabel({ width, height }, x, y, { topInset = 4, bottomInset = 5 } = {}) {
     const clampX = (left) => Math.max(4, Math.min(size.width - width - 4, Math.round(left)));
-    const lastRow = Math.max(4, size.height - height - bottomInset);
+    const lastRow = Math.max(4, size.fieldHeight - height - bottomInset);
     const firstRow = Math.min(lastRow, Math.max(4, Math.round(topInset)));
     const clampY = (top) => Math.max(firstRow, Math.min(lastRow, Math.round(top)));
     const left = clampX(x);
@@ -506,28 +477,57 @@ export async function createBattleStage(container, config, group, participants =
     for (const [actor, figure] of participantsOnStage) {
       if (!figure.visible) continue;
       const portrait = figure.userData.portrait;
-      const head = portrait ? portrait.sprite.position.y * 2 : figure.userData.headHeight;
-      positionLabel(actor.id, figure.position, head, 0, -.76 * (portrait?.fall || 0));
+      const head = figure.userData.headHeight ?? portrait.sprite.position.y * 2;
+      // 露西的披风向左展开，站立时脸部中心约在贴图宽度的 68% 处。
+      const standingOffset = (actor.combatantId || actor.id) === "lucy" ? portrait.width * .18 : 0;
+      const fall = portrait?.fall || 0;
+      positionLabel(actor.id, figure.position, head, 0, standingOffset * (1 - fall) - .76 * fall);
     }
   }
 
   let frame = 0;
   let disposed = false;
   let previousFrame = performance.now();
-  const size = { width: 0, height: 0 };
+  const size = { width: 0, height: 0, fieldHeight: 0 };
+  // 只叠加视线角度，保留滚轮和拖动设置的机位。先左右转头，再俯仰。
+  let basePitch = 0;
+  const focus = new THREE.Vector2();
+  const look = new THREE.Vector2();
+  const maxYaw = THREE.MathUtils.degToRad(1.8);
+  const maxPitch = THREE.MathUtils.degToRad(1.05);
+  function setPointerFocus(nx = 0, ny = 0) {
+    focus.set(nx, ny).clampScalar(-1, 1);
+  }
+
+  function applyLook() {
+    camera.rotation.set(basePitch - look.y * maxPitch, -look.x * maxYaw, 0, "YXZ");
+  }
+
+  function followPointer(elapsed) {
+    if (reducedMotion.matches) focus.set(0, 0);
+    if (look.equals(focus)) return false;
+    look.lerp(focus, reducedMotion.matches ? 1 : 1 - Math.exp(-14 * elapsed));
+    if (look.distanceToSquared(focus) < 0.00001) look.copy(focus);
+    applyLook();
+    return true;
+  }
+
   const resize = () => {
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
-    if (width === size.width && height === size.height) return;
-    size.width = width;
-    size.height = height;
-    camera.aspect = width / height;
-    // Frame space for intents above the portraits and vitals below their feet.
-    const compact = height < 280 || camera.aspect < 1.25;
-    camera.lookAt(0, compact ? 1.25 : 1.45, -3.2);
+    // The HUD slides without changing its height. Keep the units framed above it
+    // and extend the camera view down to the bottom of the full-size canvas.
+    const fieldHeight = Math.max(1, height - (hud?.offsetHeight ?? 0));
+    if (width === size.width && height === size.height && fieldHeight === size.fieldHeight) return;
+    Object.assign(size, { width, height, fieldHeight });
+    const aspect = width / fieldHeight;
+    const compact = fieldHeight < 280 || aspect < 1.25;
+    basePitch = compact ? -.035 : 0;
+    applyLook();
     const minHalfSpan = options.authored ? .55 : group ? .39 : primaryArt && participants.length ? .24 : .16;
-    camera.fov = Math.max(compact ? 36 : 29, THREE.MathUtils.radToDeg(2 * Math.atan(minHalfSpan / camera.aspect)));
-    const span = 2 * 10.5 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    camera.fov = Math.max(compact ? 36 : 29, THREE.MathUtils.radToDeg(2 * Math.atan(minHalfSpan / aspect)));
+    camera.setViewOffset(width, fieldHeight, 0, 0, width, height);
+    const span = 2 * 10.5 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect;
     if (config && !group && !anchor) {
       const primary = figures.get(0);
       primary.homeX = primary.targetX = participants.length ? Math.min(span * (compact ? .25 : .31), 4.6) : 0;
@@ -542,7 +542,6 @@ export async function createBattleStage(container, config, group, participants =
       }
       figure.rotation.y = Math.atan2(camera.position.x - figure.position.x, camera.position.z - figure.position.z);
     }
-    camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     for (const label of labels.values()) {
       label.status = measure(label.status.element);
@@ -556,7 +555,30 @@ export async function createBattleStage(container, config, group, participants =
   };
   const observer = new ResizeObserver(resize);
   observer.observe(container);
+  if (hud) observer.observe(hud);
   resize();
+
+  function moveCamera(x, z) {
+    camera.position.x = THREE.MathUtils.clamp(x, -1.6, 1.6);
+    camera.position.z = THREE.MathUtils.clamp(z, home.z - 1.25, home.z + 2.5);
+    camera.updateMatrixWorld();
+    for (const figure of participantsOnStage.values()) {
+      if (!figure.userData.portrait || figure.userData.groundItem) continue;
+      figure.rotation.y = Math.atan2(camera.position.x - figure.position.x, camera.position.z - figure.position.z);
+      figure.updateMatrixWorld();
+    }
+    layoutLabels();
+  }
+  function resetCamera() {
+    setPointerFocus();
+    look.set(0, 0);
+    applyLook();
+    moveCamera(home.x, home.z);
+  }
+  // 编辑器继续用拖动摆放单位，游戏才绑定镜头手势。
+  if (options.canMoveCamera) {
+    bindCameraGestures(renderer.domElement, camera, moveCamera, options.canMoveCamera);
+  }
 
   function animate() {
     if (disposed) return;
@@ -564,6 +586,7 @@ export async function createBattleStage(container, config, group, participants =
     const now = performance.now();
     const elapsed = Math.min(.1, (now - previousFrame) / 1000);
     previousFrame = now;
+    const turned = followPointer(elapsed);
     const poseBlend = reducedMotion.matches ? 1 : 1 - Math.exp(-14 * elapsed);
     for (const [actor, figure] of participantsOnStage) {
       const destroyed = actor.retainsRemains && actor.hp === 0;
@@ -579,6 +602,7 @@ export async function createBattleStage(container, config, group, participants =
       mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, point?.z ?? visual.targetZ, movement);
       visual.pinLean = THREE.MathUtils.lerp(visual.pinLean, Number(Boolean(pinning)), poseBlend);
       mesh.renderOrder = pinning ? 2 : 0;
+      if (mesh.userData.contour) mesh.userData.contour.renderOrder = mesh.renderOrder;
       if (mesh.userData.outline) mesh.userData.outline.renderOrder = mesh.renderOrder;
       shadow.position.x = mesh.position.x;
       shadow.position.z = mesh.position.z;
@@ -601,6 +625,7 @@ export async function createBattleStage(container, config, group, participants =
     }
     renderer.render(scene, camera);
     layoutLabels();
+    if (turned) options.onCameraTurn?.();
   }
   animate();
 
@@ -668,7 +693,7 @@ export async function createBattleStage(container, config, group, participants =
     const [actor, figure] = entry;
     actor.position = { ...point };
     figure.position.set(point.x, 0, point.z);
-    figure.rotation.y = Math.atan2(camera.position.x - point.x, camera.position.z - point.z);
+    if (!figure.userData.groundItem) figure.rotation.y = Math.atan2(camera.position.x - point.x, camera.position.z - point.z);
   }
 
   function hit(ids) {
@@ -690,18 +715,18 @@ export async function createBattleStage(container, config, group, participants =
     cancelAnimationFrame(frame);
     observer.disconnect();
     labels.clear();
-    paving.dispose();
-    skyTexture.dispose();
-    for (const map of sceneryTextures) map.dispose();
-    for (const map of art.values()) map.dispose();
+    const textures = new Set(art.values());
     const geometries = new Set();
     const materials = new Set();
     scene.traverse((object) => {
       if (object.isMesh) {
+        if (object.isInstancedMesh) object.dispose();
+        if (object.material.map) textures.add(object.material.map);
         geometries.add(object.geometry);
         materials.add(object.material);
       }
     });
+    for (const map of textures) map.dispose();
     for (const entry of geometries) entry.dispose();
     for (const entry of materials) entry.dispose();
     renderer.dispose();
@@ -710,5 +735,5 @@ export async function createBattleStage(container, config, group, participants =
     renderer.domElement.remove();
   }
 
-  return { telegraph, strike, settle, hit, kill, updateFormation, getEnemyScreenPoint, participantPoint, pickActor, setActorOutline, groundPoint, moveActor, addParticipant, addItemActor, setLabels, setSpeech, setSuppressedActor, dispose };
+  return { telegraph, strike, settle, hit, kill, updateFormation, getEnemyScreenPoint, participantPoint, pickActor, setActorOutline, groundPoint, moveActor, addParticipant, addItemActor, setLabels, setSpeech, setSuppressedActor, setPointerFocus, resetCamera, dispose };
 }

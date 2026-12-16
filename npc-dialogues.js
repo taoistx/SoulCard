@@ -8,11 +8,6 @@
   const ITEM_IDS = Object.keys(typeof ITEM_LIBRARY !== "undefined" ? ITEM_LIBRARY : typeof require === "function" ? require("./item-catalog.js") : {});
   const STANCES = Object.freeze({ hostile: "敌对", friendly: "友好", neutral: "中立" });
   const ACTIONS = { fight_eddie: "与艾迪战斗", fight_bell: "与丧钟战斗", shop_eddie: "打开艾迪商店" };
-  Object.assign(ACTIONS, {
-    v06_lucy_camp: "lucy · 安置营地", v06_lucy_climb: "lucy · 选择上山",
-    v06_lucy_bandage: "lucy · 包扎", v06_lucy_supply: "lucy · 留包扎材料",
-    v06_lucy_protection: "lucy · 交付防护",
-  });
   const NUMERIC_SOURCES = new Set(["day", "sacrificedCount"]);
   const NUMERIC_OPERATORS = new Set(["eq", "ne", "gte", "lte"]);
   const FLAG_OPERATORS = new Set(["exists", "notExists", "eq", "ne"]);

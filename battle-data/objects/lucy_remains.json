@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lucyRemains",
+  "kind": "object",
+  "displayName": "露西的遗体",
+  "maxHp": 1,
+  "invulnerable": true,
+  "observe": true,
+  "dialogueId": "object_lucyRemains"
+}

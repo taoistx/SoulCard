@@ -98,13 +98,15 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     });
     await page.waitForFunction(() => !processingActions);
     assert.equal(await page.evaluate(() => state.hand[0].fatigue), 2);
+    assert.equal(await page.locator("#hand .card-art .card-fatigue").innerText(), "透支2");
+    assert.equal(await page.locator("#hand .card").evaluate(card => getComputedStyle(card).filter), "none");
     await page.evaluate(() => {
       const tired = activeBattle.cardInstances[0], other = activeBattle.cardInstances[1];
       state.hand = []; state.handCostDeltas = []; state.discard = []; state.deck = [other, tired];
       enqueueAction(() => resolveScry(CARD_LIBRARY.preRead));
     });
     await page.waitForFunction(() => state.choice?.kind === "deck");
-    assert.match(await page.locator("#hand .card").first().innerText(), /透支 2 层/);
+    assert.deepEqual(await page.locator("#hand .card-art").allTextContents(), ["透支2", ""]);
     await page.locator("#hand .card").first().click();
     await page.waitForFunction(() => !processingActions);
     assert.deepEqual(await page.evaluate(() => ({ identity: state.hand[0] === activeBattle.cardInstances[0], fatigue: state.hand[0].fatigue, other: state.deck[0].instanceId })), { identity: true, fatigue: 2, other: "card_2" });

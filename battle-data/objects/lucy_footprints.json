@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "lucyFootprints",
+  "kind": "object",
+  "displayName": "露西的脚印",
+  "maxHp": 1,
+  "invulnerable": true,
+  "dialogueId": "object_lucyFootprints"
+}

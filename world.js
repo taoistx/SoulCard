@@ -331,12 +331,12 @@ function removeFlag(key) {
   renderWorld();
 }
 
-function setNpcHp(npc, value, source, battleNode) {
+function setNpcHp(npc, value, source, battleNode, nodeId = npc.locationNodeId) {
   if (!Number.isFinite(value) || npc.hp === 0) return;
   const hp = Math.max(0, Math.min(value, npc.maxHp));
   if (hp === npc.hp) return;
   npc.hpHistory.push({
-    day: world.day, nodeId: npc.locationNodeId, source, from: npc.hp, to: hp,
+    day: world.day, nodeId, source, from: npc.hp, to: hp,
     ...(battleNode === undefined ? {} : { battleNode }),
   });
   npc.hp = hp;
@@ -652,6 +652,7 @@ function moveAcrossWorldEdge(toId) {
     || entrances.find((edge) => !edge.revealFlag) || entrances[0];
   if (firstVisit) world.stamina--;
   world.currentNodeId = toId;
+  if (getFlag("lucyPlan") === "follow") world.npcs.lucy.locationNodeId = toId;
   if (firstVisit) world.exploredNodes.add(toId);
   renderWorld(); focusCameraOnNode(node);
   if (firstVisit) {
@@ -998,7 +999,6 @@ function getNpcDialogueContext() {
 
 async function runNpcAction(npcId, actionId) {
   if (actionId === "shop_eddie") return npcId === "eddie" && openWorldShop("eddie");
-  if (actionId.startsWith("v06_")) return runV06NpcAction(npcId, actionId);
   if (actionId === "fight_eddie") {
     await runBattle("eddie", "eddie");
   } else if (actionId === "fight_bell") {
@@ -1014,8 +1014,8 @@ function optionCostsStamina(option) {
   return option.action === "fight_eddie" || option.action === "fight_bell";
 }
 
-function showNpcDialogue(npcId, requestedNodeId = null, enter = true) {
-  const script = window.NpcDialogueData.get(npcId);
+function showNpcDialogue(npcId, requestedNodeId = null, enter = true, scriptId = npcId) {
+  const script = window.NpcDialogueData.get(scriptId);
   if (!script || getFlag(`${npcId}Killed`) || world.hp <= 0) return;
   if (Object.hasOwn(world.npcs, npcId) && getNpcLocationForToday(npcId) !== world.currentNodeId) return;
   const context = getNpcDialogueContext();
@@ -1028,24 +1028,24 @@ function showNpcDialogue(npcId, requestedNodeId = null, enter = true) {
     return;
   }
   const optionNode = runtime.resolveNode(script, nodeId, getNpcDialogueContext());
-  const useConfiguredOptionsOnly = npcId === "eddie";
+  const useConfiguredOptionsOnly = npcId === "eddie" || scriptId === "event_lucySurvived";
 
   const configuredOptions = (optionNode.options || []).map((option) => {
     const staminaCost = optionCostsStamina(option);
     return {
       label: option.label,
       hint: staminaCost ? staminaHint(option.hint || "消耗体力", 1) : option.hint,
-      enabled: option.enabled && v06NpcOptionEnabled(npcId, option.action) && (!staminaCost || canSpendStamina()) && (!option.shopId || canAccessWorldShop(option.shopId)),
+      enabled: option.enabled && (!staminaCost || canSpendStamina()) && (!option.shopId || canAccessWorldShop(option.shopId)),
       action: async () => {
         const freshContext = getNpcDialogueContext();
         if (!runtime.evaluateCondition(option.visibleWhen, freshContext) || !runtime.evaluateCondition(option.enabledWhen, freshContext) ||
-            !v06NpcOptionEnabled(npcId, option.action) || (staminaCost && !canSpendStamina()) ||
-            (option.shopId && !canAccessWorldShop(option.shopId)) || !runtime.canApplyEffects(option.effects, freshContext)) return showNpcDialogue(npcId, nodeId, false);
+            (staminaCost && !canSpendStamina()) ||
+            (option.shopId && !canAccessWorldShop(option.shopId)) || !runtime.canApplyEffects(option.effects, freshContext)) return showNpcDialogue(npcId, nodeId, false, scriptId);
         const completed = option.action ? await runNpcAction(npcId, option.action) : true;
-        if (completed === false || !runtime.applyEffects(option.effects, freshContext)) return showNpcDialogue(npcId, nodeId, false);
+        if (completed === false || !runtime.applyEffects(option.effects, freshContext)) return showNpcDialogue(npcId, nodeId, false, scriptId);
         if (option.stance) setFlag(`${npcId}Stance`, option.stance);
         if (option.shopId) { openWorldShop(option.shopId); return; }
-        if (option.next) showNpcDialogue(npcId, option.next);
+        if (option.next) showNpcDialogue(npcId, option.next, true, scriptId);
       },
     };
   });
@@ -1063,8 +1063,9 @@ function showNpcDialogue(npcId, requestedNodeId = null, enter = true) {
     title: node.title || script.name,
     bodyText: node.body,
     options: configuredOptions,
-    allowClose: !useConfiguredOptionsOnly || optionNode.allowClose,
+    allowClose: scriptId !== "event_lucySurvived" && (!useConfiguredOptionsOnly || optionNode.allowClose),
     showLeaveOption: !useConfiguredOptionsOnly,
+    leaveLabel: npcId === "lucy" ? "离开" : undefined,
   });
 }
 
@@ -1136,8 +1137,8 @@ function triggerNodeEvent(node, { arrivalPaid = false } = {}) {
 function leaveLucy() {
   const lucy = world.npcs.lucy;
   if (lucy.hp > 0) {
-    Object.assign(lucy.flags, { fled: true, rescue: "fled" });
-    lucy.locationNodeId = null;
+    Object.assign(lucy.flags, { fled: true, rescue: "fled", travelled: true });
+    lucy.locationNodeId = "stoneBush";
   }
   lucy.flags.stayed = false;
 }
@@ -1280,7 +1281,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
       engageScene: Boolean(activeWorldScene), sceneActorId: activeWorldScene?.actorId,
       locationLabel: getCurrentNode().label,
       playerHp: world.hp, playerMaxHp: world.maxHp,
-      encounter: options.encounter, items: world.inventory,
+      encounter: options.encounter, companion: lucyCompanion(), items: world.inventory,
       cardInstances: world.deck.map((card) => ({ ...card })),
       openingDelay: options.openingDelay || 0,
       openingDamage: options.openingDamage || 0,
@@ -1320,6 +1321,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
     options.onResult?.(battle);
     return battle;
   }
+  if (battle.companion) commitLucyBattle(battle.companion);
   world.hp = battle.playerHp;
   for (const [itemId, count] of Object.entries(battle.itemsUsed || {})) removeItem(itemId, count);
   if (battle.removedCardIds?.length) {
@@ -1448,6 +1450,10 @@ function checkpointWorldScene(session, result) {
       const progress = session.saved[actor.id];
       const destroyed = progress.hp > 0 && actor.hp === 0;
       progress.hp = actor.hp;
+      if (destroyed && object.id === "lucyFungus") {
+        if (getFlag("lucyMature")) addCard("despair");
+        markLucyKilled("fungusDestroyed", session.node.id);
+      }
       const collectNotice = (panel) => notices.push({
         panel, actorId: actor.id, inspiration: destroyed && object.inspirationOnDestroy,
       });
@@ -1472,8 +1478,13 @@ function checkpointWorldScene(session, result) {
       continue;
     }
     if (unit?.npcModelId) {
-      if (unit.npcModelId === "lucy") commitLucyBattle(actor);
-      else commitNpcBattle(world.npcs[unit.npcModelId], actor);
+      if (unit.npcModelId === "lucy") {
+        commitLucyBattle(actor);
+        if (unit.fearFlight && actor.departed && actor.hp > 0) {
+          world.npcs.lucy.locationNodeId = null;
+          world.npcs.lucy.flags.plan = "fugitive";
+        }
+      } else commitNpcBattle(world.npcs[unit.npcModelId], actor);
       continue;
     }
     const firstDefeat = actor.hp === 0 && session.saved[actor.id] !== 0;
@@ -1485,7 +1496,7 @@ function checkpointWorldScene(session, result) {
   }
   if (result.encounter && isCrossroadsSite(session.node)) {
     const progress = world.eventStates.lucyCrossroads;
-    settleCrossroads(progress, result.encounter, true);
+    settleCrossroads(progress, result.encounter, true, result.exiting);
     if (result.won && progress.resolved) {
       if (getFlag("lucyStayed") && getFlag("lucyLocation") === session.node.id) {
         session.actorId = "lucy";
@@ -1523,18 +1534,45 @@ async function enterWorldScene(node, sceneId, arrivalPaid, encounter) {
   const spent = enemy && !arrivalPaid;
   if (spent) spendStamina();
   const units = [];
+  const lucy = world.npcs.lucy;
+  const companion = lucyCompanion();
   for (const unit of scene.units) {
+    if (unit.npcModelId === "lucy" && companion) continue;
     const object = battleSceneObjects.get(unit.combatantId);
     if (object) {
+      if (object.id === "lucyFungus" && !lucy.flags.fungus) continue;
+      if (object.id === "lucyRemains" && !lucy.flags.remains) continue;
+      if (object.id === "lucyFootprints" && isCrossroadsSite(node)) {
+        if (lucy.flags.fungus) continue;
+        const lucyHere = !companion && getNpcLocationForToday("lucy") === node.id;
+        if (lucyHere && !encounter) continue;
+        if (getFlag("lucyKilled") && !getFlag("lucyTravelled")) continue;
+        saved[unit.id] ||= { hp: object.maxHp };
+        units.push({ ...unit, hp: object.maxHp, revealOnFlee: lucyHere ? "lucy" : null });
+        continue;
+      }
       const progress = saved[unit.id] ||= { hp: object.maxHp };
       const retainsRemains = !object.unstable && Boolean(window.WorldDialogueData.get(object.dialogueId)?.nodes.depleted);
-      if (progress.hp > 0 || retainsRemains) units.push({ ...unit, hp: progress.hp, retainsRemains });
+      if (progress.hp > 0 || retainsRemains) {
+        const instance = { ...unit, hp: progress.hp, retainsRemains };
+        if (object.id === "lucyFungus") instance.mature = Boolean(lucy.flags.mature);
+        units.push(instance);
+      }
       const spawned = dailySceneObjectSpawn(unit, object, progress);
       if (spawned) units.push(spawned);
     } else if (sceneNpcPresent(unit, node.id) && (unit.npcModelId || saved[unit.id] !== 0)) {
       const npc = unit.npcModelId && world.npcs[unit.npcModelId];
       units.push(npc ? { ...window.BattleSceneData.resolveUnit(unit, world.npcs), ...npcBattleState(npc) } : { ...unit, hp: saved[unit.id] });
     }
+  }
+  if (companion) {
+    const position = scene.units.find((unit) => unit.npcModelId === "lucy")?.position;
+    units.push({ ...companion, position: position || { x: -2.6, z: -2.4 } });
+  }
+  const atStones = sceneId === "stoneBush" && !companion && units.find((unit) => unit.npcModelId === "lucy");
+  if (atStones && lucy.flags.fearsPlayer) {
+    atStones.fearFlight = true;
+    atStones.fleeSkill = lucy.skills.find((skill) => skill.action === "flee");
   }
   const session = { node, saved, units: new Map(units.map((unit) => [unit.id, unit])), actorId: null };
   activeWorldScene = session;
@@ -1546,6 +1584,12 @@ async function enterWorldScene(node, sceneId, arrivalPaid, encounter) {
       items: world.inventory, cardInstances: world.deck, encounter,
       scene: {
         enemy, units,
+        onReady() {
+          if (atStones && !atStones.fearFlight && lucy.flags.helped && !lucy.flags.reunited) {
+            session.actorId = lucy.id;
+            showNpcDialogue(lucy.id, null, true, "event_lucySurvived");
+          }
+        },
         readPlayer: () => ({ hp: world.hp, maxHp: world.maxHp, items: world.inventory, deck: world.deck }),
         readNpc: (id) => npcBattleState(world.npcs[id]),
         readNpcStance: (unit) => unit?.interaction?.kind === "npc" ? getFlag(`${unit.interaction.dialogueId}Stance`) : undefined,

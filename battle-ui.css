@@ -34,14 +34,17 @@
 .battle-layout :is(button,.turn-cell):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .battle-layout button:disabled { opacity: .55; cursor: default; }
 .hud-symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
-.battle-view { position: relative; grid-area: 1/1/2/-1; z-index: -1; overflow: hidden; }
+.battle-view { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .battle-view .battle-stage { inset: 0; z-index: 0; pointer-events: auto; }
 .battle-view::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 47%, transparent 45%, #1a110f66 100%),
-    linear-gradient(0deg,#0c0909c9,transparent 31%);
+    linear-gradient(0deg,#0c090984,transparent 28%);
 }
-.field-drop-zone { position: absolute; inset: 0; pointer-events: none; }
+.field-drop-zone {
+  position: absolute; inset: 0 0 var(--hud-space); pointer-events: none;
+  transition: bottom var(--hud-slide);
+}
 .battle-header {
   position: absolute; z-index: 2; top: 0; inset-inline: var(--pad); display: flex;
   align-items: start; justify-content: space-between; gap: 12px; padding-top: clamp(10px,3vh,30px);
@@ -75,6 +78,7 @@
 .battle-hud-dock { grid-area: 2/1/3/-1; position: relative; z-index: 3; }
 .battle-hud {
   position: absolute; top: 0; inset-inline: 0; height: var(--hud-height); z-index: 1;
+  pointer-events: auto;
   display: grid; grid-template-columns: var(--battle-columns);
   grid-template-rows: var(--timeline-height) var(--hand-height);
   transition: top var(--hud-slide), visibility 0s;
@@ -299,7 +303,10 @@
 #battleStoryText { max-height: min(25vh, 180px); overflow: auto; pointer-events: auto; scrollbar-width: thin; white-space: pre-line; }
 .target-selection button { font-size: 11px; padding: 2px 7px; margin-left: 8px; }
 
-.battle-hud::after { content: ""; grid-area: 2/1/-1/-1; z-index: -1; background: radial-gradient(ellipse at 50% 120%,#32181380,transparent 70%),#0c0909; }
+.battle-hud::after {
+  content: ""; position: absolute; inset: -44px 0 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(transparent, #0c09097a 44px, #0c090966 calc(44px + var(--timeline-height)), #0c09091a 62%, #0c090960);
+}
 .player-marker {
   grid-area: 1/1/-1/2; z-index: 4; align-self: end; justify-self: stretch;
   margin: 0 8px clamp(10px,3vh,30px) var(--pad); padding: 2px 0; min-width: 0;
@@ -389,6 +396,11 @@
   flex: 1 1 0; min-height: 34px; margin: 0; border: 1px solid #735533;
   border-radius: 4px 4px 0 0; background: linear-gradient(0deg,#100b09aa,transparent 55%),url("assets/battle-units/card-art.webp") var(--art,50%) 48% / 500% auto;
 }
+.card-art .card-fatigue {
+  position: absolute; left: 2px; bottom: 2px; z-index: 1;
+  padding: 2px 5px; border: 1px solid #c08455; border-radius: 3px;
+  background: #321611ed; color: #ffda92; font: 700 12px/1.2 "Microsoft YaHei",sans-serif;
+}
 .card[data-card-art="thrust"] { --art: 0%; }
 .card[data-card-art="quick"] { --art: 25%; }
 .card[data-card-art="humusSpore"] .card-art {
@@ -420,7 +432,6 @@
 .card.collection-card:is(:hover,:focus-visible) { transform: none; filter: none; }
 .card.collection-card:enabled:is(:hover,:focus-visible),.card.collection-card.claimed { border-color: #f1cd83; outline: 1px solid #f1cd83; outline-offset: 2px; }
 .card.battle-deck-card { cursor: default; }
-.card.battle-deck-card.fatigue,.card.battle-deck-card.fatigue:hover { filter: saturate(.2); }
 .card.battle-reward-card:disabled:not(.claimed) { opacity: .45; cursor: default; }
 .card.battle-reward-card.claimed { filter: none; cursor: default; }
 .collection-card-world { margin: 8px 2px 0; color: #aaa69e; font: 12px/1.5 sans-serif; text-align: left; }

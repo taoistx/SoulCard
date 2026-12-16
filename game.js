@@ -488,6 +488,7 @@ function makeSceneActor(unit) {
     id: unit.id, combatantId: config.id, name: config.displayName, position: unit.position,
     hp: Math.min(unit.hp ?? config.maxHp, config.maxHp), maxHp: config.maxHp, stance: "neutral",
     block: 0, intents: [], sceneUnit: unit, sceneObject: config, retainsRemains: unit.retainsRemains,
+    departed: Boolean(unit.revealOnFlee),
   };
   const maxHp = unit.maxHp ?? config.stats?.maxHp ?? 1;
   return {
@@ -501,6 +502,27 @@ function makeSceneActor(unit) {
       canEatFlesh: unit.canEatFlesh, supportBuildsTrust: unit.supportBuildsTrust,
     } : {}),
   };
+}
+
+// 逃跑意图沿用 NPC 模型的技能。同行只在真正发生战斗时开始计时。
+function makeFleeingNpc(unit) {
+  return {
+    ...unit, block: 0, intents: [], stance: unit.fearFlight ? "hostile" : "friendly",
+    sceneUnit: activeBattle.scene ? unit : undefined,
+  };
+}
+
+function beginCompanionFlight(enemy) {
+  const companion = state.actors.find((actor) => actor.companion);
+  if (!companion?.hp || companion.fleeingThisBattle) return;
+  companion.departed = false;
+  companion.fleeingThisBattle = true;
+  companion.intents = [{ ...companion.fleeSkill, countdown: companion.fleeSkill.windup }];
+  if (enemy && (enemy.combatant?.id === "dungling" || enemy.group) && !enemy.suppression) {
+    enemy.targetId = battleRandom() < .5 ? companion.id : "player";
+    enemy.hostileOnTargetLoss = true;
+    enemy.hostileWhenHit = true;
+  }
 }
 
 function resetState() {
@@ -568,9 +590,15 @@ function resetState() {
       // 剧情参与者已有逃跑等意图，沿用同一实例并绑定场景中的位置和交互。
       const participant = actorById(unit.id);
       if (participant) Object.assign(participant, { sceneUnit: unit, position: unit.position });
-      else state.actors.push(makeSceneActor(unit));
+      else if (unit.fleeSkill) {
+        const actor = makeFleeingNpc(unit);
+        if (unit.fearFlight) actor.intents.push({ ...unit.fleeSkill, countdown: unit.fleeSkill.windup });
+        state.actors.push(actor);
+      } else state.actors.push(makeSceneActor(unit));
     }
   }
+  if (!scene && activeBattle.companion) state.actors.push(makeFleeingNpc(activeBattle.companion));
+  if (enemy && enemy.stance === "hostile") beginCompanionFlight(enemy);
   if (enemy?.suppression) {
     interruptFlee(actorById(state.enemy.suppression.targetId));
     ensureEnemyIntentQueue();
@@ -890,9 +918,7 @@ function cardDescriptionMarkup(text = "") {
 function cardBattleDescriptionMarkup(card) {
   const keyword = card.keywords?.includes(CARD_KEYWORD.LIFE)
     ? '<strong title="进入无敌对单位的场景时，必定抽上手。">生活</strong> · ' : "";
-  const fatigue = card.fatigue
-    ? `<strong title="每层增加 1 时刻，成功打出后清空。">透支 ${card.fatigue} 层</strong> · ` : "";
-  return keyword + fatigue + cardDescriptionMarkup(card.text);
+  return keyword + cardDescriptionMarkup(card.text);
 }
 
 // Shared by battle cards and the World interaction picker; an absent effect stays blank.
@@ -905,9 +931,11 @@ function cardEffectsMarkup(card) {
 
 // One card face for the hand, deck inspection and battle rewards.
 function battleCardFaceMarkup(card, cost, key, footer) {
+  const fatigue = card.fatigue
+    ? `<strong class="card-fatigue" title="每层增加 1 时刻，时间轴正常推进时打出可清空。">透支${card.fatigue}</strong>` : "";
   return `<span class="card-time"><span>${cost}</span></span>
     <p class="card-type">${card.typeLabel ?? CARD_SCHOOL_LABELS[card.school] ?? "卡牌"}</p>
-    <span class="card-art" aria-hidden="true"></span>
+    <span class="card-art">${fatigue}</span>
     <h3>${card.name}</h3>
     <p class="battle-card-description">${cardBattleDescriptionMarkup(card)}</p>
     <span class="battle-card-footer"><span class="card-key">${key}</span><span class="card-speed">${footer}</span></span>`;
@@ -1073,7 +1101,8 @@ function renderHand() {
     button.dataset.cardArt = card.id;
     if (card.school) button.dataset.school = card.school;
     button.disabled = !state.active || ritualLocked || (handChoice && !selectable);
-    button.setAttribute("aria-label", ritualLocked ? `${card.name}，需要献祭心脏才能使用` : `${card.name}，消耗 ${effectiveCost} 个时间节点${restriction ? "，" + restriction : ""}`);
+    const usage = ritualLocked ? "需要献祭心脏才能使用" : `消耗 ${effectiveCost} 个时间节点${restriction ? "，" + restriction : ""}`;
+    button.setAttribute("aria-label", `${card.name}，${usage}${card.fatigue ? `，透支${card.fatigue}` : ""}`);
     button.innerHTML = battleCardFaceMarkup(card, effectiveCost, index < 10 ? (index + 1) % 10 : "",
       `${ritualLocked ? "心脏仍在 · 无法使用" : restriction || (interruptReady ? "可打断" : clashReady ? "拼刀" : defenseReady ? (card.guard || card.block ? "格挡" : "耐受") : risky ? "危险" : card.label)} · ${targetLabel}`);
     button.addEventListener("mouseenter", () => previewCard(cardId, index));
@@ -1102,7 +1131,7 @@ function renderDeckChoiceCards() {
     button.className = `card battle-card-face ${card.type}${card.fatigue ? " fatigue" : ""} choice-selectable`;
     button.dataset.cardArt = card.id;
     if (card.school) button.dataset.school = card.school;
-    button.setAttribute("aria-label", `选择 ${card.name}`);
+    button.setAttribute("aria-label", `选择 ${card.name}${card.fatigue ? `，透支${card.fatigue}` : ""}`);
     button.innerHTML = battleCardFaceMarkup(card, getEffectiveCardCost(card), index + 1, "选择 · 入手");
     button.addEventListener("mouseenter", () => previewCard(cardId, null));
     button.addEventListener("focus", () => previewCard(cardId, null));
@@ -1303,6 +1332,7 @@ function beginCardDrag(event, handIndex, source) {
 
   dragState = {
     pointerId: event.pointerId,
+    pointerType: event.pointerType,
     handIndex,
     card,
     source,
@@ -1324,6 +1354,7 @@ function beginCardDrag(event, handIndex, source) {
   window.addEventListener("pointermove", updateDrag, { passive: false });
   window.addEventListener("pointerup", finishCardDrag, { passive: false });
   window.addEventListener("pointercancel", cancelActiveDrag, { passive: false });
+  window.addEventListener("blur", cancelActiveDrag);
 }
 
 function battlePointerTarget(x, y) {
@@ -1350,13 +1381,32 @@ function syncActorOutline() {
 }
 
 function trackBattlePointer(event) {
-  if (!state.active || dragState || itemDrag || event.pointerType === "touch" || sceneOverlayOpen()) return;
-  const { actorId } = battlePointerTarget(event.clientX, event.clientY);
-  state.pointedActorId = actorId;
+  if (!state.active || event.pointerType === "touch" || sceneOverlayOpen()) return;
+  const { clientX: x, clientY: y } = event;
+  state.battlePointer = { x, y };
+  if (event.type === "pointermove") {
+    battleStage?.setPointerFocus(x * 2 / window.innerWidth - 1, y * 2 / window.innerHeight - 1);
+  }
+  if (dragState || itemDrag) return;
+  state.pointedActorId = battlePointerTarget(x, y).actorId;
+  syncActorOutline();
+}
+
+// 指针停下后镜头还会跟进几帧，用最新的投影更新悬停和拖动目标。
+function refreshBattleAim() {
+  if (!state.active || !state.battlePointer || sceneOverlayOpen()) return;
+  const { x, y } = state.battlePointer;
+  if (dragState) return updateDragTarget(true);
+  if (itemDrag) {
+    if (itemDrag.ghost) updateItemDropHint(x, y);
+    return;
+  }
+  state.pointedActorId = battlePointerTarget(x, y).actorId;
   syncActorOutline();
 }
 
 function clearBattlePointer() {
+  state.battlePointer = null;
   state.pointedActorId = null;
   syncActorOutline();
 }
@@ -1372,20 +1422,25 @@ function updateDrag(event) {
   dragState.x = event.clientX;
   dragState.y = event.clientY;
   const dx = event.clientX - dragState.startX;
-  const dy = event.clientY - dragState.startY;
-  const distance = Math.hypot(dx, dy);
-  if (Math.hypot(event.clientX - dragState.pressX, event.clientY - dragState.pressY) >= 7) dragState.moved = true;
+  const travel = Math.hypot(event.clientX - dragState.pressX, event.clientY - dragState.pressY);
+  if (travel >= 7) dragState.moved = true;
   const tilt = Math.max(-10, Math.min(10, dx / 18));
   dragState.ghost.style.left = `${event.clientX}px`;
   dragState.ghost.style.top = `${event.clientY}px`;
   dragState.ghost.style.setProperty("--drag-tilt", `${tilt}deg`);
 
-  const nx = (event.clientX / window.innerWidth - .5) * 2;
-  const ny = (event.clientY / window.innerHeight - .5) * 2;
-  setParallax(nx, ny);
+  if (!battleStage) setParallax(event.clientX * 2 / window.innerWidth - 1, event.clientY * 2 / window.innerHeight - 1);
+  updateDragTarget();
+}
 
-  const { onField, actorId: hitId } = battlePointerTarget(event.clientX, event.clientY);
-  state.pointedActorId = event.pointerType === "touch" ? null : hitId;
+function updateDragTarget(cameraTurned = false) {
+  if (!dragState) return;
+  const { x, y, startX, startY, pointerType } = dragState;
+  const { onField, actorId: hitId } = battlePointerTarget(x, y);
+  if (cameraTurned && hitId === dragState.hitId && onField === dragState.onField) return;
+  dragState.hitId = hitId;
+  dragState.onField = onField;
+  state.pointedActorId = pointerType === "touch" ? null : hitId;
   const legal = BattleField.cardTargets(state.actors, dragState.card);
   const actor = legal.find((unit) => unit.id === hitId);
   if (dragState.targetId !== actor?.id) {
@@ -1399,8 +1454,8 @@ function updateDrag(event) {
   const target = els.playerDropZone;
   const targetRect = target.getBoundingClientRect();
   const useReleaseZone = onField && !hitId && legal.length === 1;
-  dragState.valid = distance > 45 && (Boolean(actor) || (useReleaseZone && event.clientX >= targetRect.left && event.clientX <= targetRect.right &&
-    event.clientY >= targetRect.top && event.clientY <= targetRect.bottom));
+  dragState.valid = Math.hypot(x - startX, y - startY) > 45 && (Boolean(actor) || (useReleaseZone &&
+    x >= targetRect.left && x <= targetRect.right && y >= targetRect.top && y <= targetRect.bottom));
 
   syncActorOutline();
   dragState.ghost.classList.toggle("valid", dragState.valid);
@@ -1417,7 +1472,8 @@ function updateDrag(event) {
 function finishCardDrag(event) {
   if (!dragState || (event.pointerId !== undefined && event.pointerId !== dragState.pointerId)) return;
   event.preventDefault?.();
-  const { valid, card, ghost, startX, startY, handIndex, targetId } = dragState;
+  if (dragState.moved) updateDrag(event);
+  const { valid, ghost, startX, startY, handIndex, targetId } = dragState;
 
   const tapped = !dragState.moved && Math.hypot(event.clientX - dragState.pressX, event.clientY - dragState.pressY) < 7;
   if (!valid && !tapped) {
@@ -1446,10 +1502,11 @@ function cleanupDrag(committed = false) {
   window.removeEventListener("pointermove", updateDrag);
   window.removeEventListener("pointerup", finishCardDrag);
   window.removeEventListener("pointercancel", cancelActiveDrag);
+  window.removeEventListener("blur", cancelActiveDrag);
   state.hoveredCard = null;
   state.hoveredHandIndex = null;
   renderTimeline();
-  resetParallax();
+  if (!battleStage) resetParallax();
   dragState = null;
   syncActorOutline();
   if (committed) ghost.remove();
@@ -1604,8 +1661,7 @@ function actorImpactPoint(actor) {
 }
 
 function getPlayerImpactPoint() {
-  if (battleStage) return getVfxPoint(els.battleStage, .5, .9);
-  return getVfxPoint(els.playerDropZone, .5, .48);
+  return getVfxPoint(els.playerDropZone, .5, battleStage ? .9 : .48);
 }
 
 function getPlayerDamageNumberPoint() {
@@ -1765,6 +1821,10 @@ function sceneOverlayOpen() {
   return $("#battleDeckDialog").open || Boolean(activeBattle?.scene?.isOverlayOpen?.());
 }
 
+function canMoveBattleCamera() {
+  return state.active && !dragState && !itemDrag && !state.choice && !sceneOverlayOpen();
+}
+
 function showBattleDeck(itemId = null) {
   const item = BATTLE_ITEMS[itemId];
   if (!state.active || processingActions || sceneOverlayOpen()) return;
@@ -1795,7 +1855,7 @@ function showBattleDeck(itemId = null) {
     face.dataset.cardArt = card.id;
     if (card.school) face.dataset.school = card.school;
     face.innerHTML = battleCardFaceMarkup(card, CARD_LIBRARY[instance.cardId].cost, "",
-      `${locations.get(instance.instanceId) || "本场卡组"}${instance.temporary ? " · 临时" : ""} · 透支 ${instance.fatigue}`);
+      `${locations.get(instance.instanceId) || "本场卡组"}${instance.temporary ? " · 临时" : ""}`);
     entry.append(face);
     if (item) {
       const number = activeBattle.cardInstances.indexOf(instance) + 1;
@@ -2102,10 +2162,19 @@ function canApplyBattleItem(itemId, target) {
     ((target === state.player || target.canEatFlesh) && target.hp < target.maxHp));
 }
 
+// 这里只记下针对粪怪的干预，真正脱险后才由路口结算为获救。
+function noteCrossroadsAid(actor) {
+  const survivor = crossroadsLucy();
+  if (actor === state.enemy && BattleField.present(survivor) && actor.targetId === survivor.id) {
+    survivor.helpedByPlayer = true;
+  }
+}
+
 function feedBattleFlesh(actor, baitId = null) {
   if (!acceptsBattleFlesh(actor)) return;
   const target = actorById(actor.suppression?.targetId);
   const freedLucy = target && target === crossroadsLucy() && target.stance !== "hostile";
+  noteCrossroadsAid(actor);
   if (actor.suppression) releaseSuppression({ resumeIntents: false }, actor);
   BattleField.feed(actor, baitId);
   actor.tolerance = 0;
@@ -2211,10 +2280,15 @@ function updateItemDrag(event) {
     itemDrag.ghost.setAttribute("aria-hidden", "true");
     els.game.classList.add("dragging");
   }
-  const drop = battleItemDrop(itemId, event.clientX, event.clientY);
   const { ghost } = itemDrag;
   ghost.style.left = `${event.clientX}px`;
   ghost.style.top = `${event.clientY}px`;
+  updateItemDropHint(event.clientX, event.clientY);
+}
+
+function updateItemDropHint(x, y) {
+  const { itemId, ghost } = itemDrag;
+  const drop = battleItemDrop(itemId, x, y);
   ghost.classList.toggle("valid", Boolean(drop));
   for (const marker of $("#battleActors").children) {
     marker.classList.toggle("drop-active", drop?.target?.id === marker.dataset.battleActor);
@@ -2351,6 +2425,7 @@ function addHumusSpore(target) {
 function turnAgainstPlayer(actor) {
   if (!BattleField.present(actor) || actor.sceneObject || (actor.stance === "hostile" && actor.targetId === "player" && !actor.pacified)) return;
   actor.stance = "hostile";
+  noteCrossroadsAid(actor);
   if (actor.suppression) {
     if (actor.suppression.targetId !== "player") actor.suppression.pendingPlayerAggro = true;
     return;
@@ -2358,7 +2433,10 @@ function turnAgainstPlayer(actor) {
   actor.targetId = "player";
   actor.pacified = false;
   if (actor.combatant?.combatEnabled) ensureEnemyIntentQueue(actor);
-  if (activeBattle.scene) state.sceneCombatants.add(actor);
+  if (activeBattle.scene) {
+    state.sceneCombatants.add(actor);
+    beginCompanionFlight(actor);
+  }
   if (state.active) applyOpeningEquipment();
   addLog(actor.name + "转向你，显露敌意。", "damage");
 }
@@ -2873,6 +2951,7 @@ function resolveCard(card, options = {}) {
     finishAttackEffects(card, target, options.effectiveCost, hit);
   }
   if (card.delay && target.hp > 0) {
+    if (target.intents.length) noteCrossroadsAid(target);
     shiftIntent(target, card.delay);
     playStatusVfx("delay", target);
     addLog(`${target.name}的意图队列被撕开，整体延后 ${card.delay} 个节点。`, "good");
@@ -2980,6 +3059,9 @@ async function advanceNode(resolvingCard = null, cardTarget = null, itemEffect =
       changeCombatStacks(actor, "ignition", -1);
       actor.departed = true;
       actor.intents.length = 0;
+      for (const object of state.actors) {
+        if (object.sceneUnit?.revealOnFlee === actor.id) object.departed = false;
+      }
       addLog(actor.name + "逃离了战场。", "good");
       if (actor === crossroadsLucy()) showStory("lucyFled");
       accountForDeparture(actor);
@@ -3206,6 +3288,7 @@ function commitGroupDamage(result, dramatic = true, canDirectHit = false, source
 
 function damageEnemySpread(targetCount, damagePerTarget) {
   const result = window.GroupCombat.applySpreadDamage(state.enemy.group, targetCount, knowledgeDamage(damagePerTarget));
+  if (result.dealt && state.enemy.hostileWhenHit) turnAgainstPlayer(state.enemy);
   return commitGroupDamage(result, true);
 }
 
@@ -3220,6 +3303,7 @@ function damageEnemy(amount, dramatic = true, options = {}, enemy = state.enemy)
     const result = options.allGroupMembers
       ? window.GroupCombat.applySpreadDamage(enemy.group, window.GroupCombat.getAliveCount(enemy.group), amount)
       : window.GroupCombat.applySequentialDamage(enemy.group, amount);
+    if (result.dealt && enemy.hostileWhenHit && (options.fromCard || options.fromAttack)) turnAgainstPlayer(enemy);
     return commitGroupDamage(result, dramatic, options.canDirectHit, options.sourceName);
   }
   const bypassTolerance = enemy.suppression?.startedAt === state.node;
@@ -3415,7 +3499,7 @@ function encounterSnapshot() {
     opponent: { hp: Math.max(0, enemy.hp), stance: enemy.stance, targetId: enemy.targetId,
       pacified: Boolean(enemy.pacified), intents: structuredClone(enemy.intents),
       suppression: structuredClone(enemy.suppression), tolerance: enemy.tolerance, pain: enemy.pain },
-    participants: structuredClone(state.actors.slice(2).filter((actor) => !actor.itemId)),
+    participants: structuredClone(state.actors.slice(2).filter((actor) => !actor.itemId && !actor.sceneObject)),
     storySeen: [...state.storySeen],
   };
 }
@@ -3431,6 +3515,7 @@ function finishBattle(outcome, { sceneExit = false, defeatText } = {}) {
   const won = result === "Win";
   $("#battleDeckDialog").close();
   state.active = false;
+  cancelActiveDrag();
   clearCardMotion();
   syncBattleSpeech();
   cancelChoice();
@@ -3439,6 +3524,10 @@ function finishBattle(outcome, { sceneExit = false, defeatText } = {}) {
   lastBattleWon = won;
   pendingBattleResult = { result, playerHp: Math.max(0, state.player.hp), cardFatigue: Object.fromEntries(activeBattle.cardInstances.filter((card) => !card.temporary).map((card) => [card.instanceId, card.fatigue])) };
   pendingBattleResult.itemsUsed = { ...activeBattle.itemsUsed };
+  if (!activeBattle.scene && activeBattle.companion) {
+    const actor = actorById(activeBattle.companion.id);
+    pendingBattleResult.companion = { hp: actor.hp, cardInstances: actor.cardInstances, npcHpChanges: actor.npcHpChanges };
+  }
   if (activeBattle.addedSpores.size) pendingBattleResult.addedCardIds = [...activeBattle.addedSpores].map((card) => card.cardId);
   if (activeBattle.removedCards.size) pendingBattleResult.removedCardIds = [...activeBattle.removedCards];
   if (!activeBattle.scene && activeBattle.encounter.participants) pendingBattleResult.scene = encounterSnapshot();
@@ -3548,6 +3637,12 @@ function checkpointScene(outcome) {
   const won = combatEnded && [...state.sceneCombatants].every((actor) => actor.hp <= 0);
   const namedBattle = activeBattle.namedSceneBattle;
   if (combatEnded) {
+    const companion = state.actors.find((actor) => actor.companion);
+    if (companion) {
+      companion.intents.length = 0;
+      delete companion.interruptedFlee;
+      companion.fleeingThisBattle = false;
+    }
     state.sceneCombatants.clear();
     state.openingEquipmentApplied = false;
     state.player.protection = 0;
@@ -3573,7 +3668,7 @@ function checkpointScene(outcome) {
   const snapshot = hasEncounter ? encounterSnapshot() : undefined;
   if (won && hasEncounter) activeBattle.encounter = {};
   scene.onCheckpoint({
-    encounter: snapshot,
+    encounter: snapshot, exiting: outcome === "Escape",
     playerHp: Math.max(0, state.player.hp), won: won && !namedBattle,
     observedObjectId: state.observedObjectId,
     ignitedObjectId: state.ignitedObjectId,
@@ -3581,7 +3676,7 @@ function checkpointScene(outcome) {
     deck: activeBattle.cardInstances.filter((card) => !card.temporary).map((card) => ({ ...card })),
     itemsUsed: { ...activeBattle.itemsUsed },
     units: state.actors.filter((actor) => actor.sceneUnit).map((actor) => ({
-      id: actor.id, hp: Math.max(0, actor.hp), namedBattle: Boolean(actor.namedSceneBattle),
+      id: actor.id, hp: Math.max(0, actor.hp), departed: Boolean(actor.departed), namedBattle: Boolean(actor.namedSceneBattle),
       ...(actor.npcModelId ? { cardInstances: actor.cardInstances, npcHpChanges: actor.npcHpChanges } : {}),
     })),
   });
@@ -3646,7 +3741,7 @@ async function beginWorldBattle(enemyId, options = {}) {
     const cardTest = cardTestFrame && options.cardTest ? structuredClone(options.cardTest) : null;
     if (cardTest) cardTest.modifiers = { ...getEquipmentCombatModifiers(cardTest.equipment), ritualUnlocked: true };
     activeBattle = {
-      enemyId, config, scene: options.scene, combatants: await window.BattleData.ready,
+      enemyId, config, scene: options.scene, companion: options.companion, combatants: await window.BattleData.ready,
       cardTest,
       locationLabel: options.locationLabel || "遭遇战",
       cardReward: createBattleReward(options),
@@ -3673,6 +3768,8 @@ async function beginWorldBattle(enemyId, options = {}) {
       const { createBattleStage } = await import("./battle-stage.js");
       battleStage = await createBattleStage(els.battleStage, config, state.enemy?.group, state.actors.slice(config ? 2 : 1), {
         authored: Boolean(options.scene), actorId: state.enemy?.id, position: options.scene?.enemy?.position,
+        canMoveCamera: canMoveBattleCamera,
+        onCameraTurn: refreshBattleAim,
       });
       battleStage.setSuppressedActor(actorById(state.enemy?.suppression?.targetId), { immediate: true });
     } catch (error) {
@@ -3681,6 +3778,7 @@ async function beginWorldBattle(enemyId, options = {}) {
     state.active = true;
     for (const copy of state.hand) pendingDeals.set(copy, els.deckCount);
     renderAll();
+    options.scene?.onReady?.();
     pulseTone(90, .18, .04);
     return new Promise((resolve) => {
       pendingBattleResolve = resolve;
@@ -3777,13 +3875,20 @@ $("#cancelTarget").addEventListener("click", () => {
   renderBattleActions();
 });
 els.game.addEventListener("pointermove", trackBattlePointer);
-els.game.addEventListener("pointerleave", () => {
+els.battleStage.addEventListener("wheel", (event) => {
+  if (event.defaultPrevented) trackBattlePointer(event);
+});
+function leaveBattleView() {
+  if (!state.active) return;
+  battleStage?.setPointerFocus();
   if (dragState) {
     dragState.valid = false;
     dragState.targetId = null;
   }
   clearBattlePointer();
-});
+}
+els.game.addEventListener("pointerleave", leaveBattleView);
+window.addEventListener("blur", leaveBattleView);
 els.battleStage.addEventListener("click", (event) => {
   const id = battleStage?.pickActor(event.clientX, event.clientY);
   if (!state.active || sceneOverlayOpen()) return;
@@ -3867,6 +3972,10 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (sceneOverlayOpen()) return;
+  if (event.key === "Escape" && dragState) {
+    cancelActiveDrag();
+    return;
+  }
   if (event.key === "Escape" && state.choice?.kind === "deck") {
     cancelChoice();
     return;
@@ -3887,5 +3996,8 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key.toLowerCase() === "r" && els.endOverlay.classList.contains("visible")) {
     els.restartButton.click();
+  } else if (event.key.toLowerCase() === "r" && !event.ctrlKey && !event.metaKey && !event.altKey && canMoveBattleCamera()) {
+    battleStage?.resetCamera();
+    clearBattlePointer();
   }
 });

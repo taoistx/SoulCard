@@ -7,9 +7,10 @@ function isCrossroadsSite(node) {
 }
 
 function crossroadsMonsterPresent() {
+  if (getFlag("lucyFungus")) return false;
   const scene = world.eventStates.lucyCrossroads?.scene;
   if (scene) return scene.opponent.hp !== 0;
-  return !getFlag("crossroadsMonsterKilled") && ["unresolved", "self_fled"].includes(getFlag("lucyRescue"));
+  return !getFlag("crossroadsMonsterKilled") && getFlag("lucyRescue") === "unresolved";
 }
 
 const CROSSROADS_BATTLE_STORY = {
@@ -28,7 +29,7 @@ const CROSSROADS_BATTLE_STORY = {
     lucyKilled: "鲜血浸入到污黑泥泞里，少女动了动嘴唇，没能发出声音。\n\n手从湿泥上滑落，再也没有动静。",
     lure: "粪怪的动作突然停了下来。它循着气味扑向那块血肉，全然不顾身旁的陌生人。\n\n少女愣了片刻，随即挣扎着爬起来。",
     interrupted: "你帮少女挡住了怪人的第一次扑击，少女攥住了你的衣角。\n\n“求求你……救救我。”",
-    lucyFled: "少女终于挣扎着站了起来，踉跄着向后退去。\n\n她惊魂未定地望了你一眼，嘴唇微微颤动，似乎想说些什么，却又被恐惧咽了回去。\n\n随后，她转身跌跌撞撞地逃入菌丛，很快便不见了踪影。",
+    lucyFled: "少女终于挣扎着站了起来，踉跄着向后退去。\n\n她惊魂未定地望了你一眼，嘴唇微微颤动，似乎想说些什么，却又被恐惧咽了回去。\n\n随后，她转身跌跌撞撞地逃入石丛，很快便不见了踪影。",
   },
 };
 
@@ -59,24 +60,26 @@ function crossroadsEncounter(progress) {
     delete opponent.intents;
   }
   return {
-    node: scene?.node || 0, opponent, story: CROSSROADS_BATTLE_STORY, storySeen: scene?.storySeen,
+    node: scene?.node || 0, opponent, story: absent ? undefined : CROSSROADS_BATTLE_STORY, storySeen: scene?.storySeen,
     openingIntent: scene ? undefined : { skillId: "dungling_iron_stomp", windup: 2 },
     participants: absent ? [] : [{ ...survivor, block: 0, bleedTicks: 0, hostileOnPlayerDamage: true }],
   };
 }
 
-function settleCrossroads(progress, scene, npcCommitted = false) {
+function settleCrossroads(progress, scene, npcCommitted = false, exiting = false) {
   const lucy = world.npcs.lucy;
   const actor = scene.participants.find((unit) => unit.id === lucy.id);
-  progress.scene = { ...scene, participants: scene.participants.map(({ id, stance, departed, intents, interruptedFlee }) =>
-    ({ id, stance, departed, intents, interruptedFlee })) };
+  progress.scene = { ...scene, participants: scene.participants.map(({ id, stance, departed, intents, interruptedFlee, helpedByPlayer }) =>
+    ({ id, stance, departed, intents, interruptedFlee, helpedByPlayer })) };
   progress.prepaid = false;
   progress.resolved = scene.opponent.hp === 0;
   world.flags.crossroadsMonsterKilled = progress.resolved;
   if (!actor || lucy.flags.rescue !== "unresolved") return;
   if (!npcCommitted) commitLucyBattle(actor);
   if (lucy.hp <= 0) return;
-  if (actor.departed) {
+  if (actor.stance === "hostile") lucy.flags.fearsPlayer = true;
+  if (actor.departed || (exiting && scene.opponent.pacified && actor.stance !== "hostile")) {
+    lucy.flags.helped = Boolean(actor.helpedByPlayer || scene.opponent.pacified);
     leaveLucy();
   } else if (progress.resolved && actor.stance !== "hostile") {
     Object.assign(lucy.flags, { rescue: "rescued", stayed: true });
@@ -93,7 +96,7 @@ async function enterCrossroadsBattle(progress, prepaid) {
     if (node.battleSceneId) return await enterWorldScene(node, node.battleSceneId, prepaid, encounter);
     const result = await runBattle("dungling", "crossroadsMonster", {
       prepaid, encounter,
-      onResult: (battle) => settleCrossroads(progress, battle.scene),
+      onResult: (battle) => settleCrossroads(progress, battle.scene, false, battle.result === "Escape"),
     });
     if (!result || result.result === "Lose") return result;
     if (result.result === "Escape") {
@@ -121,86 +124,66 @@ function showCrossroadsSite(node, arrivalPaid = false) {
   return enterCrossroadsBattle(progress, progress.prepaid);
 }
 
-function markLucyKilled(source) {
+function markLucyKilled(source, nodeId) {
   const lucy = world.npcs.lucy;
-  setNpcHp(lucy, 0, source);
-  Object.assign(lucy.flags, { rescue: "dead", stayed: false });
+  setNpcHp(lucy, 0, source, undefined, nodeId);
+  Object.assign(lucy.flags, { rescue: "dead", stayed: false, plan: "none", captured: false });
 }
 
-function treatLucy(source) {
-  const lucy = world.npcs.lucy;
-  Object.assign(lucy.flags, { wound: "treated", treated: true });
-  setNpcHp(lucy, lucy.maxHp, source);
+function updateLucyHealth(lucy) {
+  lucy.flags.infected = lucy.cardInstances.some((card) => card.cardId === "humusSpore");
+  lucy.flags.weak = lucy.hp <= lucy.maxHp / 2;
 }
 
 function commitLucyBattle(actor) {
   const lucy = world.npcs.lucy;
-  const previousHp = lucy.hp;
   commitNpcBattle(lucy, actor);
-  if (lucy.cardInstances.some((card) => card.cardId === "humusSpore")) lucy.flags.infected = true;
+  updateLucyHealth(lucy);
   if (lucy.hp === 0) markLucyKilled("battle");
-  else if (lucy.hp !== previousHp) {
-    if (lucy.hp === lucy.maxHp && ["minor", "serious"].includes(lucy.flags.wound)) lucy.flags.wound = "none";
-    if (lucy.hp < lucy.maxHp && ["none", "treated"].includes(lucy.flags.wound)) lucy.flags.wound = "minor";
-  }
+  else lucy.flags.wound = lucy.hp < lucy.maxHp ? "minor" : "none";
+}
+
+function lucyCompanion() {
+  const lucy = world.npcs.lucy;
+  if (lucy.flags.plan !== "follow" || !lucy.hp) return null;
+  return { ...npcBattleState(lucy), id: lucy.id, companion: true, reaction: "neutral",
+    interaction: { kind: "npc", dialogueId: "lucy" },
+    fleeSkill: lucy.skills.find((skill) => skill.action === "flee") };
 }
 
 function advanceV06Day() {
   const lucy = world.npcs.lucy, story = lucy.flags;
-  if (lucy.hp > 0) {
-    const previous = lucy.locationNodeId;
-    if (story.rescue === "unresolved") {
-      Object.assign(story, { rescue: "self_fled", wound: "minor", resentful: true });
-      setNpcHp(lucy, Math.min(lucy.hp, lucy.maxHp / 2), "self_fled");
-      lucy.locationNodeId = "eddie";
-      if (world.eventStates.lucyCrossroads) world.eventStates.lucyCrossroads.resolved = !crossroadsMonsterPresent();
-    } else if (story.rescue === "fled" && !previous) lucy.locationNodeId = "eddie";
-    else if (story.plan === "camp") {
-      const campAvailable = !getFlag("eddieKilled");
-      if (!campAvailable) story.plan = "none";
-      lucy.locationNodeId = campAvailable ? "eddie" : null;
-    } else if (story.plan === "climb" || world.day >= 3) {
-      lucy.locationNodeId = null;
-    }
-    if (previous !== lucy.locationNodeId) story.travelled = true;
-    if (["minor", "serious"].includes(story.wound) && world.day >= 3) story.wound = "serious";
-    if (["minor", "serious"].includes(story.wound) && story.aidGiven && !story.aidUsed) {
-      treatLucy("aid_at_rest");
-      story.aidUsed = true;
-    }
+  if (!lucy.hp || story.captured) return;
+
+  // 换日时先确定去向。被俘当晚起停扣，赶到营地的当晚按营地结算。
+  if (story.plan === "cold" || story.plan === "fugitive") {
+    Object.assign(story, { captured: true, plan: "captured" });
+    lucy.locationNodeId = null;
+    return;
+  }
+  if (story.rescue === "unresolved" && crossroadsMonsterPresent()) {
+    Object.assign(story, { rescue: "parasitized", fungus: true });
+    lucy.locationNodeId = null;
+  }
+  if (story.fungus) {
+    if (world.day >= 4) story.mature = true;
+    return;
+  }
+  if (story.plan === "camp") {
+    lucy.locationNodeId = "eddie";
+    Object.assign(story, { plan: "settled", atCamp: true, travelled: true });
+  }
+  const inStones = lucy.locationNodeId === "stoneBush" && story.plan !== "follow";
+  const alone = inStones || (story.atCamp && getFlag("eddieKilled"));
+  if (!alone && !story.atCamp && story.plan !== "follow") return;
+  updateLucyHealth(lucy);
+  const loss = story.infected ? 6 : alone ? 2 : 0;
+  if (!loss) return;
+  const cause = story.infected ? "humusSpore" : "exhaustion";
+  setNpcHp(lucy, lucy.hp - loss, cause);
+  updateLucyHealth(lucy);
+  if (!lucy.hp) {
+    story.remains = inStones;
+    markLucyKilled(cause);
   }
 }
-
-function v06NpcOptionEnabled(npcId, action) {
-  if (!action?.startsWith("v06_")) return true;
-  if (!action.startsWith(`v06_${npcId}_`) || getFlag(`${npcId}Killed`)) return false;
-  if (action === "v06_lucy_camp") return !getFlag("eddieKilled");
-  if (action === "v06_lucy_protection") return hasItem("eddieMistWrap") || hasItem("oldMistWrap");
-  if (action === "v06_lucy_bandage") return hasItem("mistWrapMaterial") && ["minor", "serious"].includes(getFlag(`${npcId}Wound`));
-  if (action === "v06_lucy_supply") return hasItem("mistWrapMaterial") && !getFlag(`${npcId}AidGiven`);
-  return true;
-}
-
-async function runV06NpcAction(npcId, action) {
-  if (!v06NpcOptionEnabled(npcId, action)) return false;
-  const lucy = world.npcs.lucy;
-  switch (action) {
-    case "v06_lucy_camp": lucy.flags.plan = "camp"; break;
-    case "v06_lucy_climb": lucy.flags.plan = "climb"; break;
-    case "v06_lucy_protection": {
-      const id = hasItem("eddieMistWrap") ? "eddieMistWrap" : "oldMistWrap";
-      if (world.equipment.head === id) unequipSlot("head");
-      removeItem(id); Object.assign(lucy.flags, { prepared: true, protectionGiven: true }); break;
-    }
-    case "v06_lucy_supply":
-      removeItem("mistWrapMaterial"); Object.assign(lucy.flags, { aidGiven: true, prepared: true });
-      break;
-    case "v06_lucy_bandage":
-      removeItem("mistWrapMaterial"); treatLucy("bandage"); lucy.flags.prepared = true;
-      break;
-    default: return false;
-  }
-  renderWorld();
-  return true;
-}
-

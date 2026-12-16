@@ -6,7 +6,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
 
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge" });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   try {
@@ -33,9 +33,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       for (const [question, answer] of [["变异？变成什么？", /变成一滩烂肉吧/], ["怎么能治好", /山上的教堂去碰碰运气/]]) {
         await choose(question);
         assert.match(await preview.innerText(), answer);
-        await choose("返回");
-        assert.equal(await preview.innerText(), report);
-        assert.equal(await page.evaluate(() => sandboxNodeId), "slice_report");
+        assert.equal(await page.evaluate(() => current().nodes[sandboxNodeId].optionList), "slice_reportChoices");
       }
       await choose("返回");
       assert.equal(await preview.innerText(), opening);
@@ -43,26 +41,39 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     }
     await page.click("#closeSandboxButton");
 
-    await page.selectOption("#npcSelect", "chris");
+    await page.selectOption("#npcSelect", "event_lucySurvived");
+    assert.equal(await page.locator('#npcSelect option[value="world:event_lucySurvived"]').count(), 0);
     await page.click("#sandboxButton");
-    await page.fill("#sandboxDay", "4");
     await page.fill("#sandboxFlags", "{}");
-    await page.fill("#sandboxItems", "{\"mistWrapMaterial\":1}");
     await page.click("#startSandboxButton");
-    assert.match(await page.locator("#previewBody").innerText(), /明天我就上山/);
-    await page.getByRole("button", { name: /给她一片包扎韧膜/ }).click();
-    assert.match(await page.locator("#sandboxLog").innerText(), /foundSecretPath/);
+    await choose("别担心，怪物死了，你有受伤吗？");
+    await choose("我还有事，先走了。");
+    assert.equal(await page.locator("#previewOptions button").count(), 5);
+    await choose("好，但遇到危险时，你尽量躲起来");
+    assert.match(await page.locator("#sandboxLog").innerText(), /lucyToldToHide/);
     await page.click("#closeSandboxButton");
-
     await page.click("#validateButton");
     assert.match(await page.locator("#inspector").innerText(), /检查：0 错误，0 警告/);
     assert.equal(await page.locator("#exportButton").count(), 0);
     const exported = await page.evaluate(() => JSON.parse(JSON.stringify(current())));
-    assert.equal(exported.id, "chris");
-    assert.equal(exported.nodes.root.options[0].effects[1].key, "helpedChris");
+    assert.equal(exported.kind, "npc");
+    assert.equal(exported.nodes.textNode7.effects.find(effect => effect.key === "lucyPlan").value, "follow");
     await page.selectOption("#npcSelect", "lucy");
     await page.click("#validateButton");
     assert.match(await page.locator("#inspector").innerText(), /检查：0 错误，0 警告/);
+    // 仅拦截保存请求，避免覆盖作者本地的文件。
+    await page.route("**/__dialogue_editor/save*", route => route.fulfill({ json: { file: "event_lucySurvived.json", revision: "test" } }));
+    await page.goto(new URL("/npc-editor/index.html?projectFolder=npc-dialogues", base).href);
+    await page.waitForSelector("#editorApp:not(.is-loading)");
+    await page.selectOption("#npcSelect", "event_lucySurvived");
+    await page.click("#graphModeButton");
+    const saving = page.waitForRequest(request => request.url().includes("/__dialogue_editor/save"));
+    await page.click("#applyGraphButton");
+    const saved = (await saving).postDataJSON();
+    assert.equal(saved.file, "event_lucySurvived.json");
+    assert.equal(saved.dialogue.kind, "npc");
+    assert.deepEqual(saved.dialogue.optionLists, exported.optionLists);
+    assert.deepEqual(saved.dialogue.nodes.textNode7.effects, exported.nodes.textNode7.effects);
     assert.deepEqual(errors, []);
     console.log("PASS: NPC editor graph history, sandbox, validation and current JSON (disk writes covered by dialogue-folder-flow)");
   } finally { await browser.close(); }

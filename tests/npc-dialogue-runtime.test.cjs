@@ -53,6 +53,33 @@ lucyState.state.flags.lucyInfected = true;
 assert.equal(Runtime.resolveStart(dialogues.lucy, lucyState.context), "infected");
 assert.match(Runtime.resolveNode(dialogues.lucy, "infected", lucyState.context).body, /孢子/);
 
+// 首次重逢的每条路径都须由作者的“离开”选项结束。
+const reunion = dialogues.event_lucySurvived;
+assert.equal(reunion.kind, "npc");
+const ends = {};
+function walkReunion(id, flags, depth = 0) {
+  assert.ok(depth < 6, "重逢分支不应回到同行请求");
+  const { context } = createState({ flags });
+  const node = Runtime.resolveNode(reunion, id, context);
+  assert.equal(node.allowClose, false);
+  assert.equal(Runtime.applyEffects(node.effects, context), true);
+  assert.ok(node.options.length);
+  for (const option of node.options) {
+    assert.ok(option.enabled);
+    if (option.next) walkReunion(option.next, { ...flags }, depth + 1);
+    else {
+      assert.equal(option.label, "离开");
+      assert.equal(flags.lucyReunited, true);
+      assert.equal(flags.crossroadsMonsterKilled, undefined);
+      const key = flags.lucyTopic || (flags.lucyToldToHide ? "hide" : flags.lucyAgreedToObey ? "obey" : flags.lucyPlan);
+      assert.equal(flags.lucyPlan === "follow", key === "hide" || key === "obey");
+      ends[key] = (ends[key] || 0) + 1;
+    }
+  }
+}
+walkReunion(reunion.start.default, {});
+assert.deepEqual(ends, { home: 5, arrival: 5, promise: 5, bell: 5, hide: 20, obey: 20, camp: 5, cold: 5, gentle: 5 });
+
 const atomicState = createState({ inventory: { freshFlesh: 1 } });
 assert.equal(Runtime.applyEffects([{ type: "removeItem", itemId: "freshFlesh", amount: 1 }, { type: "removeItem", itemId: "freshFlesh", amount: 1 }, { type: "setFlag", key: "bad", value: true }], atomicState.context), false);
 assert.deepEqual(atomicState.state.inventory, { freshFlesh: 1 });

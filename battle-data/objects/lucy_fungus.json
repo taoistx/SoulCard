@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lucyFungus",
+  "kind": "object",
+  "displayName": "纤维化的菌株",
+  "maxHp": 24,
+  "hard": true,
+  "observe": true,
+  "dialogueId": "object_lucyFungus"
+}

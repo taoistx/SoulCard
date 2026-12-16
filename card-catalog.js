@@ -75,6 +75,7 @@ const CARD_LIBRARY = {
   echo: { id: "echo", name: "回响", type: "ritual", school: CARD_SCHOOL.ARCANE, cost: 0, icon: "↺", text: "将上一张使用的其他卡牌从弃牌堆取回手牌。", effect: "echo", label: "回响" },
   overdrawFuture: { id: "overdrawFuture", name: "透支未来", type: "ritual", school: CARD_SCHOOL.ARCANE, cost: 0, icon: "◴", text: "接下来 4 时刻，每时刻自身受到 4 点伤害，并抽 1 张牌。", effect: "overdrawFuture", duration: 4, label: "透支" },
 
+  despair: { id: "despair", name: "绝望", type: "status", typeLabel: "状态", cost: 0, icon: "◌", text: "暂无效果。", label: "绝望" },
   humusSpore: { id: "humusSpore", name: "腐殖孢子", type: "status", typeLabel: "寄生", cost: 1, icon: "✣", text: "打出无效果，并从牌组移除此副本。", label: "消散", removeOnPlay: true },
 
 };

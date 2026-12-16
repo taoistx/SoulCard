@@ -1,4 +1,7 @@
 assets/*
+!assets/ink-forest/
+assets/ink-forest/*
+!assets/ink-forest/*.webp
 !assets/point-crawl-terrain-bg.png
 !assets/sediment-section.svg
 !assets/map-terrain/
@@ -6,6 +9,7 @@ assets/*
 !assets/battle-units/
 assets/battle-units/*
 !assets/battle-units/lucy.webp
+!assets/battle-units/lucy-footprints.webp
 !assets/battle-units/eddie.webp
 !assets/battle-units/dungling.webp
 !assets/battle-units/pending.webp
@@ -17,6 +21,7 @@ assets/battle-units/*
 !assets/battle-units/floating-satchel.webp
 !assets/battle-units/wood-burl.webp
 !assets/battle-units/rotting-leaves.webp
+!assets/battle-units/fresh-flesh.webp
 *.rar
 /ArtSketch
 /.npc-editor-settings.json
@@ -31,3 +36,6 @@ __pycache__/
 !/tests/card-tester-flow.cjs
 !/tests/card-tester-flow.cjs
 !/tests/battle-consumables-flow.cjs
+!/tests/ink-forest-battle-flow.cjs
+!/tests/lucy-flow.cjs
+!/tests/npc-model-flow.cjs

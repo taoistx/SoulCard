@@ -98,6 +98,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
     await enterCrossroads();
+    assert.equal(await unit("lucyFootprints").count(), 0);
     const opening = await scene();
     const standing = await standingPose();
     const openingTick = 2;
@@ -197,9 +198,11 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.deepEqual((await scene()).seen, ["pounced"]);
     const ground = await page.evaluate(() => {
       const rect = document.querySelector("#battleStage").getBoundingClientRect();
+      // 画布延伸到了手牌背后，只在 HUD 上方的可见地面寻找投放点。
+      const fieldHeight = Math.min(rect.bottom, document.querySelector("#battleHud").getBoundingClientRect().top) - rect.top;
       for (const xFraction of [.5, .6, .32, .4]) {
         for (const yFraction of [.85, .76, .66, .91]) {
-          const x = rect.left + rect.width * xFraction, y = rect.top + rect.height * yFraction;
+          const x = rect.left + rect.width * xFraction, y = rect.top + fieldHeight * yFraction;
           if (battleItemDrop("freshFlesh", x, y)?.ground) return { x, y };
         }
       }
@@ -217,6 +220,11 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
     const baitMarker = page.locator('[data-item="freshFlesh"]');
     assert.equal(await baitMarker.getAttribute("data-battle-actor"), fed.targetId);
+    assert.equal(await page.evaluate((id) => {
+      const rect = document.querySelector("#battleStage").getBoundingClientRect();
+      const point = battleStage.participantPoint(actorById(id));
+      return battleStage.pickActor(rect.left + point.x, rect.top + point.y);
+    }, fed.targetId), fed.targetId, "the dropped bait sprite can be picked");
     assert.equal(await baitMarker.getAttribute("data-stance"), "neutral");
     assert.equal(await baitMarker.locator(".overhead-intent").count(), 0);
     await ticks(fleeWindup - 1);
@@ -226,16 +234,48 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await unit("lucy").count(), 0, "Lucy flees when the restarted countdown completes");
     assert.deepEqual((await scene()).seen, ["pounced", "lure", "lucyFled"]);
     assert.equal(await story(),
-      "少女终于挣扎着站了起来，踉跄着向后退去。\n\n她惊魂未定地望了你一眼，嘴唇微微颤动，似乎想说些什么，却又被恐惧咽了回去。\n\n随后，她转身跌跌撞撞地逃入菌丛，很快便不见了踪影。");
+      "少女终于挣扎着站了起来，踉跄着向后退去。\n\n她惊魂未定地望了你一眼，嘴唇微微颤动，似乎想说些什么，却又被恐惧咽了回去。\n\n随后，她转身跌跌撞撞地逃入石丛，很快便不见了踪影。");
     assert.equal(await speech.isVisible(), false);
     assert.equal(await page.evaluate(() => state.speechLines), null);
+    assert.equal((await snapshot()).flags.lucyLocation, "stoneBush");
+    assert.equal((await snapshot()).flags.lucyfootstep, undefined);
+    assert.equal(await page.locator('[data-node-id="stoneBush"]').count(), 0);
+    assert.match(await unit("lucyFootprints").innerText(), /露西的脚印\s*1\s*无敌/);
+    assert.equal(await page.evaluate(() => {
+      const tracks = actorById("lucyFootprints");
+      for (const element of ["fire", "explosion", undefined]) damageParticipant(tracks, 100, "测试", { element });
+      return tracks.hp;
+    }), 1);
+    await unit("lucyFootprints").click();
+    assert.equal(await page.locator("#worldModalBody").textContent(), "脚步越过了空地，延伸到了旁边的石丛");
+    assert.equal((await snapshot()).flags.lucyfootstep, true);
+    await button("离开").click();
     await exit();
     const escaped = await snapshot();
     assert.equal(escaped.inventory.freshFlesh, 1);
     assert.ok(escaped.eventStates.lucyCrossroads.scene.storySeen.includes("lucyFled"));
-    console.log("PASS: centered 16:9 story panel, interrupted flee, saved suppression, and a full countdown after a lure");
+    await move("stoneBush");
+    await button("跳过奖励").click();
+    await page.locator("#worldModal:not(.hidden)").waitFor();
+    assert.equal(await page.evaluate(() => activeBattle.enemyId), null);
+    assert.match(await page.locator("#worldModalBody").innerText(), /那怪物没追来吧/);
+    await page.keyboard.press("Escape");
+    await button("别担心").click();
+    await button("你有什么打算").click();
+    await button("离开").click();
+    await unit("lucy").click();
+    assert.doesNotMatch(await page.locator("#worldModalBody").innerText(), /那怪物没追来吧/);
+    await page.keyboard.press("Escape");
+    await exit();
+    await page.keyboard.press("e");
+    await unit("lucy").waitFor();
+    assert.equal(await unit("dung_swarm").count(), 0);
+    await exit();
+    console.log("PASS: saved suppression, fleeing Lucy, invulnerable footprints, hidden route and peaceful reunion");
 
     await enterCrossroads();
+    // 以相同机位比较解脱前后的位置，排除点击目标引起的镜头跟随。
+    await page.evaluate(() => battleStage.resetCamera());
     const beforePin = await standingPose();
     await play("thrust", "dungling", openingTick);
     const sameTickHit = await scene();
@@ -254,6 +294,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.deepEqual(freed.seen, ["pounced", "aggro"]);
     assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
     await speech.filter({ hasText: barks.recovering[0] }).waitFor({ state: "visible" });
+    await page.evaluate(() => battleStage.resetCamera());
     await page.waitForFunction(({ lucy, enemy }) => {
       const standing = battleStage.participantPoint(actorById("lucy"));
       const settled = battleStage.getEnemyScreenPoint();
@@ -297,6 +338,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await play("heavy", "lucy", Math.min(4, openingTick - 1));
     assert.equal(await unit("lucy").count(), 0);
     assert.deepEqual((await scene()).seen, ["lucyKilled"]);
+    assert.equal(await unit("lucyFootprints").count(), 0);
     assert.equal(await story(), deathLine);
 
     await enterCrossroads();
@@ -325,20 +367,21 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await unit("lucy").count(), 1);
     assert.equal(await flee.count(), 0);
     await unit("lucy").click();
-    await button(/告诉她岸台营地/).click();
+    assert.equal(await button(/告诉她岸台营地/).count(), 0);
     await page.keyboard.press("Escape");
     await exit();
     assert.equal((await snapshot()).stamina, afterWin.stamina);
     assert.equal((await snapshot()).battlesWon, 1);
     await rest();
-    assert.equal((await snapshot()).flags.lucyLocation, "eddie");
+    assert.equal((await snapshot()).flags.lucyLocation, "crossroads");
     await page.keyboard.press("e");
     await page.waitForFunction(() => activeBattle?.scene && state.active);
     assert.equal(await unit("dungling").count(), 0);
-    assert.equal(await unit("lucy").count(), 0);
+    assert.equal(await unit("lucy").count(), 1);
+    assert.equal(await unit("lucyFootprints").count(), 0);
     await exit();
     assert.equal((await snapshot()).battlesWon, 1);
-    console.log("PASS: victory leaves a revisitable scene before and after Lucy moves to camp");
+    console.log("PASS: early victory leaves a revisitable scene without the legacy travel options");
 
     await fresh();
     await page.evaluate(() => { world.hp = 45; world.innateCardId = "focus"; world.inventory.freshFlesh = 2; });

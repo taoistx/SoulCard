@@ -21,8 +21,42 @@
     },
     "root": {
       "body": {
-        "default": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。lucy已离开，泥上留下她重新扎好行囊后走出的脚印。",
+        "default": "断堤边缘留着几道抓痕。泥地上，一行脚印延伸向石丛。",
         "variants": [
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyPlan",
+                  "operator": "eq",
+                  "value": "follow"
+                }
+              ]
+            },
+            "text": "粪怪倒在断堤上。路口又安静了下来。"
+          },
+          {
+            "when": {
+              "mode": "all",
+              "clauses": [
+                {
+                  "source": "flag",
+                  "key": "lucyKilled",
+                  "operator": "eq",
+                  "value": true
+                },
+                {
+                  "source": "flag",
+                  "key": "lucyTravelled",
+                  "operator": "eq",
+                  "value": true
+                }
+              ]
+            },
+            "text": "泥地里还留着她当时跑向石丛的脚印。"
+          },
           {
             "when": {
               "mode": "all",
@@ -41,7 +75,7 @@
                 }
               ]
             },
-            "text": "粪怪倒在断堤上。lucy的遗体留在断口旁。"
+            "text": "粪怪倒在断堤上。露西的遗体留在断口旁。"
           },
           {
             "when": {
@@ -67,7 +101,7 @@
                 }
               ]
             },
-            "text": "怪物已经死去。lucy逃离时留下的脚印里带着血。"
+            "text": "怪物已经死去。露西逃离时留下的脚印里带着血。"
           },
           {
             "when": {
@@ -87,7 +121,7 @@
                 }
               ]
             },
-            "text": "粪怪倒在路口，lucy逃离的脚印越过了断堤。"
+            "text": "粪怪倒在路口，露西逃离的脚印越过了断堤。"
           },
           {
             "when": {
@@ -115,7 +149,7 @@
                 }
               ]
             },
-            "text": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。lucy的遗体还在断口旁。"
+            "text": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。露西的遗体还在断口旁。"
           },
           {
             "when": {
@@ -129,14 +163,14 @@
                 }
               ]
             },
-            "text": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。lucy蹲在抓痕旁整理行囊。"
+            "text": "断堤的边缘留下了抓痕，完整堤面向铁壁升去。露西蹲在抓痕旁整理行囊。"
           }
         ]
       },
       "options": [
         {
           "id": "talk_lucy",
-          "label": "与lucy交谈",
+          "label": "与露西交谈",
           "action": "talk_lucy",
           "visibleWhen": {
             "mode": "all",
@@ -152,6 +186,12 @@
                 "key": "lucyLocation",
                 "operator": "eq",
                 "value": "crossroads"
+              },
+              {
+                "source": "flag",
+                "key": "lucyPlan",
+                "operator": "ne",
+                "value": "follow"
               }
             ]
           }
