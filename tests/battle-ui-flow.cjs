@@ -10,7 +10,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     await fresh();
     await page.evaluate(() => {
       window.hudBattle = BattleBridge.startBattle("dungling", {
-        locationLabel: "腐叶路口", cardInstances: ["quick", "guard", "focus", "thrust"], items: { freshFlesh: 1 },
+        locationLabel: "腐叶路口", cardInstances: ["quick", "shieldGuard", "focus", "thrust"], items: { freshFlesh: 1 },
         encounter: {
           opponent: { stance: "neutral", targetId: "guide", acceptsFlesh: true },
           participants: [{ id: "guide", name: "引路人", hp: 18, maxHp: 18, stance: "friendly",
@@ -129,16 +129,10 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     await page.click("#cancelTarget");
     await page.evaluate(() => { state.enemy.targetId = "guide"; renderAll(); });
 
-    const guard = page.locator("#hand .card.defense");
-    await guard.click();
-    assert.match(await page.locator("#battleActionHint").innerText(), /灰钢架势/);
-    await page.click("#cancelTarget");
     assert.equal(await page.evaluate(() => state.node), 0);
-    await guard.click();
-    await unit("guide").locator(".unit-status").click();
-    await page.waitForFunction(() => !processingActions);
-    assert.equal(await page.evaluate(() => state.node), 1);
-    assert.match(await unit("guide").innerText(), /格挡/);
+    await page.locator('#hand [data-card-art="shieldGuard"]').click();
+    await page.waitForFunction(() => state.node === 1 && !processingActions);
+    assert.ok(await page.evaluate(() => state.exhausted.some((card) => card.cardId === "shieldGuard")));
     assert.equal(await flee.locator(".intent-countdown").innerText(), "1 刻");
     await page.click("#battleItems");
     await page.click("#battleFlesh");

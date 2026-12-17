@@ -20,6 +20,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.click("#closeSandboxButton");
   };
   try {
+    await page.route("**/__dialogue_editor/settings", (route) => route.fulfill({ status: 404 }));
     await page.goto(`${base}/npc-editor/index.html`);
     await page.waitForSelector("#editorApp:not(.is-loading)");
     assert.match(await page.locator("#dialogueTextInput").inputValue(), /@ mainChoices/);
@@ -27,7 +28,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     const source = "露西看向你\n（+开场）\n》回避（-开场）\n    她很失望\n    （+失望）\n    @mainChoices\n》离开";
     await apply(source);
     await preview("回避", "她很失望");
-    assert.equal(await page.evaluate(() => sandboxState.flags[current().editor.textAuthoring.flagAliases["开场"]]), false);
+    assert.equal(await page.evaluate(() => sandboxState.flags[current().editor.textAuthoring.flagAliases["开场"]]), undefined);
     assert.equal(await page.evaluate(() => sandboxState.flags[current().editor.textAuthoring.flagAliases["失望"]]), true);
 
     // Editing the shared choice in the graph updates both nodes immediately.

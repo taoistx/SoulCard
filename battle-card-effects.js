@@ -16,11 +16,50 @@ function recordCombatEffect(actor, replay) {
 }
 
 const STACK_LABELS = { wounds: "伤口", ignition: "点燃", worms: "蠕虫寄生" };
+const BATTLE_STATUSES = {
+  corrosion: { label: "腐蚀", target: "enemy" },
+  softening: { label: "软化", target: "enemy" },
+  numbness: { label: "神经麻木", target: "self", painRate: 0.5 },
+  painSensitivity: { label: "痛觉敏感", target: "self", painRate: 1.5 },
+  fragile: { label: "脆弱", target: "either" },
+  panic: { label: "恐慌", target: "enemy" },
+  poison: { label: "中毒", target: "self" },
+  disintegration: { label: "质解", target: "enemy" },
+  dullness: { label: "迟钝", target: "enemy" },
+};
+
+function activePainConversion(actor, node = state.node) {
+  return actor?.painConversion?.until > node ? actor.painConversion : null;
+}
+
+function hasBattleStatus(actor, id, node = state.node) {
+  const conversion = actor?.painConversion;
+  return actor?.statuses?.[id] > node || (conversion?.until > node && conversion.id === id);
+}
+
+function applyBattleStatus(actor, id, duration) {
+  const status = BATTLE_STATUSES[id];
+  if (!status || !Number.isInteger(duration) || duration <= 0 || !BattleField.present(actor)) return;
+  const self = actor === state.player;
+  const enemy = actor.combatant && stanceOf(actor) === "hostile" && !actor.pacified && !actor.sceneUntargetable;
+  if (!(self && status.target !== "enemy") && !(enemy && status.target !== "self")) return;
+  let until = state.node + duration;
+  if (status.painRate != null) {
+    const previous = activePainConversion(actor);
+    if (previous?.id === id) until = Math.max(previous.until, until);
+    actor.painConversion = { id, until };
+  } else {
+    const statuses = actor.statuses ||= {};
+    until = Math.max(statuses[id] || 0, until);
+    statuses[id] = until;
+  }
+  addLog(`${actor.name}获得${status.label}，剩余 ${until - state.node} 刻。`, "good");
+}
 
 function changeCombatStacks(actor, status, amount, record = true) {
   if (!amount || !BattleField.present(actor)) return;
   const previous = actor[status] || 0;
-  const bonus = status === "wounds" && amount > 0 && actor.itemEffects?.erosionDust > state.node ? 1 : 0;
+  const bonus = status === "wounds" && amount > 0 && hasBattleStatus(actor, "fragile") ? 1 : 0;
   const current = Math.max(0, previous + amount + bonus);
   if (current === previous) return;
   actor[status] = current;

@@ -84,8 +84,13 @@ const BattleField = (() => {
   }
 
   // canDirectHit is set by a clash-capable attack that resolved without clashing.
-  function resolveHit(actor, damage, { bypassTolerance = false, canDirectHit = false, painRate = 1, element } = {}) {
+  function resolveHit(actor, damage, { bypassTolerance = false, canDirectHit = false, painRate = 1, element, directHpLoss = false } = {}) {
     damage = roundDamage(damage);
+    if (directHpLoss) {
+      const dealt = Math.min(actor.hp, damage);
+      actor.hp -= dealt;
+      return { dealt, directHit: false };
+    }
     if (actor.sceneObject) {
       const { hard, fireWeakness, invulnerable, explosionWeakness } = actor.sceneObject;
       if (damage <= 0) return { dealt: 0, directHit: false };

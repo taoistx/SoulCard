@@ -11,6 +11,23 @@ const otherHand = { leftHand: "rightHand", rightHand: "leftHand" };
 const defaultDeck = expandDeckConfig(window.PLAYER_DECK_CONFIG, CARD_LIBRARY);
 const cycleSetupCard = ["timeSlice", "delay"].find((id) => CARD_LIBRARY[id]?.cost === 0 && CARD_LIBRARY[id].delay > 0);
 const battleItemIds = Object.keys(ITEM_LIBRARY).filter(id => ITEM_LIBRARY[id].battle);
+const statusFields = [];
+for (const [id, status] of Object.entries(BATTLE_STATUSES)) {
+  if (status.painRate != null) {
+    fields.painConversion.add(new Option(`${status.label} · ${status.painRate * 100}%`, id));
+    continue;
+  }
+  const targets = status.target === "either" ? ["self", "enemy"] : [status.target];
+  for (const target of targets) {
+    const name = target + "-" + id;
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    Object.assign(input, { name, type: "number", min: 0, max: 99, value: 0, required: true });
+    label.append(`${target === "self" ? "玩家" : "对手"}${status.label}（刻）`, input);
+    ui("statusDurations").append(label);
+    statusFields.push({ name, id, target });
+  }
+}
 for (const id of battleItemIds) {
   const label = document.createElement("label");
   label.title = ITEM_LIBRARY[id].description;
@@ -22,6 +39,7 @@ for (const id of battleItemIds) {
 const defaultFields = {
   windup: 4, stance: "hostile", breakRemaining: 0, wounds: 0, worms: 0, ignition: 0,
   interruptDamage: 0, playerHp: playerMaxHp, tolerance: 0, pain: 0,
+  painConversion: "", painConversionDuration: 10,
   ...Object.fromEntries(battleItemIds.map(id => [id, 1])),
 };
 const presets = {
@@ -136,6 +154,10 @@ function updateTargetOptions() {
   fields.skill.disabled = neutral;
   fields.windup.disabled = neutral;
   fields.interruptDamage.disabled = neutral;
+  fields.painConversionDuration.disabled = !fields.painConversion.value;
+  for (const { name, target } of statusFields) {
+    if (target === "enemy") fields[name].disabled = neutral;
+  }
 }
 
 function chooseEnemy(id) {
@@ -158,6 +180,7 @@ function applyPreset() {
   const preset = presets[selected.id] || {};
   chooseEnemy(preset.enemy || "dungling");
   for (const [name, value] of Object.entries({ ...defaultFields, ...preset.fields })) fields[name].value = value;
+  for (const { name } of statusFields) fields[name].value = 0;
   updateTargetOptions();
   openingHand = [selected.id, ...(preset.hand || []).filter((id) => Object.hasOwn(CARD_LIBRARY, id))];
   renderStartingHand();
@@ -215,6 +238,14 @@ function readSetup() {
   const skill = enemy.skills.find(({ id }) => id === fields.skill.value);
   const windup = fields.windup.disabled ? defaultFields.windup : fields.windup.valueAsNumber;
   const firstCard = CARD_LIBRARY[openingHand[0]];
+  const statuses = { self: {}, enemy: {} };
+  if (fields.painConversion.value) {
+    statuses.self[fields.painConversion.value] = fields.painConversionDuration.valueAsNumber;
+  }
+  for (const { name, id, target } of statusFields) {
+    const field = fields[name];
+    if (!field.disabled && field.valueAsNumber > 0) statuses[target][id] = field.valueAsNumber;
+  }
   return {
     enemyId: enemy.id,
     options: {
@@ -229,6 +260,8 @@ function readSetup() {
         handSize: openingHand.length || undefined,
         equipment: Object.fromEntries(equipmentSlots.map((slot) => [slot, fields[slot].value])),
         player: { tolerance: fields.tolerance.valueAsNumber, pain: fields.pain.valueAsNumber },
+        playerStatuses: statuses.self,
+        enemyStatuses: statuses.enemy,
         enemy: {
           stance: fields.stance.value,
           breakRemaining: fields.breakRemaining.valueAsNumber,
@@ -327,6 +360,7 @@ async function initialize() {
   ui("usePreset").addEventListener("click", applyPreset);
   fields.enemy.addEventListener("change", () => chooseEnemy(fields.enemy.value));
   fields.stance.addEventListener("change", updateTargetOptions);
+  fields.painConversion.addEventListener("change", updateTargetOptions);
   fields.loadDefaultDeck.addEventListener("change", renderDeckAvailability);
   form.addEventListener("invalid", openInvalidField, true);
   form.addEventListener("submit", (event) => {

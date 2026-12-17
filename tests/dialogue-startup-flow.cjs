@@ -13,6 +13,7 @@ const example = path.resolve(__dirname, "../npc-editor/examples/dialogue_debug.j
       const context = await browser.newContext();
       const page = await context.newPage(), errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      if (mode !== "file") await page.route("**/__dialogue_editor/settings", (route) => route.fulfill({ status: 404 }));
       if (mode === "no-crypto") await page.addInitScript(() => Object.defineProperty(window, "crypto", { value: undefined, configurable: true }));
       if (mode === "missing-json") await page.route("**/npc-editor/examples/dialogue_debug.json", (r) => r.fulfill({ status: 404, body: "not found" }));
       await page.goto(mode === "file" ? pathToFileURL(path.resolve(__dirname, "../npc-editor/index.html")).href : `${base}/npc-editor/index.html`);

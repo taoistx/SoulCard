@@ -12,6 +12,7 @@ const fixture = JSON.parse(fs.readFileSync(require.resolve("../npc-editor/exampl
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("dialog", (d) => d.accept());
   try {
+    await page.route("**/__dialogue_editor/settings", (route) => route.fulfill({ status: 404 }));
     await page.addInitScript(() => {
       sessionStorage.setItem("npc-editor-draft", JSON.stringify({ documents: { eddie: { schemaVersion: 1, id: "eddie", name: "旧项目草稿", start: { default: "root" }, nodes: { root: { body: "不应加载" } } } } }));
       sessionStorage.setItem("dialogue-text-aliases", JSON.stringify({ 项目旧映射: "projectOldFlag" }));

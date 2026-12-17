@@ -7,6 +7,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
   const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   try {
+    await page.route("**/__dialogue_editor/settings", (route) => route.fulfill({ status: 404 }));
     await page.goto(`${base}/npc-editor/index.html`); await page.waitForSelector("#editorApp:not(.is-loading)");
     assert.doesNotMatch(await page.locator("#dialogueTextInput").inputValue(), /@node|@option|->/);
     assert.match(await page.locator("#dialogueTextInput").inputValue(), /@ mainChoices/);

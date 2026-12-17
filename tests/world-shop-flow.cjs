@@ -1,15 +1,45 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const os = require("node:os");
 
 (async () => {
-  const { browser, page, errors, seed, snapshot, button, dismiss, inspect, rest, fresh, move, finishBattle } = await require("./sediment-browser.cjs")();
-  const open = () => button("逛艾迪的货摊").click();
+  const { browser, page, errors, snapshot, button, inspect, rest, fresh, move } = await require("./sediment-browser.cjs")();
+  const eddie = page.locator('[data-battle-actor="eddie"] .unit-status');
+  const ready = () => page.waitForFunction(() => activeBattle?.scene && state.active);
+  const leave = async () => {
+    await page.click("#escapeBattleButton");
+    await page.waitForSelector("#mapScreen:not(.hidden)");
+  };
+  async function open() {
+    await eddie.click();
+    if (!await button("交易").isVisible()) {
+      await button("你在这里做什么？").click();
+      await button(/返回$/).click();
+    }
+    await button("交易").click();
+  }
+  async function start(inventory = {}) {
+    await fresh();
+    await page.evaluate((items) => {
+      for (const [id, amount] of Object.entries(items)) addItem(id, amount);
+    }, inventory);
+    await move("eddie");
+    await button("继续").click();
+    await ready();
+    await open();
+  }
+  async function nextDay() {
+    await close();
+    await leave();
+    await rest();
+    await inspect();
+    await ready();
+    await open();
+  }
   const select = (id) => page.locator(`[data-shop-offer="${id}"]`).click();
   const buy = () => page.click("#shopExchangeButton");
   const close = () => page.click("#closeShopButton");
   try {
-    await fresh(); await move("eddie"); await open();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await start();
     assert.equal(await page.locator("#worldModal").isVisible(), false);
     assert.equal(await page.locator("#shopExchangeButton").isDisabled(), true);
     assert.match(await page.locator("#shopExchangeButton").innerText(), /新鲜血肉不足/);
@@ -22,11 +52,10 @@ const os = require("node:os");
     await page.keyboard.press("Shift+Tab");
     assert.equal(await page.evaluate(() => document.activeElement.dataset.shopOffer), "work_cover");
     await page.keyboard.press("Escape"); assert.equal(await page.locator("#shopPanel").isVisible(), false);
-    console.log("PASS direct camp entry, insufficient resources, modal hotkeys, keyboard focus and Escape");
+    console.log("PASS camp scene dialogue entry, insufficient resources, modal hotkeys, keyboard focus and Escape");
 
-    await seed("eddie", {}, { freshFlesh: 2, mistWrapMaterial: 2 }); await open();
+    await start({ freshFlesh: 2, mistWrapMaterial: 2 });
     const before = await snapshot();
-    await page.screenshot({ path: path.join(os.tmpdir(), "eddie-shop-desktop.png") });
     await buy();
     let state = await snapshot();
     assert.equal(state.inventory.longSword, 1); assert.equal(state.inventory.freshFlesh, 1);
@@ -40,18 +69,21 @@ const os = require("node:os");
     await select("work_cover"); await buy();
     state = await snapshot(); assert.equal(state.inventory.mistWrapMaterial, undefined);
     assert.equal(state.flags.eddieWorkProtected, true); assert.equal(state.flags.materialUse, "both");
-    await close(); await inspect();
-    assert.match(await page.locator("#worldModalBody").innerText(), /作业位支起了你留下的罩膜/);
-    await button("与艾迪交谈").click(); await button("这里是什么地方？").click();
+    await close();
+    await eddie.click();
+    await button("怎样能离开这个鬼地方？").click();
     assert.match(await page.locator("#worldModalBody").innerText(), /教堂/);
-    await button("你是谁？").click(); await button("继续交易").click();
+    await button(/返回$/).click();
+    await button("交易").click();
     assert.equal(await page.locator("#shopPanel").isVisible(), true);
     assert.equal(await page.locator("#shopExchangeButton").isDisabled(), true);
-    await close(); await rest(); await inspect(); await open();
+    await nextDay();
     assert.equal(await page.locator("#shopOfferName").innerText(), "井盖盾");
     assert.equal(await page.locator("#shopExchangeButton").innerText(), "本局已兑换");
     await select("mist_wrap"); assert.equal(await page.locator("#shopExchangeButton").isDisabled(), true);
-    await close(); await page.click("#characterButton");
+    await close();
+    await leave();
+    await page.click("#characterButton");
     await page.locator('[data-equip-item="longSword"][data-equip-slot="leftHand"]').click();
     await page.locator('[data-equip-item="eddieMistWrap"]').click();
     assert.equal((await snapshot()).equipment.leftHand, "longSword");
@@ -59,7 +91,7 @@ const os = require("node:os");
     await page.click("#closeCharacterButton");
     console.log("PASS independent settlement, no double spend, crafted goods/equipment, service consequences, dialogue entry and rest limits");
 
-    await seed("eddie", {}, { freshFlesh: 1, mistWrapMaterial: 1 }); await open();
+    await start({ freshFlesh: 1, mistWrapMaterial: 1 });
     await page.evaluate(() => removeItem("freshFlesh"));
     await buy(); assert.match(await page.locator("#shopFeedback").innerText(), /不足/);
     assert.equal((await snapshot()).inventory.longSword, undefined);
@@ -68,34 +100,38 @@ const os = require("node:os");
     await select("mist_wrap"); assert.equal(await page.locator("#shopExchangeButton").isDisabled(), true);
     await page.evaluate(() => { addItem("mistWrapMaterial"); renderWorldShop(); }); await buy();
     assert.equal((await snapshot()).flags.materialUse, "both");
-    await close(); await rest(); await inspect(); await open();
+    await nextDay();
     await page.evaluate(() => { addItem("freshFlesh"); renderWorldShop(); }); await buy();
     assert.equal((await snapshot()).inventory.shield, 1);
     console.log("PASS stale resource revalidation, shared material consumption and unspent Day 2 stock");
 
-    await seed("eddie", {}, { freshFlesh: 1, mistWrapMaterial: 1 });
-    await button("与艾迪交谈").click();
+    await close();
+    await eddie.click();
     assert.equal(await button(/鲜肉换当日装备|试制整套防护|留一片罩布/).count(), 0);
-    await button("看看你的货物").click();
+    await button("交易").click();
     await page.setViewportSize({ width: 390, height: 844 });
     await select("mist_wrap");
-    await page.screenshot({ path: path.join(os.tmpdir(), "eddie-shop-mobile.png") });
     const bounds = await page.locator(".shop-card").boundingBox();
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390);
     assert.equal(await page.locator(".shop-card").evaluate((el) => el.scrollWidth <= el.clientWidth), true);
-    await buy(); assert.equal((await snapshot()).inventory.eddieMistWrap, 1);
-    await page.keyboard.press("Escape");
-    await page.setViewportSize({ width: 1440, height: 1000 });
-    await inspect(); await button("与艾迪交谈").click(); await button(/袭击艾迪/).click();
-    await page.waitForFunction(() => state?.active); await finishBattle("Escape"); await dismiss(); await inspect(); await open();
-    assert.equal(await page.locator("#shopPanel").isVisible(), true); await close();
-    await inspect(); await button("与艾迪交谈").click(); await button(/袭击艾迪/).click();
-    await page.waitForFunction(() => state?.active); await finishBattle("Win"); await dismiss(); await inspect();
-    assert.equal(await button("逛艾迪的货摊").count(), 0);
+    await close();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(() => { void runNpcAction("eddie", "fight_eddie"); });
+    await page.waitForFunction(() => actorById("eddie").stance === "hostile");
+    assert.equal(await page.locator("#escapeBattleButton").isDisabled(), true);
+    await page.evaluate(() => {
+      damageEnemy(1000, false, { fromAttack: true }, actorById("eddie"));
+      checkpointScene();
+      renderAll();
+    });
     assert.equal(await page.evaluate(() => openWorldShop("eddie")), false);
+    await leave();
+    await inspect();
+    await ready();
+    assert.equal(await eddie.count(), 0);
     await fresh(); assert.equal(await page.locator("#shopPanel").isVisible(), false);
     assert.equal((await snapshot()).flags.eddieTradeDone, undefined);
     assert.deepEqual(errors, []);
-    console.log("PASS NPC shop entry, mobile layout, battle escape/win return, dead merchant and new-run reset");
+    console.log("PASS current NPC shop entry, shop layout, scene combat, dead merchant and new-run reset");
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

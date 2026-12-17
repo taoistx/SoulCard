@@ -352,6 +352,7 @@ function cancelInvalidGroupIntents(actor) {
     showBanner(action === "encircle" ? "包围被打断" : action === "bite" ? "扑咬取消" : "涌动取消", "interrupt");
     addLog(action === "encircle" ? "贴身粪怪不足 4 只，蓄势中的包围被打断。" :
       action === "bite" ? "贴身阵线无人，扑咬取消。" : "后排已经无人，涌动取消。", "good");
+    applyDisintegration(actor);
   } else {
     addLog("阵线改变，无效的后续群体行动已取消。", "good");
   }
@@ -467,6 +468,7 @@ function resetEnemyPoise(reason = "", actor = state.enemy) {
 }
 
 function enterEnemyBreak(actor, source, record = true) {
+  const newlyBroken = !isActorBroken(actor);
   actor.poise = 0;
   actor.breakRemaining = ENEMY_BREAK_DURATION + (getCombatModifiers().breakDuration || 0) + (actor.divineMolt ? 3 : 0);
   delete actor.divineMolt;
@@ -479,6 +481,11 @@ function enterEnemyBreak(actor, source, record = true) {
   els.refillButton.classList.add("refill-ready");
   if (record) recordCombatEffect(actor, () => enterEnemyBreak(actor, source));
   addLog(`${source}使${actor.name}失衡 ${actor.breakRemaining} 刻，当前补牌耗时 ${getRefillCost()} 刻。`, "good");
+  if (newlyBroken && hasBattleStatus(actor, "corrosion") && BattleField.present(actor)) {
+    damageEnemy(actor.hp * 0.1, true, {
+      knowledgeApplied: true, skipInterrupt: true, directHpLoss: true, recordEffect: false, sourceName: "腐蚀",
+    }, actor);
+  }
   renderAll();
 }
 
@@ -613,8 +620,12 @@ function resetState() {
   state.selection = null;
   state.itemMenu = false;
   ensureInsightWindowsThrough(state.node + 16);
-  if (cardTest) drawCards(cardTest.handSize ?? STARTING_HAND_SIZE);
-  else drawOpeningHand();
+  if (cardTest) {
+    for (const [actor, statuses] of [[state.player, cardTest.playerStatuses], [enemy, cardTest.enemyStatuses]]) {
+      for (const [id, duration] of Object.entries(statuses || {})) applyBattleStatus(actor, id, duration);
+    }
+    drawCards(cardTest.handSize ?? STARTING_HAND_SIZE);
+  } else drawOpeningHand();
   settleTimeline();
   els.game.classList.toggle("group-battle", Boolean(group));
   els.game.classList.remove("enemy-dead", "shake");
@@ -709,9 +720,14 @@ function appendText(parent, tag, value, className = "") {
 function actorStatus(actor) {
   const parts = [];
   if (actor === state.player && getCombatModifiers().painRates?.buffering != null) parts.push("缓冲");
+  const conversion = activePainConversion(actor);
+  if (conversion) parts.push(BATTLE_STATUSES[conversion.id].label + " " + (conversion.until - state.node) + " 刻");
   if (actor.divineMolt) parts.push("下次失衡 +3 刻");
   for (const [id, until] of Object.entries(actor.itemEffects || {})) {
     if (until > state.node) parts.push(BATTLE_ITEMS[id].status + " " + (until - state.node) + " 刻");
+  }
+  for (const [id, until] of Object.entries(actor.statuses || {})) {
+    if (until > state.node) parts.push(BATTLE_STATUSES[id].label + " " + (until - state.node) + " 刻");
   }
   if (actor.protection) parts.push("防护 " + actor.protection);
   if (actor.group) {
@@ -735,8 +751,10 @@ function describeIntent(actor, entry) {
   const target = (entry === actor.intents[0] || actor.suppression) && !fleeing && !advancing && actorById(actor.targetId);
   const icon = fleeing ? "flee" : advancing ? "surge" : action.effect === "suppress" ? "control" : "attack";
   const text = action.name + (target ? " → " + target.name : "");
-  const interrupt = entry === actor.intents[0] && actor.combatant && (!actor.group || entry.interruptDamage > 0) && action.interruptThreshold > 0
-    ? { current: Number((entry.interruptDamage ?? 0).toFixed(2)), threshold: action.interruptThreshold } : null;
+  const threshold = getInterruptThreshold(actor, action);
+  const interrupt = entry === actor.intents[0] && actor.combatant &&
+    (!actor.group || entry.interruptDamage > 0 || canInterruptGroupWithDamage(actor)) && threshold > 0
+    ? { current: Number((entry.interruptDamage ?? 0).toFixed(2)), threshold } : null;
   return { name: action.name, icon, text, damage, target, interrupt };
 }
 
@@ -1295,18 +1313,28 @@ function getPreviewDamageToTarget(card, tick, target, clash) {
 }
 
 function getInterruptContribution(amount, actor = state.enemy, fromPlayer = true, node = state.node) {
-  if (actor.itemEffects?.alkaliSalt > node) return Math.max(0, amount);
+  if (hasBattleStatus(actor, "softening", node)) return Math.max(0, amount);
   return Math.max(0, amount - (fromPlayer && getCombatModifiers().ignoreInterruptPoise ? 0 : actor.poise));
 }
 
+function getInterruptThreshold(actor, intent, node = state.node) {
+  return (intent.interruptThreshold || 0) * (hasBattleStatus(actor, "dullness", node) ? 0.75 : 1);
+}
+
+function canInterruptGroupWithDamage(actor, node = state.node) {
+  return hasBattleStatus(actor, "softening", node) || hasBattleStatus(actor, "dullness", node);
+}
+
 function canCardInterruptLeadIntent(card, effectiveCost, actor) {
-  if (!actor?.combatant || actor.group || !card?.damage || effectiveCost >= getLeadEnemyCountdown(actor)) return false;
+  if (!actor?.combatant || !(card?.damage || card?.spreadDamage) || effectiveCost >= getLeadEnemyCountdown(actor)) return false;
   const entry = getLeadEnemyEntry(actor);
   if (!entry || isActorBroken(actor)) return false;
-  const { interruptThreshold } = intentOf(actor, entry);
+  const node = state.node + effectiveCost;
+  if (actor.group && !canInterruptGroupWithDamage(actor, node)) return false;
+  const interruptThreshold = getInterruptThreshold(actor, intentOf(actor, entry), node);
   if (!interruptThreshold) return false;
-  const contribution = getInterruptContribution(getPreviewCardDamage(card, state.node + effectiveCost, actor), actor, true, state.node + effectiveCost);
-  return contribution >= interruptThreshold - (entry.interruptDamage ?? 0);
+  const contribution = getInterruptContribution(getPreviewCardDamage(card, node, actor), actor, true, node);
+  return contribution > 0 && contribution >= interruptThreshold - (entry.interruptDamage ?? 0);
 }
 
 function formatPercent(value) {
@@ -2096,7 +2124,7 @@ function renderUnitMarkers() {
       vitals.hidden = true;
     }
     let poiseStatus = "";
-    if (actor.combatant && actor.stance === "hostile" && !actor.group && !actor.pacified && !actor.sceneUntargetable) {
+    if (actor.combatant && actor.stance === "hostile" && (!actor.group || hasBattleStatus(actor, "corrosion")) && !actor.pacified && !actor.sceneUntargetable) {
       poiseStatus = broken ? "失衡 " + actor.breakRemaining + " 刻" : "韧性 " + actor.poise + "/" + getEnemyMaxPoise(actor);
       const poiseRow = appendText(statusButton, "span", "", "unit-poise");
       poiseRow.setAttribute("aria-hidden", "true");
@@ -2154,7 +2182,7 @@ function canApplyBattleItem(itemId, target) {
   if (item.target === "self") return target === state.player && (itemId !== "rotBalm" || target.pain > 0);
   if (item.target === "enemy") {
     if (!target.combatant || target.pacified || stanceOf(target) !== "hostile") return false;
-    if (target.group && itemId !== "erosionDust") return false;
+    if (target.group && !item.statusId) return false;
     if (itemId === "divineMolt") return !target.divineMolt;
     return true;
   }
@@ -2191,6 +2219,7 @@ function landBattleItem(itemId, target, ground) {
     addLog(`「${CARD_LIBRARY[target.cardId].name}」清除 ${removed} 层透支，剩余 ${target.fatigue} 层。`, "good");
     return;
   }
+  if (item.statusId) return applyBattleStatus(target, item.statusId, 10);
   if (item.status) {
     (target.itemEffects ||= {})[itemId] = state.node + 10;
     addLog(`${target.name}获得${item.status}，持续 10 刻。`, "good");
@@ -2621,6 +2650,12 @@ async function performCardPlay(cardId, costDelta = 0, targetId, discard) {
   addLog(`你打出「${card.name}」，刻度推进 ${effectiveCost}。`, "good");
   pulseTone(180, .1, .025);
 
+  if (hasBattleStatus(state.player, "poison")) {
+    const { dealt } = BattleField.resolveHit(state.player, 2, { directHpLoss: true });
+    addLog(`中毒使你失去 ${dealt} 点生命。`, "damage");
+    spawnDamageNumber("player", dealt);
+    if (checkBattleEnd()) return;
+  }
   if (card.plan.adrenaline) damagePlayer(5, "激发肾上腺", { preserveBreakProgress: true });
   if (checkBattleEnd()) return;
   if (card.immediate) await applyImmediate(card, { target, previousCardId });
@@ -3133,7 +3168,7 @@ function resolveActorAttack(actor, intent, damage, resolvingCard, cardTarget) {
   if (target !== state.player) {
     if (parasite) addHumusSpore(target);
     return target.combatant
-      ? damageEnemy(damage, true, { knowledgeApplied: true }, target)
+      ? damageEnemy(damage, true, { knowledgeApplied: true, attackHit: true }, target)
       : damageParticipant(target, damage, intent.name);
   }
   const canDirectHit = canClashWith(intent, damage);
@@ -3189,13 +3224,15 @@ function resolveClash(intent, card, attacker = state.enemy, enemyDamage = getInt
   const mods = getCombatModifiers();
   const won = remainder > 0 || Boolean(mods.alwaysWinClash);
   const outgoing = clashDamageToTarget(playerDamage, enemyDamage);
-  if (attacker.combatant && ((won && !mods.fullClashDamage) || attacker.itemEffects?.venomClaw > state.node)) registerClashStagger(attacker);
+  if (attacker.combatant && (hasBattleStatus(attacker, "corrosion") || (won && !mods.fullClashDamage && !attacker.group))) {
+    reducePoise(attacker, "拼刀");
+  }
   if (won) {
     addLog(`拼刀！「${card.name}」压过${intent.name}，造成 ${outgoing} 点伤害。`, "good");
   }
   if (outgoing > 0) {
     const hit = attacker.combatant
-      ? damageEnemy(outgoing, true, { fromCard: true, knowledgeApplied: true }, attacker)
+      ? damageEnemy(outgoing, true, { fromCard: true, knowledgeApplied: true, attackHit: false }, attacker)
       : damageParticipant(attacker, outgoing, card.name, { fromPlayer: true });
     finishAttackEffects(card, attacker, card.plan?.cost, hit);
   }
@@ -3226,23 +3263,38 @@ function returnPlayedCardToHand(card, reason = "乘胜追回手牌") {
   addLog(`「${card.name}」${reason}。`, "good");
 }
 
-function registerClashStagger(actor = state.enemy) {
-  if (!actor.group) reducePoise(actor, "拼刀");
+function registerPreemptiveDamage(amount, fromAttack = false, actor = state.enemy) {
+  if (actor.group && !canInterruptGroupWithDamage(actor)) return false;
+  return addInterruptProgress(actor, getInterruptContribution(amount, actor, fromAttack), { fromAttack });
 }
 
-function registerPreemptiveDamage(amount, fromAttack = false, actor = state.enemy) {
-  if (actor.group) return false;
-  return addInterruptProgress(actor, getInterruptContribution(amount, actor, fromAttack), { fromAttack });
+function applyPanic(actor, entry) {
+  if (!entry || actor.intents[0] !== entry || !BattleField.present(actor) || !hasBattleStatus(actor, "panic")) return;
+  entry.countdown++;
+  // Keep later actions in order if repeated delays close the gap between them.
+  for (let i = 1; i < actor.intents.length; i++) {
+    const next = actor.intents[i];
+    const minimum = actor.intents[i - 1].countdown + 1;
+    if (next.countdown >= minimum) break;
+    next.countdown = minimum;
+  }
+  addLog(`恐慌使${actor.name}的「${intentOf(actor, entry).name}」延后 1 刻。`, "good");
+}
+
+function applyDisintegration(actor) {
+  if (!hasBattleStatus(actor, "disintegration")) return;
+  dealEffectDamage(actor, 1, "质解", { skipInterrupt: true, recordEffect: false });
 }
 
 function addInterruptProgress(actor, contribution, { fromAttack = false, allowDue = false } = {}) {
   const entry = getLeadEnemyEntry(actor);
   if (!entry || isActorBroken(actor) || (!allowDue && entry.countdown <= 0) || !BattleField.present(actor)) return false;
   const intent = intentOf(actor, entry);
-  if (!(intent.interruptThreshold > 0 && contribution > 0)) return false;
+  const threshold = getInterruptThreshold(actor, intent);
+  if (!(threshold > 0 && contribution > 0)) return false;
   recordCombatEffect(actor, () => addInterruptProgress(actor, contribution, { fromAttack, allowDue }));
   entry.interruptDamage = (entry.interruptDamage ?? 0) + contribution;
-  if (entry.interruptDamage < intent.interruptThreshold) return false;
+  if (entry.interruptDamage < threshold) return false;
 
   actor.intents.shift();
   changeCombatStacks(actor, "ignition", -1, false);
@@ -3255,6 +3307,7 @@ function addInterruptProgress(actor, contribution, { fromAttack = false, allowDu
   const lucy = crossroadsLucy();
   if (fromAttack && intent.effect === "suppress" && BattleField.present(lucy) &&
       actor === state.enemy && actor.targetId === lucy.id && lucy.stance !== "hostile") showStory("interrupted");
+  applyDisintegration(actor);
   return true;
 }
 
@@ -3287,29 +3340,39 @@ function commitGroupDamage(result, dramatic = true, canDirectHit = false, source
 }
 
 function damageEnemySpread(targetCount, damagePerTarget) {
-  const result = window.GroupCombat.applySpreadDamage(state.enemy.group, targetCount, knowledgeDamage(damagePerTarget));
-  if (result.dealt && state.enemy.hostileWhenHit) turnAgainstPlayer(state.enemy);
-  return commitGroupDamage(result, true);
+  return damageEnemy(knowledgeDamage(damagePerTarget), true, {
+    fromCard: true, knowledgeApplied: true, spreadTargets: targetCount, recordEffect: false,
+  });
 }
 
 function damageEnemy(amount, dramatic = true, options = {}, enemy = state.enemy) {
   amount = options.knowledgeApplied ? BattleField.roundDamage(amount) : knowledgeDamage(amount, enemy);
-  if (amount > 0) {
+  const fromAttack = Boolean(options.fromCard || options.fromAttack);
+  const lead = getLeadEnemyEntry(enemy);
+  const panicEntry = amount > 0 && (options.attackHit ?? fromAttack) && hasBattleStatus(enemy, "panic")
+    ? lead : null;
+  if (amount > 0 && options.recordEffect !== false) {
     recordCombatEffect(enemy, () => damageEnemy(amount, dramatic, {
       ...options, knowledgeApplied: true, skipInterrupt: true, canDirectHit: false,
     }, enemy));
   }
   if (enemy.group) {
-    const result = options.allGroupMembers
-      ? window.GroupCombat.applySpreadDamage(enemy.group, window.GroupCombat.getAliveCount(enemy.group), amount)
+    const spreadTargets = options.allGroupMembers ? window.GroupCombat.getAliveCount(enemy.group) : options.spreadTargets;
+    const result = spreadTargets
+      ? window.GroupCombat.applySpreadDamage(enemy.group, spreadTargets, amount)
       : window.GroupCombat.applySequentialDamage(enemy.group, amount);
-    if (result.dealt && enemy.hostileWhenHit && (options.fromCard || options.fromAttack)) turnAgainstPlayer(enemy);
-    return commitGroupDamage(result, dramatic, options.canDirectHit, options.sourceName);
+    if (result.dealt && enemy.hostileWhenHit && fromAttack) turnAgainstPlayer(enemy);
+    const hit = commitGroupDamage(result, dramatic, options.canDirectHit, options.sourceName);
+    if (!options.skipInterrupt && getLeadEnemyEntry(enemy) === lead) registerPreemptiveDamage(hit.dealt, fromAttack, enemy);
+    applyPanic(enemy, panicEntry);
+    return hit;
   }
   const bypassTolerance = enemy.suppression?.startedAt === state.node;
-  const hadTolerance = !bypassTolerance && enemy.tolerance > 0;
+  const hadTolerance = !options.directHpLoss && !bypassTolerance && enemy.tolerance > 0;
   const previousPain = enemy.pain || 0;
-  const hit = BattleField.resolveHit(enemy, amount, { bypassTolerance, canDirectHit: options.canDirectHit });
+  const hit = BattleField.resolveHit(enemy, amount, {
+    bypassTolerance, canDirectHit: options.canDirectHit, directHpLoss: options.directHpLoss,
+  });
   amount = hit.dealt;
   if (amount) recordBattleNpcHp(enemy, "battle_damage");
   if (enemy === state.enemy) {
@@ -3324,12 +3387,14 @@ function damageEnemy(amount, dramatic = true, options = {}, enemy = state.enemy)
     addLog(`${enemy.name}将伤害转为疼痛，剩余 ${enemy.tolerance} 点耐受。`, "good");
   } else if (dramatic && amount) {
     const damageText = hadTolerance ? `耐受耗尽，疼痛结算为 ${amount} 点伤害` : `受到 ${amount} 点伤害`;
-    addLog(`${enemy.name}${damageText}。${bypassTolerance ? "耐受从下一刻开始生效。" : ""}`, "damage");
+    const message = options.directHpLoss ? `${options.sourceName}使${enemy.name}失去 ${amount} 点生命。`
+      : `${enemy.name}${damageText}。${bypassTolerance ? "耐受从下一刻开始生效。" : ""}`;
+    addLog(message, "damage");
     if (enemy === state.enemy) hitEffect("enemy");
     pulseTone(95, .1, .04);
   }
-  const fromAttack = Boolean(options.fromCard || options.fromAttack);
   if (!options.skipInterrupt) registerPreemptiveDamage(amount, fromAttack, enemy);
+  applyPanic(enemy, panicEntry);
   if (fromAttack && (enemy.hostileWhenHit || (amount > 0 && (enemy.sceneUnit?.reaction === "retaliate" || (activeBattle.scene && enemy === state.enemy))))) turnAgainstPlayer(enemy);
   if (enemy.hp <= 0 || (hadTolerance && enemy.tolerance === 0)) releaseSuppression({ fromAttack }, enemy);
   if (activeBattle.scene && enemy.hp <= 0) {
@@ -3341,11 +3406,9 @@ function damageEnemy(amount, dramatic = true, options = {}, enemy = state.enemy)
 }
 
 function playerPainRate() {
-  // 同名词条只保留一份，临时效果到期后恢复装备词条。
   const rates = { ...getCombatModifiers().painRates };
-  for (const [id, until] of Object.entries(state.player.itemEffects || {})) {
-    if (until > state.node) Object.assign(rates, BATTLE_ITEMS[id].painRates);
-  }
+  const conversion = activePainConversion(state.player);
+  if (conversion) rates.painConversion = BATTLE_STATUSES[conversion.id].painRate;
   return Object.values(rates).reduce((rate, factor) => rate * factor, 1);
 }
 

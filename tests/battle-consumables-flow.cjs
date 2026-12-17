@@ -77,7 +77,7 @@ const assert = require("node:assert/strict");
       world.equipment.body = "asceticRobe";
       const robeRates = [playerPainRate()];
       world.equipment.body = "ironArmor";
-      state.node = p.itemEffects.sporePowder - 1;
+      state.node = p.painConversion.until - 1;
       rates.push(playerPainRate());
       state.node++;
       rates.push(playerPainRate());

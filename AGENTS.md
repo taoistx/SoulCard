@@ -93,6 +93,6 @@ Get-ChildItem -Path npc-dialogues,world-dialogues,battle-data -Recurse -Filter *
 git diff --check
 ```
 
-逻辑回归可运行 `node --test tests/*.test.cjs`。涉及 UI 或流程时，再通过本地服务验证地图移动、NPC 分支、长休、装备和战斗返回。现有浏览器回归见 `tests/*-flow.cjs`，例如 `sediment-flow.cjs`、`sediment-boundaries-flow.cjs`、`node-fog-flow.cjs`、`battle-card-instances-flow.cjs` 和 `dialogue-folder-flow.cjs`。可以用 `PLAYWRIGHT_MODULE` 指向环境已有的 Playwright。
+逻辑回归可运行 `node --test tests/*.test.cjs`。涉及 UI 或流程时，再通过本地服务验证地图移动、NPC 分支、长休、装备和战斗返回。现有浏览器回归见 `tests/*-flow.cjs`，例如 `swarm-node-flow.cjs`、`node-fog-flow.cjs`、`battle-card-instances-flow.cjs` 和 `dialogue-folder-flow.cjs`。可以用 `PLAYWRIGHT_MODULE` 指向环境已有的 Playwright。
 
 UI 布局默认只在一个 16:9 视口验收，例如 1280×720，确认改动涉及的界面显示正常即可。用户明确要求其他比例或分辨率时，再补做对应验证。

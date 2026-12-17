@@ -117,17 +117,23 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.selectOption("#npcSelect", "lucy");
 
     // Serve the generated document to the actual game without writing content files.
-    const gameDialogue = await page.evaluate(() => structuredClone(current())); gameDialogue.id = "chris";
+    const gameDialogue = await page.evaluate(() => structuredClone(current()));
     gameDialogue.nodes.root.effects = [{ type: "setFlag", key: "arrivedInDialogue", value: true }];
     gameDialogue.nodes.root.options.push({ id: "entryEffect", label: "进入效果后可见", visibleWhen: { mode: "all", clauses: [{ source: "flag", key: "arrivedInDialogue", operator: "eq", value: true }] } });
-    await page.route("**/npc-dialogues/chris.json", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(gameDialogue) }));
+    await page.route("**/npc-dialogues/lucy.json", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(gameDialogue) }));
     await page.goto(`${base}/index.html`);
     await page.waitForFunction(() => typeof WorldGame !== "undefined" && !document.querySelector("#startButton").disabled);
     await page.click("#startButton");
-    await page.evaluate((map) => { setFlag(map["条件1"], false); setFlag(map["条件2"], true); setFlag(map["条件3"], true); showNpcDialogue("chris"); }, map);
+    await page.evaluate((map) => {
+      world.currentNodeId = getNpcLocationForToday("lucy");
+      setFlag(map["条件1"], false);
+      setFlag(map["条件2"], true);
+      setFlag(map["条件3"], true);
+      showNpcDialogue("lucy");
+    }, map);
     assert.doesNotMatch(await page.locator("#worldModalOptions").innerText(), /条件回答/);
     assert.match(await page.locator("#worldModalOptions").innerText(), /进入效果后可见/);
-    await page.evaluate((map) => { setFlag(map["条件1"], true); showNpcDialogue("chris"); }, map);
+    await page.evaluate((map) => { setFlag(map["条件1"], true); showNpcDialogue("lucy"); }, map);
     assert.match(await page.locator("#worldModalOptions").innerText(), /条件回答/);
     await page.locator("#worldModalOptions").getByRole("button", { name: /问候/ }).click();
     await page.locator("#worldModalOptions").getByRole("button", { name: /继续追问/ }).click();

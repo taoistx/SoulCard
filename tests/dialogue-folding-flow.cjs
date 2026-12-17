@@ -11,6 +11,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     const numbers = () => page.locator("#textLineNumbers .text-line-number > span").allTextContents();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("**/__dialogue_editor/settings", (route) => route.fulfill({ status: 404 }));
     await page.goto(`${base}/npc-editor/index.html`);
     await input.waitFor({ state: "visible" });
     const suggestions = page.getByRole("listbox", { name: "对话引用候选" });

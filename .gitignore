@@ -36,6 +36,7 @@ __pycache__/
 !/tests/card-tester-flow.cjs
 !/tests/card-tester-flow.cjs
 !/tests/battle-consumables-flow.cjs
+!/tests/battle-statuses-flow.cjs
 !/tests/ink-forest-battle-flow.cjs
 !/tests/lucy-flow.cjs
 !/tests/npc-model-flow.cjs

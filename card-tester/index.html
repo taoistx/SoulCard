@@ -9,6 +9,7 @@
     <script defer src="../deck-config.js?v=deck-recipe-1"></script>
     <script defer src="../item-catalog.js"></script>
     <script defer src="../battle-data-loader.js"></script>
+    <script defer src="../battle-card-effects.js"></script>
     <script defer src="tester.js?v=default-deck-1"></script>
   </head>
   <body>
@@ -84,6 +85,13 @@
               <label>玩家起始生命 <input name="playerHp" type="number" min="1" max="66" required /></label>
               <label>玩家耐受 <input name="tolerance" type="number" min="0" max="99" required /></label>
               <label>玩家疼痛 <input name="pain" type="number" min="0" max="99" required /></label>
+            </div>
+          </details>
+          <details id="timedStatuses">
+            <summary>初始状态持续时间</summary>
+            <div class="fields conditions" id="statusDurations">
+              <label>玩家疼痛转化 <select name="painConversion"><option value="">无</option></select></label>
+              <label>疼痛转化持续时间（刻） <input name="painConversionDuration" type="number" min="1" max="99" value="10" required disabled /></label>
             </div>
           </details>
           <div class="form-actions">

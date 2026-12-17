@@ -15,6 +15,7 @@ const sceneBundle = require("../battle-scenes/scenes.json");
       world.deck = Array.from({ length: 10 }, (_, index) => ({ instanceId: `scene_quick_${index}`, cardId: "quick", fatigue: 0 }));
     });
     await move("eddie");
+    await button("继续").click();
     await sceneReady();
   }
   async function watchOutline() {
@@ -48,9 +49,12 @@ const sceneBundle = require("../battle-scenes/scenes.json");
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
     await fresh();
+    await page.evaluate(() => addItem("freshFlesh"));
     await enterCamp();
-    assert.equal(await hand.isVisible(), false);
-    assert.equal(await timeline.isVisible(), false);
+    if (await drawer.getAttribute("aria-expanded") === "true") await drawer.click();
+    await hand.waitFor({ state: "hidden" });
+    await timeline.waitFor({ state: "hidden" });
+    await drawer.blur();
     await page.keyboard.press("1");
     await page.keyboard.press("Space");
     assert.equal(await page.evaluate(() => state.node), 0);
@@ -65,7 +69,8 @@ const sceneBundle = require("../battle-scenes/scenes.json");
     assert.equal(await drawer.getAttribute("aria-expanded"), "true");
     assert.equal(await timeline.isVisible(), true);
     assert.equal(await hand.isVisible(), true);
-    await page.waitForFunction((top) => document.querySelector("#toggleBattleHud").getBoundingClientRect().top < top - 140, closedTop);
+    await page.waitForFunction((top) => document.querySelector(".battle-layout").getAnimations().length === 0
+      && document.querySelector("#toggleBattleHud").getBoundingClientRect().top < top - 140, closedTop);
     const ruler = await timeline.boundingBox();
     const handle = await drawer.boundingBox();
     const exit = await leave.boundingBox();
@@ -106,10 +111,8 @@ const sceneBundle = require("../battle-scenes/scenes.json");
     await move("eddie");
     assert.equal(await page.locator("#mapScreen").isVisible(), true);
     await page.locator('[data-node-id="eddie"]').click();
-    assert.equal(await page.locator("#mapScreen").isVisible(), true);
-    await page.keyboard.press("e");
     await sceneReady();
-    await drawer.click();
+    if (await drawer.getAttribute("aria-expanded") === "false") await drawer.click();
     const before = await snapshot();
     const original = await page.evaluate(() => ({ hand: state.hand.map((card) => card.instanceId), hp: actorById("eddie").hp }));
     await watchOutline();
@@ -129,7 +132,8 @@ const sceneBundle = require("../battle-scenes/scenes.json");
       hand: state.hand.map((card) => card.instanceId), tick: state.node,
     }));
     assert.equal(wounded.stance, "hostile");
-    assert.ok(wounded.hp < original.hp && wounded.intents > 0 && wounded.tick > 0);
+    assert.ok(wounded.hp < original.hp && wounded.intents > 0);
+    assert.equal(wounded.tick, 0);
     assert.equal(wounded.hand.length, original.hand.length - 1);
     assert.ok(wounded.hand.every((id) => original.hand.includes(id)));
     assert.equal(await timeline.isVisible(), true);
@@ -212,7 +216,7 @@ const sceneBundle = require("../battle-scenes/scenes.json");
       first.intents[0] = { intentIndex: index, countdown: 10, interruptDamage: 0 };
       const interrupted = registerPreemptiveDamage(200, true, first);
       first.poise = 1;
-      registerClashStagger(first);
+      reducePoise(first, "拼刀");
       return { targetIds, spores, interrupted, unchanged: unchanged === second.intents[0],
         broken: [isActorBroken(first), isActorBroken(second)], replaced: first.intents[0] !== firstIntent };
     });
@@ -230,6 +234,7 @@ const sceneBundle = require("../battle-scenes/scenes.json");
     assert.equal(await page.evaluate(() => actorById("bystander").hp), bystanderHp);
 
     await fresh();
+    await page.evaluate(() => addItem("freshFlesh"));
     await enterCamp();
     await page.click("#battleItems");
     await page.click("#battleFlesh");
