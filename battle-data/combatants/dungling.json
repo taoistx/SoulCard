@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "dungling",
   "combatEnabled": true,
-  "displayName": "粪怪",
+  "displayName": "腐殖者",
   "role": "无血肉残骸",
-  "intro": "粪怪没有对白，只有曾经属于人的声带在低吟。",
+  "intro": "腐殖者没有对白，只有曾经属于人的声带在低吟。",
   "stats": {
     "maxHp": 78,
     "poise": 3

@@ -1,6 +1,7 @@
 "use strict";
 
 function cardPlayRestriction(card) {
+  if (card.playWhen != null && !window.NPCDialogueRuntime.evaluateCondition(card.playWhen, battleConditionContext())) return "未满足出牌条件";
   if (card.material && !(activeBattle?.items[card.material] > 0)) return `需要 1 份${ITEM_LIBRARY[card.material].name}`;
   if (card.painCost > state.player.pain) return `需要 ${card.painCost} 点疼痛`;
   return "";
@@ -78,16 +79,33 @@ function gainTolerance(actor, amount, survives = false) {
 
 function clearTolerance(actor) {
   const affected = actor.tolerance || actor.pain || actor.survivePainRelease;
+  const cleared = actor.pain;
   actor.tolerance = 0;
   BattleField.clearPain(actor);
+  absorbClearedPain(actor, cleared);
   if (affected) recordCombatEffect(actor, () => clearTolerance(actor));
 }
 
 function clearAccumulatedPain(actor) {
   if (!(actor.pain > 0)) return false;
+  const cleared = actor.pain;
   actor.pain = 0;
+  absorbClearedPain(actor, cleared);
   recordCombatEffect(actor, () => clearAccumulatedPain(actor));
   return true;
+}
+
+function absorbClearedPain(actor, amount) {
+  if (actor !== state.player || !(amount > 0)) return;
+  for (const enemy of BattleField.hostiles(state.actors)) {
+    if (!(enemy.painFeedUntil > state.node)) continue;
+    const limit = enemy.doomLimit ?? enemy.combatant.stats.doomLimit;
+    const previous = enemy.doom ?? 0;
+    const total = previous + amount;
+    enemy.doom = Math.min(total, limit);
+    if (enemy.doom > previous) addLog(`${enemy.name}吸收疼痛，获得 ${enemy.doom - previous} 层耗亡。`, "damage");
+    if (total > limit) enterEnemyBreak(enemy, "耗亡溢出");
+  }
 }
 
 function spendPain(actor, amount) {

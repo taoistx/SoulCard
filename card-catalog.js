@@ -1,18 +1,7 @@
 "use strict";
 
-const CARD_SCHOOL = Object.freeze({
-  VIOLENCE: "violence",
-  WILL: "will",
-  TECHNIQUE: "technique",
-  ARCANE: "arcane",
-});
-
-const CARD_SCHOOL_LABELS = Object.freeze({
-  [CARD_SCHOOL.VIOLENCE]: "暴力",
-  [CARD_SCHOOL.WILL]: "执念",
-  [CARD_SCHOOL.TECHNIQUE]: "技巧",
-  [CARD_SCHOOL.ARCANE]: "秘法",
-});
+const { ids: CARD_SCHOOL, labels: CARD_SCHOOL_LABELS } =
+  typeof module !== "undefined" && module.exports ? require("./card-schools.js") : CardSchools;
 
 const CARD_KEYWORD = Object.freeze({ LIFE: "life" });
 
@@ -61,7 +50,7 @@ const CARD_LIBRARY = {
   regulateBreath: { id: "regulateBreath", name: "调整呼吸", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "↺", text: "抽 1 张牌，并清除所有耐受和疼痛。", effect: "regulateBreath", draw: 1, label: "调息" },
   disrupt: { id: "disrupt", name: "干扰", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "✣", text: "目标当前技能已累积的打断值增加 50%。", target: "opponent", requiresIntent: true, effect: "disrupt", beforeEnemyActions: true, label: "干扰" },
   seizeMoment: { id: "seizeMoment", name: "捕捉时机", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 0, icon: "◴", text: "目标当前行动剩余时刻大于 3 时，抽 2 张牌。", target: "opponent", requiresIntent: true, minIntentTime: 4, draw: 2, label: "迅捷" },
-  painReflex: { id: "painReflex", name: "疼痛反射", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "ϟ", text: "自身受到 6 点伤害，抽 3 张牌。", effect: "painReflex", draw: 3, label: "反射" },
+  painReflex: { id: "painReflex", name: "疼痛反射", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 0, icon: "ϟ", text: "自身受到 6 点伤害，抽 3 张牌。", effect: "painReflex", draw: 3, label: "反射" },
 
 //   timeSlice: { id: "timeSlice", name: "时序切割", type: "ritual", school: CARD_SCHOOL.ARCANE, cost: 0, icon: "◴", text: "目标行动延缓 2 时刻。", target: "opponent", requiresIntent: true, delay: 2, label: "操时" },
   transferPain: { id: "transferPain", name: "痛苦转移", type: "ritual", school: CARD_SCHOOL.ARCANE, cost: 2, icon: "♢", text: "将自身全部疼痛转移给目标。", target: "opponent", effect: "transferPain", label: "转移" },

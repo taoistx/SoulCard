@@ -9,7 +9,7 @@
   "dailySpawn": {
     "fromDay": 3,
     "combatantId": "dungling",
-    "name": "失败者粪怪"
+    "name": "腐殖者"
   },
   "dialogueId": "object_leeFissure"
 }

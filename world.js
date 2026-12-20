@@ -7,7 +7,7 @@ const DEFAULT_MAP_VIEW_WIDTH = 1000;
 const DEFAULT_MAP_VIEW_HEIGHT = 680;
 const MAP_MARGIN = 70;
 const CAMERA_SAFE_MARGIN = 120;
-const MAX_STAMINA = 6;
+const MAX_STAMINA = 99;
 function validateConditionConfig(group, field, errors) {
   if (!group) return;
   if (!["all", "any"].includes(group.mode) || !Array.isArray(group.clauses)) {
@@ -94,11 +94,8 @@ const BODY_SLOTS = [
   ["rightHand", "右手", "装备位"],
   ["body", "身体", "装备位"],
   ["head", "头", "装备位"],
-  ["accessory", "饰品", "装备位"],
   ["feet", "鞋", "装备位"],
-  ["eye", "眼", "核心器官"],
-  ["heart", "心", "核心器官"],
-  ["brain", "脑", "核心器官"],
+  ...Object.entries(ACCESSORY_SLOTS).map(([slotId, label]) => [slotId, label, "饰品位"]),
 ];
 
 const elsWorld = {
@@ -127,6 +124,8 @@ const elsWorld = {
   modalBody: $w("#worldModalBody"),
   modalOptions: $w("#worldModalOptions"),
   characterButton: $w("#characterButton"),
+  viewWorldDeck: $w("#viewWorldDeck"),
+  deckDialog: $w("#battleDeckDialog"),
   longRestButton: $w("#longRestButton"),
   characterPanel: $w("#characterPanel"),
   closeCharacterButton: $w("#closeCharacterButton"),
@@ -434,7 +433,7 @@ function isWorldActive() {
 }
 
 function isOverlayOpen() {
-  return isWorldShopOpen() || !elsWorld.modal.classList.contains("hidden") || !elsWorld.characterPanel.classList.contains("hidden");
+  return elsWorld.deckDialog.open || isWorldShopOpen() || !elsWorld.modal.classList.contains("hidden") || !elsWorld.characterPanel.classList.contains("hidden");
 }
 
 function canSpendStamina(amount = 1) {
@@ -802,6 +801,11 @@ function inventoryActionMarkup(itemId, item) {
       <button type="button" data-equip-item="${itemId}" data-equip-slot="rightHand" ${world.sacrificed.rightHand ? "disabled" : ""}>装右手</button>
     </div>`;
   }
+  if (item.slot === "accessory") {
+    const buttons = Object.entries(ACCESSORY_SLOTS).map(([slotId, label]) =>
+      `<button type="button" data-equip-item="${itemId}" data-equip-slot="${slotId}" ${world.sacrificed[slotId] ? "disabled" : ""}>装备到${label}</button>`);
+    return `<div class="inventory-actions">${buttons.join("")}</div>`;
+  }
   if (item.slot === "bothHands") {
     const disabled = world.sacrificed.leftHand || world.sacrificed.rightHand;
     return `<button type="button" data-equip-item="${itemId}" data-equip-slot="bothHands" ${disabled ? "disabled" : ""}>装备双手</button>`;
@@ -828,7 +832,7 @@ function renderCharacterPanel() {
       ? `内化：${window.BattleBridge.getCardCatalog()[world.innateCardId]?.name}`
       : sacrificed ? "已永久献祭" : equipmentLabel(slotId);
     const canUnequip = !sacrificed && Boolean(world.equipment[slotId]);
-    return `<div class="body-slot ${kind === "核心器官" ? "organ" : ""} ${sacrificed ? "sacrificed" : ""}">
+    return `<div class="body-slot ${kind === "饰品位" ? "organ" : ""} ${sacrificed ? "sacrificed" : ""}">
       <span>${kind}</span><strong>${label}</strong><small>${special}</small>
       ${canUnequip ? `<button type="button" class="slot-action" data-unequip-slot="${slotId}">卸下</button>` : ""}
     </div>`;
@@ -869,7 +873,7 @@ function renderCharacterPanel() {
   const cards = Object.entries(counts).map(([cardId, count]) => `${catalog[cardId]?.name || cardId}×${count}`).join(" · ");
   const innate = world.innateCardId ? catalog[world.innateCardId]?.name : "无";
   const fatigue = world.deck.map((card, index) => card.fatigue ? `${catalog[card.cardId].name}（副本 ${index + 1}）：${card.fatigue} 层` : "").filter(Boolean).join(" · ") || "无";
-  const knowledge = Object.keys(world.knowledge).filter((id) => world.knowledge[id]).map((id) => id === "dungLore" ? "辨识粪怪对气味与动静的反应。对粪怪伤害 +15%。" : id).join("<br>") || "无";
+  const knowledge = Object.keys(world.knowledge).filter((id) => world.knowledge[id]).map((id) => id === "dungLore" ? "辨识腐殖者与群体粪怪对气味与动静的反应。对两者伤害 +15%。" : id).join("<br>") || "无";
   elsWorld.deckSummary.innerHTML = `<strong>牌组：</strong>${cards}<br><strong>透支：</strong>${fatigue}<br><strong>固有技能：</strong>${innate}（0 时刻，5 节点 CD）<br><strong>知识：</strong>${knowledge}`;
 }
 
@@ -918,6 +922,11 @@ function equipItem(itemId, targetSlot) {
     if (world.equipment[otherSlot] === itemId && (world.inventory[itemId] || 0) < 2) {
       world.equipment[otherSlot] = null;
     }
+    world.equipment[targetSlot] = itemId;
+  } else if (item.slot === "accessory") {
+    if (!Object.hasOwn(ACCESSORY_SLOTS, targetSlot) || world.sacrificed[targetSlot] || world.equipment[targetSlot] === itemId) return;
+    const equippedSlots = Object.keys(ACCESSORY_SLOTS).filter((slotId) => world.equipment[slotId] === itemId);
+    if (equippedSlots.length >= world.inventory[itemId]) clearEquipmentSlot(equippedSlots[0]);
     world.equipment[targetSlot] = itemId;
   } else {
     if (targetSlot !== item.slot || world.sacrificed[targetSlot]) return;
@@ -991,6 +1000,7 @@ function getNpcDialogueContext() {
     removeItem,
     isCard,
     hasCard,
+    getCardSchoolCount: (school) => CardSchools.countInDeck(world.deck, school, window.BattleBridge.getCardCatalog()),
     addCard,
     removeCard,
     hasSacrificed: (partId) => Boolean(world.sacrificed[partId]),
@@ -1282,6 +1292,7 @@ async function runBattle(enemyId, sourceId, options = {}) {
       locationLabel: getCurrentNode().label,
       playerHp: world.hp, playerMaxHp: world.maxHp,
       encounter: options.encounter, companion: lucyCompanion(), items: world.inventory,
+      readConditionContext: getNpcDialogueContext,
       cardInstances: world.deck.map((card) => ({ ...card })),
       openingDelay: options.openingDelay || 0,
       openingDamage: options.openingDamage || 0,
@@ -1582,6 +1593,7 @@ async function enterWorldScene(node, sceneId, arrivalPaid, encounter) {
     result = await window.BattleBridge.startBattle(enemy?.combatantId || null, {
       locationLabel: node.label, playerHp: world.hp, playerMaxHp: world.maxHp,
       items: world.inventory, cardInstances: world.deck, encounter,
+      readConditionContext: getNpcDialogueContext,
       scene: {
         enemy, units,
         onReady() {
@@ -1597,7 +1609,9 @@ async function enterWorldScene(node, sceneId, arrivalPaid, encounter) {
         isOverlayOpen, onCheckpoint: (checkpoint) => checkpointWorldScene(session, checkpoint),
         onInteract: (unit) => {
           if (activeWorldScene !== session || isOverlayOpen()) return;
-          if (battleSceneObjects.has(unit.combatantId)) {
+          const object = battleSceneObjects.get(unit.combatantId);
+          if (object) {
+            if (!evaluateWorldCondition(object.visibleWhen) || !evaluateWorldCondition(object.interactWhen)) return;
             if (saved[unit.id].hp > 0) showSceneObjectDialogue(session, unit);
             else if (unit.retainsRemains) showSceneObjectDialogue(session, unit, "depleted");
             return;
@@ -1653,6 +1667,7 @@ async function startNewRun() {
   elsWorld.modal.classList.add("hidden");
   elsWorld.mapScreen.inert = false;
   elsWorld.characterPanel.classList.add("hidden");
+  elsWorld.deckDialog.close();
   $w("#introOverlay").classList.remove("visible");
   elsWorld.game.classList.add("hidden");
   elsWorld.mapScreen.classList.remove("hidden");
@@ -1702,6 +1717,10 @@ window.WorldGame = Object.freeze({
 });
 
 elsWorld.characterButton.addEventListener("click", openCharacterPanel);
+elsWorld.viewWorldDeck.addEventListener("click", () => {
+  if (!isWorldActive() || isOverlayOpen() || interactionLocked || world.hp <= 0) return;
+  window.BattleBridge.showRunDeck(world.deck);
+});
 elsWorld.longRestButton.addEventListener("click", showLongRestPrompt);
 elsWorld.closeCharacterButton.addEventListener("click", closeCharacterPanel);
 elsWorld.characterPanel.addEventListener("click", (event) => {
@@ -1751,7 +1770,7 @@ elsWorld.mapSvg.addEventListener("pointerup", finishMapDrag);
 elsWorld.mapSvg.addEventListener("pointercancel", finishMapDrag);
 
 document.addEventListener("keydown", (event) => {
-  if (!isWorldActive() && !activeWorldScene) return;
+  if (elsWorld.deckDialog.open || (!isWorldActive() && !activeWorldScene)) return;
   if (event.key === "Escape") {
     if (isWorldShopOpen()) closeWorldShop();
     else if (!elsWorld.characterPanel.classList.contains("hidden")) closeCharacterPanel();

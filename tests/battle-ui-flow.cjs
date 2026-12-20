@@ -11,6 +11,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     await page.evaluate(() => {
       window.hudBattle = BattleBridge.startBattle("dungling", {
         locationLabel: "腐叶路口", cardInstances: ["quick", "shieldGuard", "focus", "thrust"], items: { freshFlesh: 1 },
+        playerHp: 66, playerMaxHp: 66,
         encounter: {
           opponent: { stance: "neutral", targetId: "guide", acceptsFlesh: true },
           participants: [{ id: "guide", name: "引路人", hp: 18, maxHp: 18, stance: "friendly",
@@ -51,7 +52,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     assert.equal(await attack.locator(".intent-footer").innerText(), "3/" + swing.interruptThreshold);
     assert.equal(await attack.locator("progress").evaluate((bar) => bar.position), 3 / swing.interruptThreshold);
     const sameTick = page.locator(".turn-cell").nth(2);
-    assert.deepEqual(await sameTick.locator(".turn-actors > span").allTextContents(), ["粪怪", "引路人"]);
+    assert.deepEqual(await sameTick.locator(".turn-actors > span").allTextContents(), ["腐殖者", "引路人"]);
     assert.equal(await sameTick.locator('.turn-mark[data-stance="neutral"]').count(), 1);
     assert.equal(await sameTick.locator('.turn-mark[data-stance="friendly"]').count(), 1);
     assert.equal(await sameTick.locator(".turn-number").evaluate((number) => getComputedStyle(number).fontSize), "10px");
@@ -69,12 +70,37 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     assert.equal(await tooltip.isVisible(), false);
     await attack.click();
     assert.equal(await tooltip.isVisible(), true);
-    assert.match(await page.locator("#timelineHint").innerText(), /第 2 刻.*粪怪.*引路人/);
+    assert.match(await page.locator("#timelineHint").innerText(), /第 2 刻.*腐殖者.*引路人/);
     await page.keyboard.press("Escape");
     assert.equal(await tooltip.isVisible(), false);
     await unit("guide").locator(".unit-status").click();
     assert.match(await page.locator("#unitDetail").innerText(), /友好.*离开路口/);
     assert.equal(await unit("guide").locator(".unit-status").getAttribute("aria-pressed"), "true");
+
+    const player = unit("player");
+    assert.equal(await player.locator(".unit-pain").count(), 0);
+    await page.evaluate(() => { gainTolerance(state.player, 20); renderAll(); });
+    assert.equal(await player.locator(".unit-pain-track > span").evaluate((fill) => fill.style.width), "0%");
+    await page.evaluate(() => { BattleField.resolveHit(state.player, 16); renderAll(); });
+    assert.equal(await player.locator(".unit-health").innerText(), "66/66 HP");
+    assert.equal(await player.locator(".tolerance-text").innerText(), "耐受 4");
+    assert.equal(await player.locator(".pain-text").innerText(), "疼痛 16");
+    assert.match(await player.getAttribute("aria-label"), /耐受 4 · 疼痛 16/);
+    assert.equal(await player.locator(".unit-pain").evaluate((row) => {
+      const [tolerance, bar, pain] = [...row.children].map((part) => part.getBoundingClientRect());
+      const fill = row.querySelector(".unit-pain-track > span").getBoundingClientRect();
+      return tolerance.right < bar.left && bar.right < pain.left && fill.right === bar.right &&
+        Math.abs(fill.width - bar.width * 0.8) < 1;
+    }), true, "pain occupies 80% of the track from the right, between the two labels");
+    await player.click();
+    assert.match(await page.locator("#unitDetail").innerText(), /耐受 4 · 疼痛 16/);
+    await page.evaluate(() => { clearAccumulatedPain(state.player); renderAll(); });
+    assert.equal(await player.locator(".unit-pain-track > span").evaluate((fill) => fill.style.width), "0%");
+    assert.equal(await player.locator(".pain-text").innerText(), "疼痛 0");
+    await page.evaluate(() => { clearTolerance(state.player); renderAll(); });
+    await player.click();
+    assert.equal(await player.locator(".unit-pain").count(), 0);
+    assert.equal(await player.locator(".unit-hp").isVisible(), true);
 
     for (const [width, height] of [[390, 844], [844, 390], [900, 600], [1366, 768]]) {
       await page.setViewportSize({ width, height });
@@ -148,6 +174,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
       json: { ...dungling, skills: dungling.skills.map((skill) =>
         skill.id === swing.id ? { ...skill, interruptThreshold: 4 } : skill) },
     }));
+    await page.setViewportSize({ width: 1280, height: 720 });
     await fresh();
     await page.evaluate(() => {
       void BattleBridge.startBattle("dungling", {
@@ -163,14 +190,42 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
       renderAll();
     });
     assert.equal(await attack.locator(".intent-footer").innerText(), "1/4");
+    const shatter = page.locator(".intent-shatter");
+    assert.equal(await shatter.count(), 0);
+    const pause = await page.addStyleTag({ content: ".intent-shatter, .intent-shard { animation-play-state: paused; }" });
     const quick = page.locator("#hand .card.interrupt-ready");
     await quick.click();
     await unit("dungling").locator(".unit-status").click();
     await page.waitForFunction(() => !processingActions);
+    assert.equal(await shatter.getAttribute("aria-hidden"), "true");
+    assert.deepEqual(await shatter.locator(".intent-footer > span").allTextContents(), ["1/4", "1/4"]);
+    assert.equal(await attack.isVisible(), false);
+    assert.equal(await attack.locator(".intent-countdown").textContent(), "5 刻");
+    assert.equal(await shatter.evaluate((effect) => {
+      const fade = effect.getAnimations().find((animation) => animation.animationName === "intent-shatter-fade");
+      fade.currentTime = fade.effect.getTiming().duration * 0.6;
+      const [left, right] = [...effect.children].map((shard) => getComputedStyle(shard).clipPath);
+      return left.startsWith("polygon(") && right.startsWith("polygon(") && left !== right &&
+        Number(getComputedStyle(effect).opacity) < 1;
+    }), true, "the outgoing card splits into two fading pieces");
+    await pause.evaluate((style) => style.remove());
+    await shatter.waitFor({ state: "detached" });
+    await attack.waitFor({ state: "visible" });
     assert.equal(await attack.locator(".intent-countdown").innerText(), "5 刻");
     assert.equal(await attack.locator(".intent-footer").innerText(), "0/4");
 
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(await page.evaluate(() => {
+      const enemy = state.enemy;
+      const lead = enemy.intents[0];
+      addInterruptProgress(enemy, 4);
+      renderAll();
+      return enemy.intents[0] !== lead;
+    }), true);
+    assert.equal(await shatter.count(), 0);
+    assert.equal(await attack.isVisible(), true);
+
     assert.deepEqual(errors, []);
-    console.log("PASS: unit inspection, simultaneous intents, responsive cards and labels, tap targeting, cancellation and departure");
+    console.log("PASS: unit inspection, tolerance and pain proportions, intent shatter, simultaneous intents, responsive cards and labels, tap targeting, cancellation and departure");
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

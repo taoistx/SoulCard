@@ -29,7 +29,9 @@ __pycache__/
 /world-dialogues/archive
 /tests/*
 !/tests/battle-card-rewards-flow.cjs
+!/tests/battle-card-piles-flow.cjs
 !/tests/scene-objects-flow.cjs
+!/tests/deck-school-flow.cjs
 !/tests/mudflats-objects-flow.cjs
 !/tests/battle-timeline-stasis-flow.cjs
 !/tests/corrosion-cards-flow.cjs
@@ -37,6 +39,7 @@ __pycache__/
 !/tests/card-tester-flow.cjs
 !/tests/battle-consumables-flow.cjs
 !/tests/battle-statuses-flow.cjs
+!/tests/enemy-skills-flow.cjs
 !/tests/ink-forest-battle-flow.cjs
 !/tests/lucy-flow.cjs
 !/tests/npc-model-flow.cjs

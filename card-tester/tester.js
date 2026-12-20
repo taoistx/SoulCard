@@ -6,7 +6,8 @@ const fields = form.elements;
 const cards = Object.values(CARD_LIBRARY);
 const playerMaxHp = 66;
 const maxOpeningHand = 10;
-const equipmentSlots = ["leftHand", "rightHand", "body", "head", "accessory", "feet"];
+const dunglingPairId = "dungling_pair";
+const equipmentSlots = ["leftHand", "rightHand", "body", "head", "feet", ...Object.keys(ACCESSORY_SLOTS)];
 const otherHand = { leftHand: "rightHand", rightHand: "leftHand" };
 const defaultDeck = expandDeckConfig(window.PLAYER_DECK_CONFIG, CARD_LIBRARY);
 const cycleSetupCard = ["timeSlice", "delay"].find((id) => CARD_LIBRARY[id]?.cost === 0 && CARD_LIBRARY[id].delay > 0);
@@ -145,7 +146,7 @@ function hasBattleCards() {
 
 function renderDeckAvailability() {
   ui("emptyHand").hidden = openingHand.length > 0;
-  ui("emptyHand").textContent = hasBattleCards() ? "将从默认卡组抽取起手牌。" : "请从卡牌库加入起手牌。";
+  ui("emptyHand").textContent = hasBattleCards() ? "将从默认卡组随机抽取起手牌。" : "请从卡牌库加入起手牌。";
   ui("launchBattle").disabled = !combatants || !hasBattleCards();
 }
 
@@ -160,16 +161,38 @@ function updateTargetOptions() {
   }
 }
 
-function chooseEnemy(id) {
-  const enemy = combatants[id];
-  fields.enemy.value = id;
-  fields.skill.replaceChildren(...enemy.skills.filter((skill) => skill.effect !== "parasite").map((skill) => {
+function updateOpeningSkills(enemy, chooseDefault = false) {
+  const selectedSkill = chooseDefault ? null : fields.skill.value;
+  const doom = fields.doom.valueAsNumber || 0;
+  const skills = enemy.skills.filter((skill) => skill.effect !== "parasite");
+  fields.skill.replaceChildren(...skills.map((skill) => {
     const damage = skill.groupAction === "bite" ? ` · 贴身数 × ${enemy.group.damagePerUnit} 伤害`
       : skill.groupAction === "encircle" ? ` · 贴身至少 4 只时，每只 ${enemy.group.encircleDamagePerUnit} 伤害；不足则打断`
-        : skill.damage ? ` · ${skill.damage} 伤害` : "";
-    return new Option(`${skill.name} · ${skill.windup} 时刻${damage}`, skill.id);
+        : skill.effect === "doubleClaw" ? ` · ${skill.damage} × 2 伤害`
+          : skill.effect === "regurgitate" ? ` · ${skill.damage + doom} 伤害，需 ${skill.minDoom} 层耗亡`
+            : skill.damage ? ` · ${skill.damage} 伤害` : "";
+    const option = new Option(`${skill.name} · ${skill.windup} 时刻${damage}`, skill.id);
+    option.disabled = skill.effect === "regurgitate" && doom < skill.minDoom;
+    option.title = skill.description;
+    return option;
   }));
-  fields.skill.value = enemy.skills.find((skill) => skill.damage > 0 && skill.effect !== "parasite")?.id || fields.skill.value;
+  const available = skills.filter((skill) => skill.effect !== "regurgitate" || doom >= skill.minDoom);
+  const next = available.find((skill) => skill.id === selectedSkill) || available.find((skill) => skill.damage > 0) || available[0];
+  fields.skill.value = next.id;
+  if (next.id !== selectedSkill) fields.windup.value = next.windup;
+}
+
+function getTestEnemy(id = fields.enemy.value) {
+  return combatants[id === dunglingPairId ? "dungling" : id];
+}
+
+function chooseEnemy(id) {
+  const enemy = getTestEnemy(id);
+  fields.enemy.value = id;
+  ui("doomCondition").hidden = fields.doom.disabled = !enemy.stats.doomLimit;
+  fields.doom.value = 0;
+  fields.doom.max = enemy.stats.doomLimit ?? 0;
+  updateOpeningSkills(enemy, true);
   fields.enemyHp.value = enemy.stats.maxHp;
   fields.enemyHp.max = enemy.stats.maxHp;
   fields.enemyHp.disabled = Boolean(enemy.group);
@@ -213,7 +236,7 @@ function changeEquipment(event) {
 
 function initializeEquipment() {
   for (const slot of equipmentSlots) {
-    const compatible = otherHand[slot] ? ["hand", "bothHands"] : [slot];
+    const compatible = otherHand[slot] ? ["hand", "bothHands"] : [Object.hasOwn(ACCESSORY_SLOTS, slot) ? "accessory" : slot];
     fields[slot].replaceChildren(new Option("未装备", ""), ...Object.entries(ITEM_LIBRARY)
       .filter(([, item]) => compatible.includes(item.slot))
       .map(([id, item]) => new Option(item.name + (item.slot === "bothHands" ? "（双手）" : ""), id)));
@@ -234,7 +257,7 @@ function renderSelectedCard() {
 }
 
 function readSetup() {
-  const enemy = combatants[fields.enemy.value];
+  const enemy = getTestEnemy();
   const skill = enemy.skills.find(({ id }) => id === fields.skill.value);
   const windup = fields.windup.disabled ? defaultFields.windup : fields.windup.valueAsNumber;
   const firstCard = CARD_LIBRARY[openingHand[0]];
@@ -258,16 +281,21 @@ function readSetup() {
       items: Object.fromEntries(battleItemIds.map(id => [id, fields[id].valueAsNumber])),
       cardTest: {
         handSize: openingHand.length || undefined,
+        shuffleDeck: fields.loadDefaultDeck.checked && openingHand.length === 0,
         equipment: Object.fromEntries(equipmentSlots.map((slot) => [slot, fields[slot].value])),
         player: { tolerance: fields.tolerance.valueAsNumber, pain: fields.pain.valueAsNumber },
         playerStatuses: statuses.self,
         enemyStatuses: statuses.enemy,
+        ...(fields.enemy.value === dunglingPairId ? {
+          secondOpponent: { id: "dungling_2", name: `${enemy.displayName} 2` },
+        } : {}),
         enemy: {
           stance: fields.stance.value,
           breakRemaining: fields.breakRemaining.valueAsNumber,
           wounds: fields.wounds.valueAsNumber,
           worms: fields.worms.valueAsNumber,
           ignition: fields.ignition.valueAsNumber,
+          ...(enemy.stats.doomLimit ? { doom: fields.doom.valueAsNumber } : {}),
         },
         interruptDamage: fields.interruptDamage.valueAsNumber,
       },
@@ -359,6 +387,11 @@ async function initialize() {
   });
   ui("usePreset").addEventListener("click", applyPreset);
   fields.enemy.addEventListener("change", () => chooseEnemy(fields.enemy.value));
+  fields.skill.addEventListener("change", () => {
+    const skill = getTestEnemy().skills.find(({ id }) => id === fields.skill.value);
+    fields.windup.value = skill.windup;
+  });
+  fields.doom.addEventListener("input", () => updateOpeningSkills(getTestEnemy()));
   fields.stance.addEventListener("change", updateTargetOptions);
   fields.painConversion.addEventListener("change", updateTargetOptions);
   fields.loadDefaultDeck.addEventListener("change", renderDeckAvailability);
@@ -375,6 +408,8 @@ async function initialize() {
   renderSelectedCard();
   combatants = await window.BattleData.ready;
   fields.enemy.replaceChildren(...Object.values(combatants).filter((actor) => actor.combatEnabled).map((actor) => new Option(actor.displayName, actor.id)));
+  const dungling = combatants.dungling;
+  if (dungling?.combatEnabled) fields.enemy.add(new Option(`两只独立${dungling.displayName}`, dunglingPairId));
   applyPreset();
 }
 

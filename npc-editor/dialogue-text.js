@@ -23,6 +23,9 @@
   const defaultText = (v) => typeof v === "string" ? v : v?.default || "";
   const open = (c) => c === "(" || c === "（";
   const close = (c) => c === ")" || c === "）";
+  const schoolIds = new Map(Object.entries(Runtime.catalog.cardSchools).flatMap(([id, label]) => [[id, id], [label, id]]));
+  const schoolOperators = new Map(Object.entries(Runtime.catalog.schoolOperators).map(([id, symbol]) => [symbol, id]));
+  for (const [symbol, id] of [["==", "eq"], ["!=", "ne"], ["≥", "gte"], ["≤", "lte"]]) schoolOperators.set(symbol, id);
   // Formatting may add/remove redundant groups; retain the original JSON shape
   // when the text still expresses exactly the same ordered Boolean expression.
   function conditionSignature(entry) {
@@ -62,13 +65,21 @@
         if (!close(source[at])) error("条件缺少右括号");
         at++; return group;
       }
-      let name = "";
-      while (at < source.length && !/[!！&＆/／()（）]/u.test(source[at])) {
-        if (source[at] === "\\") { at++; if (at >= source.length) error("转义符后缺少字符"); }
+      let name = "", escaped = false;
+      while (at < source.length && (!/[!！&＆/／()（）]/u.test(source[at]) ||
+          (/[!！]/u.test(source[at]) && /[=＝]/u.test(source[at + 1] || "")))) {
+        if (source[at] === "\\") { escaped = true; at++; if (at >= source.length) error("转义符后缺少字符"); }
         name += source[at++];
       }
       name = name.trim();
       if (!name) error("缺少条件名称或操作数");
+      const comparison = !escaped && /^([^\s<>=!≤≥≠]+)\s*([<>=!≤≥≠]+)\s*(.*)$/u.exec(name.normalize("NFKC"));
+      const school = comparison && schoolIds.get(comparison[1]);
+      if (school) {
+        const operator = schoolOperators.get(comparison[2]), value = Number(comparison[3]);
+        if (!operator || !/^\d+$/u.test(comparison[3]) || !Number.isSafeInteger(value)) error("系别比较须使用有效的运算符和非负整数");
+        return { source: "schoolCount", school, operator, value };
+      }
       return { flagName: name };
     }
     function all(depth) {
@@ -212,9 +223,11 @@
         }
         return aliases[name];
       };
-      const resolveExpression = async (entry) => entry.flagName
-        ? { source: "flag", key: await resolveFlag(entry.flagName), operator: "eq", value: true }
-        : { mode: entry.mode, clauses: await Promise.all(entry.clauses.map(resolveExpression)) };
+      const resolveExpression = async (entry) => {
+        if (entry.source === "schoolCount") return entry;
+        if (entry.flagName) return { source: "flag", key: await resolveFlag(entry.flagName), operator: "eq", value: true };
+        return { mode: entry.mode, clauses: await Promise.all(entry.clauses.map(resolveExpression)) };
+      };
       const resolveEffects = async (entries) => Promise.all(entries.map(async (e) => {
         if (!e.flagName) return e;
         const key = await resolveFlag(e.flagName);
@@ -425,7 +438,17 @@
     const nameOf = (key) => { const name = names.get(key) || key; used[name] = key; return escapeName(name); };
     function expression(entry) {
       if (!object(entry)) return null;
-      if (!entry.mode) return entry.source === "flag" && entry.operator === "eq" && entry.value === true && Object.keys(entry).every((k) => ["source", "key", "operator", "value"].includes(k)) ? nameOf(entry.key) : null;
+      if (!entry.mode) {
+        const only = (...keys) => Object.keys(entry).every((key) => keys.includes(key));
+        if (entry.source === "schoolCount" && only("source", "school", "operator", "value")) {
+          const label = Runtime.catalog.cardSchools[entry.school], operator = Runtime.catalog.schoolOperators[entry.operator];
+          if (label && operator && Number.isSafeInteger(entry.value) && entry.value >= 0) return label + operator + entry.value;
+        }
+        if (entry.source === "flag" && entry.operator === "eq" && entry.value === true && only("source", "key", "operator", "value")) {
+          return nameOf(entry.key).replace(/[<>=≠≤≥＜＞＝]/gu, "\\$&");
+        }
+        return null;
+      }
       if (!Array.isArray(entry.clauses) || !entry.clauses.length) return null;
       const children = entry.clauses.map(expression);
       if (children.some((s) => s === null)) return null;

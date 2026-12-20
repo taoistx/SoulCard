@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "destroyer",
+  "combatEnabled": true,
+  "displayName": "破坏者",
+  "role": "破坏者",
+  "intro": "",
+  "stats": { "maxHp": 100, "poise": 3 },
+  "skills": [
+    {
+      "id": "destroyer_heavy_swing",
+      "name": "沉重挥击",
+      "description": "造成 18 点伤害并施加震荡。玩家选择弃一张手牌，或略过 2 刻。",
+      "effect": "shock",
+      "windup": 7,
+      "interruptThreshold": 18,
+      "damage": 18
+    },
+    {
+      "id": "destroyer_agitate",
+      "name": "躁动",
+      "description": "本场战斗中攻击伤害加 2，可叠加。",
+      "effect": "agitate",
+      "windup": 3,
+      "interruptThreshold": 15,
+      "damage": 0
+    }
+  ]
+}

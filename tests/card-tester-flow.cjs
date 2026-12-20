@@ -7,6 +7,11 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
   const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge", args: ["--enable-unsafe-swiftshader"] });
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await context.addInitScript(() => {
+      if (new URLSearchParams(location.search).get("card-test") !== "1") return;
+      const roll = window.parent.defaultDeckTestRoll;
+      if (roll !== undefined) Math.random = () => roll;
+    });
     const errors = [];
     context.on("weberror", (error) => errors.push(error.error().message));
     const menu = await context.newPage();
@@ -86,7 +91,9 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await equipment("leftHand").selectOption("longSword");
     await equipment("body").selectOption("protectiveSuit");
     await equipment("head").selectOption("simpleHelmet");
-    await equipment("accessory").selectOption("storagePouch");
+    await equipment("brain").selectOption("storagePouch");
+    await equipment("eye").selectOption("luckyFeather");
+    await equipment("heart").selectOption("executionerBone");
     await equipment("feet").selectOption("agileBoots");
     assert.match(await page.locator("#equipmentEffects").innerText(), /暴力卡伤害 \+2/);
     const equippedOpening = async () => {
@@ -94,7 +101,8 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
       return child.evaluate(() => ({
         hand: state.hand.map(({ cardId }) => cardId),
         protection: state.player.protection,
-        stats: [getCombatModifiers().attackBonus, getCombatModifiers().refillArmor, getCombatModifiers().refillCooldown],
+        stats: [getCombatModifiers().attackBonus, getCombatModifiers().refillArmor, getCombatModifiers().refillCooldown,
+          getCombatModifiers().refillDraw, getCombatModifiers().breakDuration],
       }));
     };
     await launch();
@@ -102,7 +110,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     const opening = {
       hand: [...manualHand, ...defaultDeck.slice(0, 2), "shieldGuard"],
       protection: 2,
-      stats: [2, 3, 0],
+      stats: [2, 3, 0, 1, 1],
     };
     assert.deepEqual(await equippedOpening(), opening);
     const beforeCut = await game.evaluate(() => state.enemy.hp);
@@ -113,20 +121,31 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     assert.deepEqual(await equippedOpening(), opening);
     await returnToSetup();
     assert.equal(await equipment("leftHand").inputValue(), "longSword");
-    for (const slot of ["leftHand", "rightHand", "body", "head", "accessory", "feet"]) {
+    for (const slot of ["leftHand", "rightHand", "body", "head", "feet", "brain", "eye", "heart"]) {
       await equipment(slot).selectOption("");
     }
 
     await page.evaluate(() => {
       while (document.querySelector("#openingHand button")) document.querySelector("#openingHand button").click();
+      window.defaultDeckTestRoll = 0;
     });
     assert.equal(await enter.isEnabled(), true);
     await launch();
-    game = page.frames().find((child) => child.url().includes("card-test=1"));
-    assert.deepEqual(await game.evaluate(() => [
-      ...state.hand.map(({ cardId }) => cardId),
-      ...state.deck.map(({ cardId }) => cardId).reverse(),
-    ]), defaultDeck);
+    const readDrawOrder = () => page.frames().find((child) => child.url().includes("card-test=1"))
+      .evaluate(() => [
+        ...state.hand.map(({ cardId }) => cardId),
+        ...state.deck.map(({ cardId }) => cardId).reverse(),
+      ]);
+    const firstDrawOrder = await readDrawOrder();
+    assert.deepEqual(firstDrawOrder.slice().sort(), defaultDeck.slice().sort());
+    assert.notDeepEqual(firstDrawOrder, defaultDeck);
+    await page.evaluate(() => { window.defaultDeckTestRoll = 0.99; });
+    await repeat.click();
+    await waitReady();
+    const secondDrawOrder = await readDrawOrder();
+    assert.deepEqual(secondDrawOrder.slice().sort(), defaultDeck.slice().sort());
+    assert.notDeepEqual(secondDrawOrder, firstDrawOrder);
+    await page.evaluate(() => { delete window.defaultDeckTestRoll; });
     await returnToSetup();
     await loadDefault.uncheck();
     assert.equal(await enter.isDisabled(), true);
@@ -271,8 +290,9 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
         next: intentOf(actor, actor.intents[0]).groupAction,
         encircleQueued: actor.intents.some((entry) => intentOf(actor, entry).groupAction === "encircle"),
         interrupted: document.querySelector("#actionBanner").textContent.includes("包围被打断"),
+        shatteredDamage: [...document.querySelectorAll(".intent-shatter .intent-damage")].map((value) => value.textContent),
       };
-    }), { previews: [60, 50, 40], front: 3, next: "bite", encircleQueued: false, interrupted: true });
+    }), { previews: [60, 50, 40], front: 3, next: "bite", encircleQueued: false, interrupted: true, shatteredDamage: ["40", "40"] });
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
     assert.equal(await page.locator('[name="windup"]').inputValue(), "1");
 
@@ -338,6 +358,87 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
       assert.equal(await frame.locator("#battleStage canvas").count(), 1);
       await page.getByRole("button", { name: "返回配置", exact: true }).click();
     }
+
+    await choose("heavy");
+    await preset.click();
+    await choose("iaiSlash");
+    await addCard.click();
+    await choose(setupCardId);
+    await addCard.click();
+    await page.locator('[name="enemy"]').selectOption({ label: "两只独立腐殖者" });
+    await page.locator('[name="skill"]').selectOption("dungling_funeral_chime");
+    await page.locator('[name="windup"]').fill("1");
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    const firstDungling = frame.locator('#battleActors [data-battle-actor="dungling"]');
+    const secondDungling = frame.locator('#battleActors [data-battle-actor="dungling_2"]');
+    assert.equal(await firstDungling.locator(".unit-hp i").getAttribute("title"), "78/78 HP");
+    assert.equal(await secondDungling.locator(".unit-hp i").getAttribute("title"), "78/78 HP");
+    assert.deepEqual(await game.evaluate(() => BattleField.hostiles(state.actors).map((actor) => [
+      actor.name, Boolean(actor.group), actor.intents[0].countdown, intentOf(actor, actor.intents[0]).id,
+    ])), [
+      ["腐殖者 1", false, 1, "dungling_funeral_chime"],
+      ["腐殖者 2", false, 1, "dungling_funeral_chime"],
+    ]);
+    await play(setupCardId, "dungling_2");
+    const delay = cards[setupCardId].delay;
+    assert.deepEqual(await game.evaluate(() => BattleField.hostiles(state.actors).map((actor) => actor.intents[0].countdown)), [1, 1 + delay]);
+    assert.deepEqual(await game.evaluate(async (delay) => {
+      const enemies = BattleField.hostiles(state.actors);
+      const openings = enemies.map((actor) => actor.intents[0]);
+      const hp = state.player.hp;
+      await advanceNode();
+      const firstHit = hp - state.player.hp;
+      const secondStillWaiting = enemies[1].intents[0] === openings[1];
+      for (let tick = 0; tick < delay; tick++) await advanceNode();
+      return [firstHit, secondStillWaiting, hp - state.player.hp, enemies[1].intents[0] !== openings[1]];
+    }, delay), [12, true, 24, true]);
+    await returnToSetup();
+
+    await page.locator('[name="enemyHp"]').fill("30");
+    await conditions.click();
+    await page.locator('[name="stance"]').selectOption("neutral");
+    await conditions.click();
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    await play("heavy", "dungling");
+    assert.deepEqual(await game.evaluate(() => [
+      state.active, actorById("dungling").hp, actorById("dungling_2").hp, actorById("dungling_2").stance,
+    ]), [true, 0, 30, "neutral"]);
+    assert.equal(await firstDungling.count(), 0);
+    assert.equal(await secondDungling.locator(".unit-hp i").getAttribute("title"), "30/78 HP");
+    await play("iaiSlash");
+    await frame.locator("#endOverlay.visible").waitFor();
+    assert.equal(await game.evaluate(() => pendingBattleResult.result), "Win");
+    await repeat.click();
+    await waitReady();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.deepEqual(await game.evaluate(() => state.actors.slice(1).map((actor) => [actor.id, actor.hp, actor.intents.length])), [
+      ["dungling", 30, 0], ["dungling_2", 30, 0],
+    ]);
+    await game.evaluate(async () => {
+      const { Mesh } = await import("./vendor/three.module.js");
+      const onBeforeRender = Mesh.prototype.onBeforeRender;
+      window.dunglingDeathFrames = { falling: false, grounded: false };
+      Mesh.prototype.onBeforeRender = function (...args) {
+        if (this.userData.actorId === "dungling_2" && actorById("dungling_2").hp === 0) {
+          const { x } = this.rotation;
+          if (x < -.1 && x > -1.3) window.dunglingDeathFrames.falling = true;
+          if (x < -1.45 && this.position.y < .15) window.dunglingDeathFrames.grounded = true;
+        }
+        return onBeforeRender.apply(this, args);
+      };
+    });
+    await play("heavy", "dungling_2");
+    assert.deepEqual(await game.evaluate(() => [
+      state.active, actorById("dungling").hp, actorById("dungling_2").hp,
+    ]), [true, 30, 0]);
+    assert.equal(await secondDungling.count(), 0);
+    await game.waitForFunction(() => window.dunglingDeathFrames.falling && window.dunglingDeathFrames.grounded,
+      null, { timeout: 6000 });
+    await play("iaiSlash");
+    await frame.locator("#endOverlay.visible").waitFor();
+    await returnToSetup();
 
     await choose("glimpse");
     await preset.click();

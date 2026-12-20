@@ -223,7 +223,7 @@
 .field-label.eligible > .unit-status,.player-marker.eligible { outline: 1px solid #bda571; }
 .field-label:is(.eligible,.drop-active) { pointer-events: auto; cursor: pointer; }
 .field-label.drop-active > .unit-status,.player-marker.drop-active { background: #592c23; outline: 1px solid var(--tone); }
-.field-label :is(.unit-status,.overhead-intent),.player-marker {
+.field-label :is(.unit-status,.overhead-intent),.player-marker,.intent-shard {
   color: var(--ivory); text-shadow: 0 1px 4px #000; background: transparent; border: 0; text-align: left;
 }
 .unit-status { display: grid; min-width: 0; width: 100%; padding: 0; justify-items: start; gap: 2px; }
@@ -238,11 +238,19 @@
 .unit-hp { display: flex; flex: none; width: clamp(29px,4vw,67px); gap: 1px; height: 6px; overflow: hidden; background: #462421; border-radius: 2px; }
 .unit-hp i { flex: 1; }
 .unit-hp b { display: block; height: 100%; background: #ad3537; }
-.unit-hp.has-tolerance { background: #1a3028; }
-.unit-hp.has-tolerance b { background: #508569; }
-.unit-state .tolerance-text, .card p .tolerance-text, .card-effects p .tolerance-text,
+.unit-pain {
+  display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 3px;
+  background: #110e0cd9; font: 11px/1.3 "Microsoft YaHei",sans-serif;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.unit-pain-track {
+  display: flex; justify-content: flex-end; flex: 1 1 auto; width: clamp(32px,5vw,64px);
+  min-width: 8px; height: 6px; overflow: hidden; border-radius: 2px; background: #508569;
+}
+.unit-pain-track > span { height: 100%; background: #e7a477; }
+:is(.unit-pain,.unit-state) .tolerance-text, .card p .tolerance-text, .card-effects p .tolerance-text,
 .field-log .log-entry.tolerance-text { color: #91c5a8; }
-.unit-state .pain-text, .damage-number-pain { color: #f2ab79; }
+:is(.unit-pain,.unit-state) .pain-text, .damage-number-pain { color: #f2ab79; }
 .unit-poise { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 3px; background: #110e0cd9; }
 .unit-poise-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #dec199; }
 .unit-state { color: #c7a77e; font-size: 10px; }
@@ -289,6 +297,32 @@
 .intent-progress::-webkit-progress-bar { background: #4c3d32; }
 .intent-progress::-webkit-progress-value { background: #d4b979; }
 .intent-progress::-moz-progress-bar { background: #d4b979; }
+.field-label.intent-shattering > .overhead-intent { visibility: hidden; }
+.intent-shatter {
+  position: absolute; z-index: 2; pointer-events: none;
+  animation: intent-shatter-fade .48s ease-out both;
+}
+.intent-shard {
+  position: absolute; inset: 0; box-sizing: border-box;
+  animation: intent-shard-flight .48s cubic-bezier(.18,.72,.32,1) both;
+}
+.intent-shard-left {
+  --shard-x: -22px; --shard-y: 8px; --shard-angle: -13deg;
+  clip-path: polygon(-20% -20%,52% -20%,45% 35%,52% 44%,40% 67%,46% 76%,41% 120%,-20% 120%);
+}
+.intent-shard-right {
+  --shard-x: 23px; --shard-y: 16px; --shard-angle: 11deg;
+  clip-path: polygon(52% -20%,120% -20%,120% 120%,41% 120%,46% 76%,40% 67%,52% 44%,45% 35%);
+}
+@keyframes intent-shatter-fade {
+  0% { opacity: 1; filter: brightness(1.65); }
+  24% { opacity: 1; filter: brightness(1.12); }
+  100% { opacity: 0; }
+}
+@keyframes intent-shard-flight {
+  0% { transform: none; }
+  100% { transform: translate(var(--shard-x),var(--shard-y)) rotate(var(--shard-angle)); }
+}
 .field-feedback { grid-area: 1/2; align-self: end; margin-bottom: 4px; text-align: center; min-width: 0; z-index: 2; }
 #unitDetail:not(:empty),.target-selection { display: block; width: fit-content; max-width: 100%; margin: 3px auto; padding: 5px 9px; background: #140e0df5; border-bottom: 1px solid var(--rim); font-size: 11px; }
 .field-log .log-entry { margin: 0 0 3px; color: #c2ae92; text-shadow: 0 1px 4px #000; font: 11px/1.4 "Microsoft YaHei",sans-serif; }
@@ -315,6 +349,8 @@
 .player-marker .unit-vitals { flex-direction: column-reverse; align-items: start; padding: 0; background: none; color: var(--ivory); }
 .player-marker .unit-hp { width: 100%; height: 8px; margin-block: 3px; }
 .player-marker .unit-health { font-size: clamp(12px,1.14vw,18px); }
+.player-marker .unit-pain { margin-top: 4px; padding: 0; background: none; }
+.player-marker .unit-pain-track { width: 0; height: 8px; }
 .player-marker .unit-state { display: block; margin-top: 3px; }
 .player-marker .unit-suppression { margin-top: 4px; }
 .battle-hand { grid-area: 2/2; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr); }
@@ -481,7 +517,7 @@
   24%, 66% { opacity: 1; transform: translate(-50%, -50%) scale(.84); }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(.9); }
 }
-.deck-counts { color: #c7a77e; font-size: 11px; text-align: center; }
+.deck-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; color: #c7a77e; font-size: 11px; }
 .deck-counts b { display: inline-block; }
 .battle-commands .refill-ready { animation: refill-ready .7s ease; }
 .game.three-stage-active .grain { opacity: .025; }

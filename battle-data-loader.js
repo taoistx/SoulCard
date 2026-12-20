@@ -2,6 +2,10 @@
 
 (() => {
   const SCHEMA_VERSION = 1;
+  const SKILL_EFFECTS = new Set([
+    "suppress", "parasite", "venomStrike", "feedOnPain", "doubleClaw", "regurgitate",
+    "bloat", "spitSpore", "shock", "agitate",
+  ]);
   const MANIFEST_URL = new URL("battle-data/manifest.json", document.currentScript.src);
   let registry = null;
   let loadError = null;
@@ -49,13 +53,14 @@
     knownSkillIds.add(skill.id);
     requireNonEmptyString(skill.name, `${field}.name`);
     requireNonEmptyString(skill.description, `${field}.description`);
-    if (skill.effect !== undefined && !["suppress", "parasite"].includes(skill.effect)) fail(`${field}.effect 无效`);
+    if (skill.effect !== undefined && !SKILL_EFFECTS.has(skill.effect)) fail(`${field}.effect 无效`);
     if (skill.effect === "suppress") {
       if (skill.damage !== undefined) fail(`${field}.damage 在压制技能中必须省略`);
     } else requireInteger(skill.damage, `${field}.damage`, 0);
     if (skill.interruptThreshold === undefined) skill.interruptThreshold = skill.damage ?? 0;
     requireInteger(skill.interruptThreshold, `${field}.interruptThreshold`, 0);
     if (skill.effect === "parasite" && skill.interruptThreshold !== 0) fail(`${field}.interruptThreshold 在寄生技能中必须为 0`);
+    if (skill.effect === "regurgitate") requireInteger(skill.minDoom, `${field}.minDoom`, 1);
     requireInteger(skill.windup, `${field}.windup`, 1);
   }
 
@@ -78,6 +83,7 @@
     if (!isObject(config.stats)) fail(`${expectedId}.stats 必须是对象`);
     requireInteger(config.stats.maxHp, `${expectedId}.stats.maxHp`, 1);
     requireInteger(config.stats.poise, `${expectedId}.stats.poise`, 1);
+    if (config.stats.doomLimit !== undefined) requireInteger(config.stats.doomLimit, `${expectedId}.stats.doomLimit`, 1);
     if (config.group !== undefined) {
       if (!isObject(config.group)) fail(`${expectedId}.group 必须是对象`);
       requireInteger(config.group.unitCount, `${expectedId}.group.unitCount`, 1);
@@ -91,6 +97,8 @@
     }
     if (!config.skills.length) fail(`${expectedId}.skills 至少需要一个技能`);
     config.skills.forEach((skill, index) => validateSkill(skill, expectedId, index, knownSkillIds));
+    if (config.skills.some((skill) => skill.effect === "feedOnPain" || skill.effect === "regurgitate") &&
+        (!config.stats.doomLimit || config.group)) fail(`${expectedId} 的耗亡技能需要单体角色配置耗亡上限`);
     const suppresses = config.skills.some((skill) => skill.effect === "suppress");
     const parasites = config.skills.filter((skill) => skill.effect === "parasite");
     if (parasites.length !== Number(suppresses) || (suppresses && config.group)) {
@@ -111,6 +119,11 @@
     requireNonEmptyString(config.displayName, `${id}.displayName`);
     requireNonEmptyString(config.dialogueId, `${id}.dialogueId`);
     requireInteger(config.maxHp, `${id}.maxHp`, 1);
+    const errors = [];
+    for (const field of ["visibleWhen", "interactWhen"]) {
+      window.NPCDialogueRuntime.validateCondition(config[field], `${id}.${field}`, errors);
+    }
+    if (errors.length) fail(errors.join("\n"));
     for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe", "unstable", "carveOnViolenceHit", "inspirationOnDestroy"]) {
       if (config[field] !== undefined && typeof config[field] !== "boolean") fail(`${id}.${field} 必须是布尔值`);
     }

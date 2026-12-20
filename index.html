@@ -69,6 +69,7 @@
               <div id="hand" class="hand"></div>
             </section>
             <section id="battleCommands" class="battle-commands" aria-label="牌组行动">
+              <button id="skipHandChoice" type="button" hidden></button>
               <button id="innateButton" class="command-innate hidden" type="button"><span id="innateIcon" aria-hidden="true"></span> <b id="innateName"></b> <small id="innateCooldown"></small></button>
               <button id="refillButton" class="command-refill" type="button"><span aria-hidden="true">↻</span> 补牌 <small>1</small></button>
               <div class="battle-items">
@@ -77,16 +78,17 @@
                   <span id="battleItemsEmpty" hidden>没有可用道具</span>
                 </div>
               </div>
-              <div class="deck-counts">牌库 <b id="deckCount">0</b> · 弃牌 <b id="discardCount">0</b> · 移除 <b id="exhaustedCount">0</b></div>
+              <div class="deck-counts">
+                <span>手牌 <b id="handCount">0</b></span>
+                <span>抽牌堆 <b id="deckCount">0</b></span>
+                <span>弃牌堆 <b id="discardCount">0</b></span>
+                <span>移出区 <b id="exhaustedCount">0</b></span>
+              </div>
             </section>
           </div>
         </footer>
       </div>
 
-      <dialog id="battleDeckDialog" class="battle-deck-dialog" aria-labelledby="battleDeckTitle" aria-describedby="battleDeckSummary">
-        <header><div><h2 id="battleDeckTitle">当前卡组</h2><p id="battleDeckSummary"></p></div><button id="closeBattleDeck" type="button" autofocus>关闭 <small>Esc</small></button></header>
-        <div id="battleDeckCards" class="battle-deck-cards"></div>
-      </dialog>
       <div id="dragHint" class="drag-hint" aria-live="polite"></div>
 
       <div id="actionBanner" class="action-banner" aria-live="assertive"></div>
@@ -142,10 +144,11 @@
         <div class="world-vitals">
           <span>生命 <strong id="worldHp">60 / 60</strong></span>
           <div class="world-hp-track"><i id="worldHpFill"></i></div>
-          <span class="world-stamina-label">体力 <strong id="worldStamina">12 / 12</strong></span>
+          <span class="world-stamina-label">体力 <strong id="worldStamina">99 / 99</strong></span>
           <div class="world-stamina-track"><i id="worldStaminaFill"></i></div>
         </div>
         <div class="world-actions">
+          <button id="viewWorldDeck" class="world-icon-button" type="button" aria-haspopup="dialog" aria-controls="battleDeckDialog">查看卡组</button>
           <button id="longRestButton" class="world-icon-button rest-action" type="button">长休 <kbd>L</kbd></button>
           <button id="characterButton" class="world-icon-button" type="button">身体 / 背包 <kbd>I</kbd></button>
         </div>
@@ -186,6 +189,11 @@
         <span>World Flags <strong id="flagCount">0</strong></span>
       </footer>
     </section>
+
+    <dialog id="battleDeckDialog" class="battle-deck-dialog" aria-labelledby="battleDeckTitle" aria-describedby="battleDeckSummary">
+      <header><div><h2 id="battleDeckTitle">当前卡组</h2><p id="battleDeckSummary"></p></div><button id="closeBattleDeck" type="button" autofocus>关闭 <small>Esc</small></button></header>
+      <div id="battleDeckCards" class="battle-deck-cards"></div>
+    </dialog>
 
     <section id="worldModal" class="world-modal hidden" role="dialog" aria-modal="true" aria-labelledby="worldModalTitle">
       <div class="world-modal-card">
@@ -229,6 +237,7 @@
     </section>
 
     <script src="deck-config.js?v=deck-recipe-1"></script>
+    <script src="card-schools.js"></script>
     <script src="card-catalog.js"></script>
     <script src="item-catalog.js"></script>
     <script src="npc-dialogues.js?v=dialogue-commands-1"></script>
@@ -242,12 +251,12 @@
     <script src="world-dialogue-catalog.js"></script>
     <script src="world-dialogue-loader.js"></script>
     <script src="battle-card-effects.js"></script>
-    <script src="game.js?v=timeline-12"></script>
+    <script src="game.js?v=independent-opponent-fall"></script>
     <script>document.write(`<script src="world-events.js?v=${Date.now()}"><\/script><script src="world-map.js?v=${Date.now()}"><\/script>`);</script>
     <script src="world-map-migration.js"></script>
     <script src="world-v06.js"></script>
     <script src="world-dialogue-bridge.js"></script>
     <script src="world-shop.js"></script>
-    <script src="world.js?v=edge-reveal-1"></script>
+    <script src="world.js?v=map-deck"></script>
   </body>
 </html>

@@ -240,7 +240,7 @@ const assert = require("node:assert/strict");
     await leaveScene();
     await rest();
     await reenter();
-    assert.match(await actor(spawnId).getAttribute("aria-label"), /失败者粪怪.*敌对/);
+    assert.match(await actor(spawnId).getAttribute("aria-label"), /腐殖者.*敌对/);
     const maxSpawnHp = await actorHp(spawnId);
     assert.equal(await esc.isDisabled(), true);
     await play("quick", spawnId);

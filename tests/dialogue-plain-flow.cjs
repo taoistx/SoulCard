@@ -61,6 +61,18 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.equal(await page.locator("#previewBody").innerText(), "她很失望");
     await page.click("#closeSandboxButton");
 
+    await page.fill("#dialogueTextInput", "谈判\n》（执念>=8）你说服了对方\n》离开");
+    await page.click("#applyTextButton");
+    await page.waitForFunction(() => !window.DialogueTextEditor.hasDraft());
+    await page.click("#sandboxButton");
+    await page.selectOption("#sandboxEntry", "");
+    for (const count of [7, 8]) {
+      await page.fill("#sandboxCards", JSON.stringify({ persist: count, focus: 1 }));
+      await page.click("#startSandboxButton");
+      assert.equal(await page.locator("#previewOptions").getByRole("button", { name: "你说服了对方" }).count(), Number(count === 8));
+    }
+    await page.click("#closeSandboxButton");
+
     const stable = await page.evaluate(() => JSON.stringify(current()));
     await page.fill("#dialogueTextInput", "露西看向你\n》回避\n    新的回复\n    @missing\n》离开");
     await page.click("#applyTextButton"); await page.waitForFunction(() => document.querySelector("#textDiagnostics").textContent.includes("未知节点"));

@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>战斗测试器 · 余烬刻度</title>
     <link rel="stylesheet" href="tester.css?v=default-deck-1" />
+    <script defer src="../card-schools.js"></script>
     <script defer src="../card-catalog.js"></script>
     <script defer src="../deck-config.js?v=deck-recipe-1"></script>
     <script defer src="../item-catalog.js"></script>
+    <script defer src="../npc-dialogues.js"></script>
     <script defer src="../battle-data-loader.js"></script>
     <script defer src="../battle-card-effects.js"></script>
-    <script defer src="tester.js?v=default-deck-1"></script>
+    <script defer src="tester.js?v=independent-opponents"></script>
   </head>
   <body>
     <main id="setup">
@@ -66,8 +68,10 @@
               <label><span id="rightHandLabel">右手</span><select name="rightHand" aria-labelledby="rightHandLabel"></select></label>
               <label><span id="bodyEquipmentLabel">身体</span><select name="body" aria-labelledby="bodyEquipmentLabel"></select></label>
               <label><span id="headEquipmentLabel">头部</span><select name="head" aria-labelledby="headEquipmentLabel"></select></label>
-              <label><span id="accessoryLabel">饰品</span><select name="accessory" aria-labelledby="accessoryLabel"></select></label>
               <label><span id="feetEquipmentLabel">鞋</span><select name="feet" aria-labelledby="feetEquipmentLabel"></select></label>
+              <label>脑饰品<select name="brain"></select></label>
+              <label>眼饰品<select name="eye"></select></label>
+              <label>心饰品<select name="heart"></select></label>
             </div>
             <ul id="equipmentEffects" class="equipment-effects" hidden></ul>
           </details>
@@ -81,6 +85,7 @@
               <label>伤口层数 <input name="wounds" type="number" min="0" max="99" required /></label>
               <label>蠕虫寄生层数 <input name="worms" type="number" min="0" max="99" required /></label>
               <label>点燃层数 <input name="ignition" type="number" min="0" max="99" required /></label>
+              <label id="doomCondition" hidden>对手耗亡层数 <input name="doom" type="number" min="0" value="0" required disabled /></label>
               <label>首招打断累积 <input name="interruptDamage" type="number" min="0" max="99" required /></label>
               <label>玩家起始生命 <input name="playerHp" type="number" min="1" max="66" required /></label>
               <label>玩家耐受 <input name="tolerance" type="number" min="0" max="99" required /></label>

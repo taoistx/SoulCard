@@ -27,7 +27,7 @@ const CROSSROADS_BATTLE_STORY = {
     aggro: "你的攻击让怪物感受到了压力。它扭过头，那张布满空洞的脸第一次朝向了你。\n\n少女跌坐在地上，慌乱地向后挪动。",
     lucyHostile: "她茫然地看着自己的伤口，无法理解地看着你。\n\n“为什么……？”",
     lucyKilled: "鲜血浸入到污黑泥泞里，少女动了动嘴唇，没能发出声音。\n\n手从湿泥上滑落，再也没有动静。",
-    lure: "粪怪的动作突然停了下来。它循着气味扑向那块血肉，全然不顾身旁的陌生人。\n\n少女愣了片刻，随即挣扎着爬起来。",
+    lure: "腐殖者的动作突然停了下来。它循着气味扑向那块血肉，全然不顾身旁的陌生人。\n\n少女愣了片刻，随即挣扎着爬起来。",
     interrupted: "你帮少女挡住了怪人的第一次扑击，少女攥住了你的衣角。\n\n“求求你……救救我。”",
     lucyFled: "少女终于挣扎着站了起来，踉跄着向后退去。\n\n她惊魂未定地望了你一眼，嘴唇微微颤动，似乎想说些什么，却又被恐惧咽了回去。\n\n随后，她转身跌跌撞撞地逃入石丛，很快便不见了踪影。",
   },
@@ -102,7 +102,7 @@ async function enterCrossroadsBattle(progress, prepaid) {
     if (result.result === "Escape") {
       const survivor = result.scene.participants.find((actor) => actor.id === "lucy");
       const news = getFlag("lucyKilled") ? "露西倒在断堤上。" : !survivor || survivor.departed ? "露西已脱险。" : "露西仍在断堤边。";
-      showWorldModal({ title: "离开腐叶路口", bodyText: news + "粪怪仍在原地，再次进入会遇到它。" });
+      showWorldModal({ title: "离开腐叶路口", bodyText: news + "腐殖者仍在原地，再次进入会遇到它。" });
     } else if (getFlag("lucyStayed") && getFlag("lucyLocation") === progress.nodeId) showNpcDialogue("lucy");
     else showCrossroadsSite(getCurrentNode());
     return result;

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "ao_beast",
+  "combatEnabled": true,
+  "displayName": "鳌兽",
+  "role": "毒螯野兽",
+  "intro": "",
+  "stats": { "maxHp": 80, "poise": 2 },
+  "skills": [
+     {
+      "id": "ao_beast_strike",
+      "name": "迅击",
+      "description": "迅击",
+      "windup": 2,
+      "interruptThreshold": 4,
+      "damage": 4
+    },
+    {
+      "id": "ao_beast_venom_strike",
+      "name": "剧毒迅击",
+      "description": "若玩家因此损失生命，施加 15 刻痛觉敏感。",
+      "effect": "venomStrike",
+      "windup": 4,
+      "interruptThreshold": 16,
+      "damage": 12
+    },
+    {
+      "id": "ao_beast_heavy_strike",
+      "name": "重击",
+      "description": "造成 48 点伤害。",
+      "windup": 7,
+      "interruptThreshold": 24,
+      "damage": 48
+    }
+  ]
+}

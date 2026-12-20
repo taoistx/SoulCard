@@ -1,5 +1,7 @@
 "use strict";
 
+const ACCESSORY_SLOTS = { brain: "脑", eye: "眼", heart: "心" };
+
 const ITEM_LIBRARY = {
   freshFlesh: { name: "新鲜血肉", description: "食用恢复 5 点生命，也可投放到地面引诱腐殖者，或与艾迪交易。", heal: 5, battle: { icon: "🥩", target: "flesh" }, usable: true, stackable: true },
   alkaliSalt: { name: "碱盐", description: "使目标软化 10 刻。伤害无视韧性，直接累积打断值。", stackable: true, battle: { icon: "🧂", target: "enemy", statusId: "softening" } },
@@ -9,6 +11,7 @@ const ITEM_LIBRARY = {
   clarityDew: { name: "回神露", description: "选择一张有透支的卡牌，清除最多 2 层透支。仅对选中的副本生效。", stackable: true, fatigueRelief: 2, battle: { icon: "💧", target: "card" } },
   livingAmber: { name: "生灵琥珀", description: "蕴含着生命能量。长休至次日时自动消耗全部，每份使生命上限提高 1 点。增益在当前存档内跨天累积，新存档从零开始。", stackable: true },
   marrowCore: { name: "髓核", description: "蕴含着神秘气息。长休至次日时自动消耗全部，每份使蓝量上限提高 1 点。增益在当前存档内跨天累积，新存档从零开始。", stackable: true },
+  lingeringFortune: { name: "余幸", description: "用于升级卡牌的材料。卡牌升级尚未开放。", stackable: true },
   marrowFluid: { name: "髓液", description: "恢复蓝量。蓝量系统尚未开放，暂不可使用。", stackable: true },
   worm: { name: "蠕虫", description: "使目标获得 1 层蠕虫寄生，从下一刻开始结算。", stackable: true, battle: { icon: "🪱", target: "enemy" } },
   erosionDust: { name: "风蚀粉", description: "使附着物表面变得脆弱。目标脆弱 10 刻，期间每次获得伤口时额外获得 1 层。", stackable: true, battle: { icon: "🌪️", target: "enemy", statusId: "fragile" } },

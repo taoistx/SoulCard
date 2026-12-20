@@ -87,6 +87,7 @@ label { display:grid; gap:5px; color:var(--muted); font-size:12px; }
 .validation-list { margin:0; padding-left:20px; color:var(--muted); font-size:11px; }
 .validation-list .error { color:var(--red); }
 .validation-list .warning { color:#d1ad66; }
+.validation-list .validation-action { padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:inherit; text-align:left; text-decoration:underline; overflow-wrap:anywhere; }
 .subtle { color:var(--muted); font-size:11px; line-height:1.6; }
 .toggle-row { display:flex; grid-column:1/-1; align-items:center; gap:8px; }
 .toggle-row input { width:auto; }

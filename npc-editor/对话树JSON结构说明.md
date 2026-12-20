@@ -193,6 +193,7 @@ JSON 直接保存运算树，没有字符串运算优先级问题。
 | `source` | 字段 | `operator` |
 | --- | --- | --- |
 | `flag` | `key: string`；比较操作使用 `value` | `eq`、`ne`、`exists`、`notExists` |
+| `schoolCount` | `school` 为系别 ID，`value` 为非负整数张数 | `eq`、`ne`、`gte`、`lte`、`gt`、`lt` |
 | `day`、`sacrificedCount` | `value: number` | `eq`、`ne`、`gte`、`lte` |
 | `item` | `itemId: string`、`amount?: number` | `has`、`lacks` |
 | `sacrifice` | `partId: string` | `sacrificed`、`intact` |
@@ -207,6 +208,25 @@ JSON 直接保存运算树，没有字符串运算优先级问题。
 - 数值条件要求有限数字；运行时缺失的数值来源按 0 处理。
 - 数量省略时为 1，新数据应使用正整数。当前实现以 `amount || 1` 取默认值，旧数据中的 0 也按 1 处理。
 - 比较值建议使用 JSON 标量；当前 JS 对象／数组相等采用引用语义，不是结构相等。
+
+### 卡组系别张数
+
+系别 ID 为 `violence`（暴力）、`will`（执念）、`technique`（技巧）、`arcane`（秘法）。按当前组入卡组的实体副本计数。同名牌各算一张，位于手牌、抽牌堆、弃牌堆或消耗堆的副本都照常计入。永久移出卡组的卡牌、战斗临时生成的卡牌和无系别的牌不计入。
+
+剧情编辑器的条件来源选「系别张数」。文本模式可写 `》（执念>=8）你说服了对方` 或 `》（技巧>=5）你拿下所有物品`，可用 `=、≠、>=、<=、>、<` 比较，并可与 Flag 条件组合。沙盒的卡牌字段可填 `{"persist":8}`，模拟卡组中八张「坚持」。
+
+将下面的条件组填入选项的 `visibleWhen` 可控制选项是否出现。填入 `enabledWhen` 可让已显示的选项在满足条件时才可选。入口规则和条件文本的 `when` 同样支持系别张数。
+
+~~~json
+{
+  "mode": "all",
+  "clauses": [{ "source": "schoolCount", "school": "will", "operator": "gte", "value": 4 }]
+}
+~~~
+
+场景物件的配置位于 [battle-data/objects](../battle-data/objects/)。`visibleWhen` 控制模型和界面标记是否显示。`interactWhen` 控制能否打开物件对话或主动将物件选为卡牌目标。只设 `interactWhen` 时，门槛未达的物件会留在场景里，并显示「未满足交互条件」。具体的物件交互分支和奖励写在该物件的世界对话选项中。
+
+可在 [card-catalog.js](../card-catalog.js) 的卡牌条目中配置 `playWhen` 条件组。玩家卡组满足条件时才能打出或以天赋调用该牌。
 
 ## 7. 效果与状态写入
 

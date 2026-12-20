@@ -5,6 +5,43 @@ const Text = require("../npc-editor/dialogue-text.js");
 const base = { schemaVersion: 1, kind: "npc", id: "dialogue_debug", name: "测试场景", start: { default: "root", rules: [] }, nodes: { root: { body: "原文", options: [] } } };
 const sample = "露西看向你\n》回避\n她非常失望，但又不愿意表现出来\n @ root\n》离开";
 
+test("school comparisons round-trip with Flag conditions and count persistent deck copies", async () => {
+  const { countInDeck } = require("../card-schools.js");
+  const cards = { stance: { school: "will" }, trick: { school: "technique" }, status: {} };
+  const deck = [
+    ...Array.from({ length: 7 }, (_, index) => ({ instanceId: "will_" + index, cardId: "stance", fatigue: index })),
+    { instanceId: "shield", cardId: "stance", temporary: true },
+    { instanceId: "status", cardId: "status" },
+    "trick",
+  ];
+  const context = { getFlag: (key) => key === "known", getCardSchoolCount: (school) => countInDeck(deck, school, cards) };
+  const source = "谈判\n》（执念>=8&已知）你说服了对方\n》（技巧＝1）找到线索\n》离开";
+  const result = await Text.compile(source, base, { 已知: "known" });
+  assert.ok(result.dialogue, JSON.stringify(result.diagnostics));
+  const options = () => Runtime.resolveNode(result.dialogue, "root", context).options.map((option) => option.label);
+  assert.deepEqual(options(), ["找到线索", "离开"]);
+  deck.push({ instanceId: "eighth", cardId: "stance" });
+  assert.deepEqual(options(), ["你说服了对方", "找到线索", "离开"]);
+  const serialized = Text.serialize(result.dialogue);
+  assert.match(Text.split(serialized).text, /执念>=8&已知/u);
+  assert.deepEqual((await Text.compile(serialized, result.dialogue)).dialogue, result.dialogue);
+  assert.equal(Object.hasOwn(result.registry, "执念>=8"), false);
+
+  for (const [operator, expected] of [["eq", true], ["ne", false], ["gt", false], ["lt", false], ["gte", true], ["lte", true]]) {
+    const condition = { mode: "all", clauses: [{ source: "schoolCount", school: "will", operator, value: 8 }] };
+    assert.equal(Runtime.evaluateCondition(condition, context), expected, operator);
+  }
+  for (const bad of [{ school: "other" }, { school: ["will"] }, { value: -1 }, { value: 0.5 }, { value: "8" }, { operator: "has" }, { operator: ["gte"] }]) {
+    const clause = { source: "schoolCount", school: "will", operator: "gte", value: 8, ...bad };
+    assert.equal(Runtime.evaluateCondition({ mode: "not", clauses: [clause] }, context), false);
+  }
+  const different = await Text.compile("谈判\n》（技巧!=2&秘法≤0）继续", base);
+  assert.deepEqual(Runtime.resolveNode(different.dialogue, "root", context).options.map((option) => option.label), ["继续"]);
+  const invalid = await Text.compile("谈判\n》（执念>=八）继续", base);
+  assert.equal(invalid.dialogue, null);
+  assert.match(invalid.diagnostics[0].message, /非负整数/u);
+});
+
 test("ordinary blank lines preserve paragraph spacing without escape markers", async () => {
   for (const blank of ["", "    "]) {
     const source = `第一段\n\n第二段\n\n\n第三段\n》继续\n    回复第一段\n${blank}\n${blank}\n    回复第二段\n    》离开\n\n》离开`;

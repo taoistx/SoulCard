@@ -109,6 +109,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     const speech = page.locator("#battleStage .unit-bubble");
     await speech.filter({ hasText: barks.threatened[0] }).waitFor({ state: "visible" });
     assert.deepEqual([opening.node, opening.countdown, opening.next, opening.targetId], [0, openingTick, "扑击", "lucy"]);
+    assert.equal(await unit("dungling").locator(".unit-name").innerText(), "腐殖者");
     const intent = page.locator('[data-battle-actor="dungling"] .overhead-intent');
     assert.equal(await intent.getAttribute("data-kind"), "control");
     assert.equal(await intent.locator(".intent-primary use").getAttribute("href"), "#hud-control");
@@ -216,7 +217,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
       [beforeLure.node + 1, 1, opening.hp, 0, 0, null]);
     assert.deepEqual(fed.seen, ["pounced", "lure"]);
     assert.equal(await story(),
-      "粪怪的动作突然停了下来。它循着气味扑向那块血肉，全然不顾身旁的陌生人。\n\n少女愣了片刻，随即挣扎着爬起来。");
+      "腐殖者的动作突然停了下来。它循着气味扑向那块血肉，全然不顾身旁的陌生人。\n\n少女愣了片刻，随即挣扎着爬起来。");
     assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
     const baitMarker = page.locator('[data-item="freshFlesh"]');
     assert.equal(await baitMarker.getAttribute("data-battle-actor"), fed.targetId);
@@ -284,13 +285,17 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.deepEqual(sameTickHit.suppression, { targetId: "lucy", startedAt: openingTick, pendingPlayerAggro: true });
     assert.equal(sameTickHit.pain || 0, 0);
     assert.match(await unit("dungling").innerText(), /耐受 10（下刻生效）/);
+    assert.equal(await unit("dungling").locator(".pain-text").count(), 0);
     await play("quick", "dungling");
     const afterPain = await scene();
     assert.deepEqual([afterPain.node, afterPain.hp, afterPain.tolerance, afterPain.pain, afterPain.targetId],
       [openingTick + 1, 65, 3, 7, "lucy"]);
+    assert.equal(await unit("dungling").locator(".pain-text").innerText(), "疼痛 7");
+    assert.equal(await unit("dungling").locator(".unit-pain-track > span").evaluate((fill) => fill.style.width), "70%");
     await play("thrust", "dungling");
     const freed = await scene();
     assert.deepEqual([freed.hp, freed.tolerance, freed.pain, freed.targetId, freed.suppression], [45, 0, 0, "player", null]);
+    assert.equal(await unit("dungling").locator(".unit-pain").count(), 0);
     assert.deepEqual(freed.seen, ["pounced", "aggro"]);
     assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
     await speech.filter({ hasText: barks.recovering[0] }).waitFor({ state: "visible" });

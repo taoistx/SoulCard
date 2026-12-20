@@ -15,6 +15,7 @@ const MIN_WIDTH = 1200;
 const MIN_HEIGHT = 820;
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 1.8;
+const DRAFT_KEY = "node-editor-v3-draft";
 
 const els = {
   app: $("#editorApp"), nodeList: $("#nodeList"), graph: $("#graphViewport"), graphSurface: $("#graphSurface"), graphNodes: $("#graphNodes"), graphEdges: $("#graphEdges"),
@@ -77,7 +78,11 @@ function showFeedback(message, isError = false) {
   feedbackTimer = setTimeout(() => { els.feedback.textContent = ""; els.feedback.classList.remove("error"); }, 4200);
 }
 
-function persistDraft() { sessionStorage.setItem("node-editor-v3-draft", snapshot()); }
+function persistDraft() {
+  const draft = snapshot();
+  if (draft === cleanSnapshot) sessionStorage.removeItem(DRAFT_KEY);
+  else sessionStorage.setItem(DRAFT_KEY, draft);
+}
 function updateHistoryUi() {
   els.undo.disabled = historyIndex <= 0;
   els.redo.disabled = historyIndex < 0 || historyIndex >= history.length - 1;
@@ -85,7 +90,7 @@ function updateHistoryUi() {
   els.dirty.textContent = clean ? "已保存" : "未保存";
   els.dirty.classList.toggle("saved", clean);
 }
-function resetHistory() { history = [snapshot()]; historyIndex = 0; cleanSnapshot = history[0]; updateHistoryUi(); }
+function resetHistory() { history = [snapshot()]; historyIndex = 0; persistDraft(); updateHistoryUi(); }
 function recordHistory() {
   const next = snapshot();
   if (next === history[historyIndex]) return;
@@ -295,7 +300,7 @@ function finishLinkDrag(event) {
   line.remove();
   linkDrag = null;
   clearLinkTarget();
-  if (!toId || toId === fromId) return renderEdges();
+  if (!toId || toId === fromId || !map.nodes.some((node) => node.id === fromId)) return renderEdges();
   if (map.edges.some((edge) => edge.from === fromId && edge.to === toId)) {
     showFeedback(`${fromId} → ${toId} 已经存在`, true);
     return renderEdges();
@@ -486,9 +491,17 @@ function renderEdgeInspector() {
   if (!edge) return renderNodeInspector();
   els.inspectorKind.textContent = "父子连线";
   els.inspector.appendChild(h("h3", "", `${edge.from} → ${edge.to}`));
-  const choices = map.nodes.map((node) => [node.id, `${node.label} · ${node.id}`]);
+  const endpointChoices = (value, opposite) => {
+    const choices = map.nodes.filter((node) => node.id !== opposite || node.id === value)
+      .map((node) => [node.id, `${node.label} · ${node.id}`]);
+    if (!choices.some(([id]) => id === value)) choices.unshift([value, `未知节点 · ${value || "（空）"}`]);
+    return choices;
+  };
   const fields = h("div", "field-grid");
-  fields.append(makeSelect("父节点", edge.from, choices, (value) => mutate(() => { edge.from = value; selectedNodeId = value; })), makeSelect("子节点", edge.to, choices, (value) => mutate(() => { edge.to = value; })));
+  fields.append(
+    makeSelect("父节点", edge.from, endpointChoices(edge.from, edge.to), (value) => mutate(() => { edge.from = value; selectedNodeId = value; })),
+    makeSelect("子节点", edge.to, endpointChoices(edge.to, edge.from), (value) => mutate(() => { edge.to = value; })),
+  );
   fields.appendChild(makeInput("揭示 Flag", edge.revealFlag || "", (value) => mutate(() => {
     if (value.trim()) edge.revealFlag = value.trim();
     else delete edge.revealFlag;
@@ -576,6 +589,7 @@ function validateCondition(group, field, errors) {
 }
 function validationResult() {
   const errors = [], warnings = [], ids = new Set();
+  const edgeErrorIndexes = new Map();
   map.nodes.forEach((node) => {
     if (!ID_PATTERN.test(node.id)) errors.push(`节点 ID 无效：${node.id}`);
     if (ids.has(node.id)) errors.push(`节点 ID 重复：${node.id}`); ids.add(node.id);
@@ -588,19 +602,37 @@ function validationResult() {
   });
   if (!ids.has(map.startNodeId)) errors.push("起点必须指向现有节点");
   map.edges.forEach((edge, index) => {
-    if (!ids.has(edge.from) || !ids.has(edge.to)) errors.push(`连线 ${index + 1} 指向未知节点`);
-    if (edge.from === edge.to) errors.push(`连线 ${index + 1} 不能连接自身`);
+    const missing = [...new Set([edge.from, edge.to].filter((id) => !ids.has(id)))];
+    const label = `连线 ${index + 1}（${edge.from || "空"} → ${edge.to || "空"}）`;
+    if (missing.length) edgeErrorIndexes.set(`${label} 指向未知节点 ${missing.map((id) => id || "（空）").join("、")}`, index);
+    if (edge.from === edge.to) edgeErrorIndexes.set(`${label} 不能连接自身`, index);
     if (edge.revealFlag !== undefined && (typeof edge.revealFlag !== "string" || !edge.revealFlag.trim())) errors.push(`连线 ${edge.from} → ${edge.to} 的揭示 Flag 无效`);
     if (map.edges.some((other, otherIndex) => otherIndex < index && other.from === edge.from && other.to === edge.to)) errors.push(`重复连线：${edge.from} → ${edge.to}`);
     validateCondition(edge.activeWhen, `edges[${index}].activeWhen`, errors);
   });
-  return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
+  return { errors: [...new Set([...errors, ...edgeErrorIndexes.keys()])], warnings: [...new Set(warnings)], edgeErrorIndexes };
 }
 function showValidation() {
   const result = validationResult();
   const card = h("section", "card"); card.appendChild(h("h4", "", `检查：${result.errors.length} 错误，${result.warnings.length} 警告`));
   const list = h("ul", "validation-list");
-  result.errors.forEach((message) => list.appendChild(h("li", "error", `错误：${message}`)));
+  result.errors.forEach((message) => {
+    const row = h("li", "error");
+    const index = result.edgeErrorIndexes.get(message);
+    if (index === undefined) row.textContent = `错误：${message}`;
+    else {
+      const button = h("button", "validation-action", `错误：${message}`);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        selectedEdgeIndex = index;
+        selectedNodeId = map.edges[index].from;
+        renderAll();
+        els.inspector.querySelector("select").focus();
+      });
+      row.appendChild(button);
+    }
+    list.appendChild(row);
+  });
   result.warnings.forEach((message) => list.appendChild(h("li", "warning", `警告：${message}`)));
   if (!result.errors.length && !result.warnings.length) list.appendChild(h("li", "", "配置完整，可以保存。"));
   card.appendChild(list); els.inspector.prepend(card);
@@ -611,11 +643,12 @@ function showValidation() {
 async function exportWorldMap() {
   selectedEdgeIndex = null; renderAll();
   const result = showValidation(); if (result.errors.length) return;
+  const savedSnapshot = snapshot();
   const source = `"use strict";\n\n// 由 node-editor 导出。坐标原点位于地图左下角，X 向右、Y 向上。\nwindow.WORLD_MAP_BUNDLE = ${JSON.stringify(bundle, null, 2)};\n`;
   try {
     const response = await fetch("/__node_editor/save_world_map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source }) });
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `HTTP ${response.status}`);
-    cleanSnapshot = snapshot(); updateHistoryUi(); showFeedback("已保存 world-map.js");
+    cleanSnapshot = savedSnapshot; persistDraft(); updateHistoryUi(); showFeedback("已保存 world-map.js");
   } catch (error) { showFeedback(`保存失败：${error.message}`, true); console.error(error); }
 }
 
@@ -635,15 +668,13 @@ function initialize() {
       const savedClipboard = JSON.parse(sessionStorage.getItem("node-editor-node-clipboard") || "null");
       if (savedClipboard && typeof savedClipboard === "object" && ID_PATTERN.test(savedClipboard.id || "")) nodeClipboard = savedClipboard;
     } catch {}
-    const saved = sessionStorage.getItem("node-editor-v3-draft");
+    const saved = sessionStorage.getItem(DRAFT_KEY);
     let source = window.WORLD_MAP_BUNDLE;
     if (saved) { try { const parsed = JSON.parse(saved); if (parsed?.schemaVersion === 3) source = parsed; } catch {} }
+    const hasLegacyFlags = window.WORLD_MAP_BUNDLE?.map?.nodes?.some(node => node.revealFlag !== undefined);
+    cleanSnapshot = hasLegacyFlags ? "" : JSON.stringify(normalizeBundle(window.WORLD_MAP_BUNDLE));
     bundle = normalizeBundle(source); map = bundle.map; selectedNodeId = map.startNodeId; resetHistory();
-    if (window.WORLD_MAP_BUNDLE?.map?.nodes?.some(node => node.revealFlag !== undefined)) {
-      cleanSnapshot = "";
-      updateHistoryUi();
-      showFeedback("揭示 Flag 已迁移到连线，保存后写入 world-map.js");
-    }
+    if (hasLegacyFlags) showFeedback("揭示 Flag 已迁移到连线，保存后写入 world-map.js");
     renderAll(); els.app.classList.remove("is-loading");
     requestAnimationFrame(() => { els.graph.scrollLeft = 0; els.graph.scrollTop = els.graph.scrollHeight; });
   } catch (error) { els.dirty.textContent = "载入失败"; showFeedback(error.message, true); console.error(error); }

@@ -4,11 +4,11 @@
 // The roster references them directly, so HP, block and intents have one owner.
 const BattleField = (() => {
   function present(actor) {
-    return Boolean(actor && actor.hp > 0 && !actor.departed && !actor.joinAt);
+    return Boolean(actor && actor.hp > 0 && !actor.departed && !actor.joinAt && !actor.sceneHidden);
   }
 
   function visible(actor) {
-    return present(actor) || Boolean(actor?.retainsRemains && actor.hp === 0 && !actor.departed && !actor.joinAt);
+    return present(actor) || Boolean(actor?.retainsRemains && actor.hp === 0 && !actor.departed && !actor.joinAt && !actor.sceneHidden);
   }
 
   function initialize(player, enemy, config, encounter = {}) {

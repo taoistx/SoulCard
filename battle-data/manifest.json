@@ -15,7 +15,11 @@
     "mor": "combatants/mor.json",
     "emperor": "combatants/emperor.json",
     "hollan": "combatants/hollan.json",
-    "church_resident": "combatants/church_resident.json"
+    "church_resident": "combatants/church_resident.json",
+    "ao_beast": "combatants/ao_beast.json",
+    "blackwater_offshoot": "combatants/blackwater_offshoot.json",
+    "large_humus_beast": "combatants/large_humus_beast.json",
+    "destroyer": "combatants/destroyer.json"
   },
   "objects": {
     "lucyFungus": "objects/lucy_fungus.json",

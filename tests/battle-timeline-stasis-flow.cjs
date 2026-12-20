@@ -41,7 +41,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     await fresh();
     await page.evaluate(() => {
       Object.assign(world.equipment, {
-        leftHand: "shield", body: "asceticRobe", head: "thornCrown", accessory: "storagePouch",
+        leftHand: "shield", body: "asceticRobe", head: "thornCrown", brain: "storagePouch",
       });
       world.innateCardId = "focus";
     });

@@ -10,6 +10,8 @@
   const ACTIONS = { fight_eddie: "与艾迪战斗", fight_bell: "与丧钟战斗", shop_eddie: "打开艾迪商店" };
   const NUMERIC_SOURCES = new Set(["day", "sacrificedCount"]);
   const NUMERIC_OPERATORS = new Set(["eq", "ne", "gte", "lte"]);
+  const SCHOOL_OPERATORS = Object.freeze({ eq: "=", ne: "≠", gte: ">=", lte: "<=", gt: ">", lt: "<" });
+  const { labels: SCHOOL_LABELS } = typeof module !== "undefined" && module.exports ? require("./card-schools.js") : CardSchools;
   const FLAG_OPERATORS = new Set(["exists", "notExists", "eq", "ne"]);
   const ITEM_OPERATORS = new Set(["has", "lacks"]);
   const SACRIFICE_OPERATORS = new Set(["sacrificed", "intact"]);
@@ -35,12 +37,15 @@
     if (operator === "ne") return actual !== expected;
     if (operator === "gte") return actual >= expected;
     if (operator === "lte") return actual <= expected;
+    if (operator === "gt") return actual > expected;
+    if (operator === "lt") return actual < expected;
     return false;
   }
 
   function evaluateClause(clause, context = {}) {
     if (!isObject(clause)) return false;
     if (NUMERIC_SOURCES.has(clause.source)) return compareNumeric(Number(context[clause.source] || 0), clause.operator, Number(clause.value));
+    if (clause.source === "schoolCount") return compareNumeric(context.getCardSchoolCount?.(clause.school) ?? 0, clause.operator, clause.value);
     if (clause.source === "flag") {
       const value = context.getFlag?.(renderTemplate(clause.key, context));
       if (clause.operator === "exists") return value !== undefined;
@@ -149,6 +154,10 @@
       if (Object.hasOwn(clause, "mode")) return validateCondition(clause, path, errors, depth + 1);
       if (NUMERIC_SOURCES.has(clause.source)) {
         if (!NUMERIC_OPERATORS.has(clause.operator) || !Number.isFinite(clause.value)) errors.push(`${path} 数值条件无效`);
+      } else if (clause.source === "schoolCount") {
+        if (typeof clause.school !== "string" || !Object.hasOwn(SCHOOL_LABELS, clause.school) ||
+            typeof clause.operator !== "string" || !Object.hasOwn(SCHOOL_OPERATORS, clause.operator) ||
+            !Number.isSafeInteger(clause.value) || clause.value < 0) errors.push(`${path} 系别张数条件无效`);
       } else if (clause.source === "flag") {
         if (!FLAG_OPERATORS.has(clause.operator) || typeof clause.key !== "string" || !clause.key) errors.push(`${path} Flag 条件无效`);
         validateTemplates(clause.key, `${path}.key`, errors);
@@ -257,7 +266,7 @@
     return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
   }
 
-  const api = { SCHEMA_VERSION, catalog: Object.freeze({ templateKeys: [...TEMPLATE_KEYS], bodyParts: [...BODY_PARTS], itemIds: [...ITEM_IDS], stances: STANCES, actions: { ...ACTIONS }, dailyStocks: ["longSword", "shield", "dagger", "heavyArmor", "greatSword"] }), clone, deepFreeze, renderTemplate, resolveText, evaluateCondition, resolveStart, resolveNode, getNodeOptions, canApplyEffects, applyEffects, validateDialogue };
+  const api = { SCHEMA_VERSION, catalog: Object.freeze({ templateKeys: [...TEMPLATE_KEYS], bodyParts: [...BODY_PARTS], itemIds: [...ITEM_IDS], stances: STANCES, cardSchools: SCHOOL_LABELS, schoolOperators: SCHOOL_OPERATORS, actions: { ...ACTIONS }, dailyStocks: ["longSword", "shield", "dagger", "heavyArmor", "greatSword"] }), clone, deepFreeze, renderTemplate, resolveText, evaluateCondition, resolveStart, resolveNode, getNodeOptions, canApplyEffects, applyEffects, validateCondition, validateDialogue };
   global.NPCDialogueRuntime = Object.freeze(api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

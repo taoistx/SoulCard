@@ -5,7 +5,7 @@ const Cards = require("../card-instances.js");
 
 function roster(participants = []) {
   return Field.initialize({ hp: 66, maxHp: 66 }, { hp: 78, maxHp: 78, intents: [{ countdown: 2 }] },
-    { id: "dungling", displayName: "粪怪" }, {
+    { id: "dungling", displayName: "腐殖者" }, {
       opponent: { stance: "neutral", targetId: "lucy", acceptsFlesh: true },
       participants: [{ id: "lucy", hp: 16, maxHp: 16, intents: [{ action: "flee", countdown: 4 }] }, ...participants],
     });

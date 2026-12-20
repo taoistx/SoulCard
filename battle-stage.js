@@ -21,6 +21,7 @@ const UNIT_ART = new Map([
   ["freshFlesh", "fresh-flesh"],
 ]);
 const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73], ["woodBurl", 1.02], ["rottingLeaves", .74], ["lucyFootprints", .86]]);
+const SINGLE_ENEMY_HEIGHT = 2.85;
 const PLACEHOLDER_ART = "pending";
 
 async function loadUnitArt(name) {
@@ -170,7 +171,7 @@ export async function createBattleStage(container, config, group, participants =
   }
   for (const unit of initialUnits) {
     const { x, z } = primaryPosition(unit);
-    const height = group ? 1.74 : 2.85;
+    const height = group ? 1.74 : SINGLE_ENEMY_HEIGHT;
     const width = height * texture.image.width / texture.image.height;
     const visual = makeUnitSprite(texture);
     visual.scale.set(width, height, 1);
@@ -190,7 +191,8 @@ export async function createBattleStage(container, config, group, participants =
     const figure = new THREE.Group();
     figure.position.set(actor.position?.x ?? -1.65 - index * 1.35, 0, actor.position?.z ?? -3.1);
     const portrait = art.get(UNIT_ART.get(actor.combatantId || actor.id)) || placeholder;
-    const height = UNIT_HEIGHT.get(actor.combatantId) ?? 2.28;
+    const height = config && !group && actor.combatantId === config.id
+      ? SINGLE_ENEMY_HEIGHT : UNIT_HEIGHT.get(actor.combatantId) ?? 2.28;
     const width = height * portrait.image.width / portrait.image.height;
     const sprite = makeUnitSprite(portrait);
     sprite.scale.set(width, height, 1);
@@ -198,7 +200,7 @@ export async function createBattleStage(container, config, group, participants =
     sprite.userData.actorId = actor.id;
     figure.add(sprite);
     const shadow = makeShadow(figure, 0, 0, .39);
-    figure.userData.portrait = { sprite, shadow, width, height, fall: 0 };
+    figure.userData.portrait = { sprite, shadow, width, height, fall: 0, deathProgress: 0 };
     scene.add(figure);
     participantsOnStage.set(actor, figure);
     if (actor.combatantId === "lucyRemains") figure.userData.remains = true;
@@ -316,8 +318,10 @@ export async function createBattleStage(container, config, group, participants =
   function pickActor(clientX, clientY) {
     if (!aimRay(clientX, clientY)) return null;
     const meshes = [...figures.values()].filter((visual) => !visual.dead).map((visual) => visual.mesh);
-    for (const figure of participantsOnStage.values()) {
-      if (figure.visible) meshes.push(...figure.children.filter((mesh) => !mesh.userData.groundShadow));
+    for (const [actor, figure] of participantsOnStage) {
+      if (figure.visible && (actor.hp > 0 || actor.retainsRemains)) {
+        meshes.push(...figure.children.filter((mesh) => !mesh.userData.groundShadow));
+      }
     }
     const hit = raycaster.intersectObjects(meshes, false).find(hitsVisiblePixel);
     return hit ? hit.object.userData.actorId || primaryId : null;
@@ -580,6 +584,17 @@ export async function createBattleStage(container, config, group, participants =
     bindCameraGestures(renderer.domElement, camera, moveCamera, options.canMoveCamera);
   }
 
+  function updateFallenPose(mesh, shadow, height, progress) {
+    const nextProgress = Math.min(1, progress + .035);
+    mesh.rotation.x += (-Math.PI / 2 - mesh.rotation.x) * .08;
+    mesh.rotation.z *= .88;
+    mesh.position.y = height / 2 * (1 - nextProgress) + .08;
+    mesh.scale.y = height * (1 - nextProgress * .35);
+    shadow.material.opacity = .2;
+    mesh.material.color.setHex(0x777872);
+    return nextProgress;
+  }
+
   function animate() {
     if (disposed) return;
     frame = requestAnimationFrame(animate);
@@ -590,8 +605,14 @@ export async function createBattleStage(container, config, group, participants =
     const poseBlend = reducedMotion.matches ? 1 : 1 - Math.exp(-14 * elapsed);
     for (const [actor, figure] of participantsOnStage) {
       const destroyed = actor.retainsRemains && actor.hp === 0;
-      figure.visible = !actor.departed && !actor.joinAt && (actor.hp > 0 || destroyed);
-      updateParticipantPose(figure, poseBlend, destroyed);
+      const defeated = actor.id === options.fallOnDeathActorId && actor.hp === 0;
+      figure.visible = !actor.departed && !actor.joinAt && !actor.sceneHidden && (actor.hp > 0 || destroyed || defeated);
+      if (defeated) {
+        const portrait = figure.userData.portrait;
+        portrait.deathProgress = updateFallenPose(portrait.sprite, portrait.shadow, portrait.height, portrait.deathProgress);
+      } else {
+        updateParticipantPose(figure, poseBlend, destroyed);
+      }
     }
     for (const visual of figures.values()) {
       const { mesh, shadow } = visual;
@@ -607,13 +628,7 @@ export async function createBattleStage(container, config, group, participants =
       shadow.position.x = mesh.position.x;
       shadow.position.z = mesh.position.z;
       if (visual.dead) {
-        visual.deathProgress = Math.min(1, visual.deathProgress + .035);
-        mesh.rotation.x += (-Math.PI / 2 - mesh.rotation.x) * .08;
-        mesh.rotation.z *= .88;
-        mesh.position.y = visual.height / 2 * (1 - visual.deathProgress) + .08;
-        mesh.scale.y = visual.height * (1 - visual.deathProgress * .35);
-        shadow.material.opacity = .2;
-        mesh.material.color.setHex(0x777872);
+        visual.deathProgress = updateFallenPose(mesh, shadow, visual.height, visual.deathProgress);
       } else {
         const recentlyHit = now < visual.hitUntil;
         mesh.material.color.setHex(recentlyHit ? 0xffc6a0 : 0xffffff);

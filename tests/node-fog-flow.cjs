@@ -5,7 +5,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
 
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge" });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   try {
@@ -67,6 +67,55 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       return ["revealFlag" in legacy.nodes[0], ...legacy.edges.map(edge => edge.revealFlag || null)];
     }), [false, "legacy", "legacy", null]);
     console.log("PASS editor: per-edge Flag, undo/redo, export, clearing and legacy draft migration");
+
+    await page.evaluate(() => {
+      const draft = structuredClone(window.WORLD_MAP_BUNDLE);
+      const eventSetId = draft.map.nodes[0].eventSetId;
+      draft.map.startNodeId = "start";
+      draft.map.nodes = ["start", "fork", "end"].map((id, index) => ({
+        id, label: id, x: index * 100, y: 0, eventSetId,
+      }));
+      draft.map.edges = [
+        { from: "start", to: "missingFork", revealFlag: "keepGate" },
+        { from: "fork", to: "fork" },
+        { from: "missingParent", to: "missingChild" },
+      ];
+      sessionStorage.setItem("node-editor-v3-draft", JSON.stringify(draft));
+    });
+    await page.reload();
+    assert.equal(await page.locator("#dirtyState").innerText(), "未保存");
+    exported = undefined;
+    await page.click("#exportButton");
+    assert.equal(exported, undefined, "invalid draft is blocked from export");
+    const issues = page.locator(".validation-list");
+    await issues.getByRole("button", { name: /start → missingFork.*未知节点/ }).click();
+    const parent = page.getByRole("combobox", { name: /^父节点/ });
+    const child = page.getByRole("combobox", { name: /^子节点/ });
+    assert.equal(await child.inputValue(), "missingFork");
+    assert.equal(await child.locator('option[value="start"]').count(), 0);
+    await child.selectOption("fork");
+    assert.equal(await flag.inputValue(), "keepGate");
+    await page.click("#validateButton");
+    await issues.getByRole("button", { name: /fork → fork.*不能连接自身/ }).click();
+    await child.selectOption("end");
+    await page.click("#validateButton");
+    await issues.getByRole("button", { name: /missingParent → missingChild.*未知节点/ }).click();
+    assert.equal(await parent.inputValue(), "missingParent");
+    assert.equal(await child.inputValue(), "missingChild");
+    await page.getByRole("button", { name: "删除连线", exact: true }).click();
+    await page.click("#undoButton");
+    await page.click("#validateButton");
+    assert.equal(await issues.getByRole("button", { name: /missingParent → missingChild/ }).count(), 1);
+    await page.click("#redoButton");
+    await page.click("#exportButton");
+    await page.waitForFunction(() => document.querySelector("#feedback").textContent.includes("已保存"));
+    vm.runInContext(exported, context);
+    assert.deepEqual(JSON.parse(JSON.stringify(context.window.WORLD_MAP_BUNDLE.map.edges)), [
+      { from: "start", to: "fork", revealFlag: "keepGate" },
+      { from: "fork", to: "end" },
+    ]);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("node-editor-v3-draft")), null);
+    console.log("PASS editor: restore invalid draft, locate and repair endpoints, remove and undo a broken edge, export valid edges");
 
     // Inject a small directed graph through the actual map script loader; no disk writes.
     await page.route(/\/world-map\.js(?:\?|$)/, async (route) => {

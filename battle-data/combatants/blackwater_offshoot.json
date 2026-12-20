@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "blackwater_offshoot",
+  "combatEnabled": true,
+  "displayName": "黑水衍体",
+  "role": "黑水衍体",
+  "intro": "",
+  "stats": { "maxHp": 70, "poise": 2, "doomLimit": 30 },
+  "skills": [
+    {
+      "id": "blackwater_offshoot_feed",
+      "name": "摄食",
+      "description": "15 刻内，将玩家清除的疼痛转化为等量耗亡。超过耗亡上限时，衍体失衡。",
+      "effect": "feedOnPain",
+      "windup": 2,
+      "interruptThreshold": 8,
+      "damage": 0
+    },
+    {
+      "id": "blackwater_offshoot_double_claw",
+      "name": "双重爪击",
+      "description": "在相邻两刻各造成 8 点伤害。两击共用打断进度，打断时取消尚未出手的两击。",
+      "effect": "doubleClaw",
+      "windup": 6,
+      "interruptThreshold": 30,
+      "damage": 8
+    },
+    {
+      "id": "blackwater_offshoot_regurgitate",
+      "name": "噩耗反刍",
+      "description": "至少 15 层耗亡才能发动。伤害额外加上当前耗亡层数，直接命中时耗亡上限增加 10。",
+      "effect": "regurgitate",
+      "minDoom": 15,
+      "windup": 6,
+      "interruptThreshold": 30,
+      "damage": 10
+    }
+  ]
+}
