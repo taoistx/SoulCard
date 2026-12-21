@@ -135,7 +135,7 @@ test("clearing pain removes willpower even before the first hit", () => {
 const catalog = {
   quick: { id: "quick", type: "attack", name: "短促刺击", damage: 6, cost: 1, bleed: 1 },
   heavy: { id: "heavy", type: "attack", name: "葬仪重斩", damage: 36, cost: 4 },
-  focus: { id: "focus", type: "technique", name: "观察", immediate: true, focus: .5, cost: 1 },
+  focus: { id: "focus", type: "technique", name: "观察", immediate: true, observationStacks: 2, cost: 1 },
   adjust: { id: "adjust", type: "technique", name: "调整", draw: 2, cost: 1 },
   guard: { id: "guard", type: "defense", name: "灰钢架势", block: 12, cost: 1 },
 };

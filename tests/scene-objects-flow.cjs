@@ -76,9 +76,9 @@ const assert = require("node:assert/strict");
 
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await start(["focus", "quick", "quick", "heavy"]);
+    await start(["focus", "quick", "cut", "quick", "heavy"]);
     const startingSwords = (await snapshot()).inventory.rustySword || 0;
-    for (const [id, hp, traits] of [["thickFungus", 24, ["强韧"]], ["whiteFungus", 2, []], ["leeFissure", 1, ["无敌"]]]) {
+    for (const [id, hp, traits] of [["thickFungus", 24, ["强韧"]], ["whiteFungus", 8, ["自愈"]], ["leeFissure", 1, ["无敌"]]]) {
       assert.equal(await actorHp(id), hp);
       const marker = actor(id);
       const description = await marker.getAttribute("aria-label");
@@ -100,11 +100,15 @@ const assert = require("node:assert/strict");
     await close();
 
     await page.evaluate(() => {
-      damageParticipant(actorById("whiteFungus"), 1, "测试");
+      const fungus = actorById("whiteFungus");
+      damageParticipant(fungus, 0, "测试", { element: "fire" });
+      damageParticipant(fungus, 1, "测试");
       checkpointScene();
       renderAll();
     });
-    assert.equal(await actor("whiteFungus").locator(".unit-health").innerText(), "1");
+    assert.equal(await actor("whiteFungus").locator(".unit-health").innerText(), "7");
+    assert.equal((await snapshot()).inventory.flammable || 0, 0);
+    assert.equal(await modal.isVisible(), false);
 
     await play("quick", "thickFungus");
     assert.equal(await actorHp("thickFungus"), 24);
@@ -112,35 +116,45 @@ const assert = require("node:assert/strict");
     await play("focus", "thickFungus");
     assert.match(await body.innerText(), /十分坚硬/);
     await close();
+    assert.match(await actor("thickFungus").getAttribute("aria-label"), /被观察 2/);
+
+    await actor("whiteFungus").click();
+    const fungusDescription = await body.innerText();
+    assert.match(fungusDescription, /碎石缝隙/);
+    assert.match(fungusDescription, /暴力卡.*未击破.*硝粉 ×2/);
+    assert.match(fungusDescription, /击破时获得硝粉 ×4/);
+    assert.deepEqual(await page.locator("#worldModalOptions .world-option span").allTextContents(), ["离开"]);
+    await close();
+    await play("cut", "whiteFungus");
+    assert.equal(await actorHp("whiteFungus"), 4);
+    assert.match(await body.innerText(), /获得道具：硝粉 ×2/);
+    assert.equal((await snapshot()).inventory.flammable, 2);
+    await close();
+    assert.match(await actor("thickFungus").getAttribute("aria-label"), /被观察 2/);
     await play("heavy", "thickFungus");
     assert.match(await body.innerText(), /获得装备：锈剑 ×1/);
     assert.equal((await snapshot()).inventory.rustySword, startingSwords + 1);
     await close();
     await inspectRemains("thickFungus");
 
-    await actor("whiteFungus").click();
-    assert.match(await body.innerText(), /碎石缝隙/);
-    await button(/采集/).click();
-    assert.match(await body.innerText(), /硝粉 ×3/);
-    await close();
     await leaveScene();
     await reenter();
     await inspectRemains("thickFungus");
-    await actor("whiteFungus").click();
-    assert.match(await body.innerText(), /今天已经采集过/);
-    assert.equal(await button(/采集/).count(), 0);
-    await close();
-    assert.equal((await snapshot()).inventory.flammable, 3);
-
+    assert.equal(await actorHp("whiteFungus"), 4);
+    assert.equal((await snapshot()).inventory.flammable, 2);
     await leaveScene();
     await rest();
     await reenter();
-    await actor("whiteFungus").click();
-    await button(/采集/).click();
-    await close();
-    assert.equal((await snapshot()).inventory.flammable, 6);
+    assert.equal(await actorHp("whiteFungus"), 8);
+
     await play("quick", "whiteFungus");
-    assert.match(await body.innerText(), /菌毯的根部.*\n+没有剩余硝粉/);
+    assert.equal(await actorHp("whiteFungus"), 1);
+    assert.match(await body.innerText(), /获得道具：硝粉 ×2/);
+    assert.equal((await snapshot()).inventory.flammable, 4);
+    await close();
+    await play("cut", "whiteFungus");
+    assert.match(await body.innerText(), /菌毯的根部.*\n+获得道具：硝粉 ×4/);
+    assert.equal((await snapshot()).inventory.flammable, 8);
     await close();
     await inspectRemains("whiteFungus");
     await leaveScene();
@@ -148,31 +162,10 @@ const assert = require("node:assert/strict");
     await reenter();
     await inspectRemains("whiteFungus");
     const progress = await snapshot();
-    assert.equal(progress.inventory.flammable, 6);
+    assert.equal(progress.inventory.flammable, 8);
     assert.equal(progress.inventory.rustySword, startingSwords + 1);
     assert.equal(progress.battlesWon, 0);
     await leaveScene();
-
-    for (const [harvestDays, drop] of [[0, 5], [1, 2], [3, 0]]) {
-      await start(["quick"]);
-      for (let day = 0; day < harvestDays; day++) {
-        if (day > 0) {
-          await leaveScene();
-          await rest();
-          await reenter();
-        }
-        await actor("whiteFungus").click();
-        await button(/采集/).click();
-        await close();
-      }
-      const collected = harvestDays * 3;
-      assert.equal((await snapshot()).inventory.flammable || 0, collected);
-      await play("quick", "whiteFungus");
-      assert.ok((await body.innerText()).includes(drop ? `获得道具：硝粉 ×${drop}` : "没有剩余硝粉。"));
-      assert.equal((await snapshot()).inventory.flammable, collected + drop);
-      await close();
-      await leaveScene();
-    }
 
     await start(["makeFire", "quick"], 1);
     await play("makeFire", "thickFungus");
@@ -240,7 +233,8 @@ const assert = require("node:assert/strict");
     await leaveScene();
     await rest();
     await reenter();
-    assert.match(await actor(spawnId).getAttribute("aria-label"), /腐殖者.*敌对/);
+    assert.match(await actor(spawnId).getAttribute("aria-label"), /黑水衍体.*敌对/);
+    assert.equal(await page.evaluate((id) => actorById(id).combatantId, spawnId), "blackwater_offshoot");
     const maxSpawnHp = await actorHp(spawnId);
     assert.equal(await esc.isDisabled(), true);
     await play("quick", spawnId);
@@ -324,29 +318,32 @@ const assert = require("node:assert/strict");
     await page.locator("#restartButton").click();
     await page.waitForSelector("#mapScreen:not(.hidden)");
 
-    await start(["makeFire"]);
+    await start(["cut"], 1);
     await leaveScene();
     await rest();
     await rest();
     await reenter();
-    await actor("whiteFungus").click();
-    await button(/采集/).click();
-    assert.match(await body.innerText(), /硝粉 ×3/);
-    await close();
     await page.evaluate((spawnId) => {
       actorById(spawnId).intents.forEach((entry) => { entry.countdown += 20; });
     }, spawnId);
+    const drawer = page.locator("#toggleBattleHud");
+    if (await drawer.getAttribute("aria-expanded") !== "true") await drawer.click();
+    await page.click("#battleItems");
+    await page.click('[data-battle-item="flammable"]');
+    await page.click(".player-marker.eligible");
+    await ready("rockySlope");
+    assert.equal((await snapshot()).inventory.flammable, undefined);
     const beforeBurst = await snapshot();
     const enemyHpBeforeBurst = await actorHp(spawnId);
-    await play("makeFire", "whiteFungus");
+    await play("cut", "whiteFungus");
     const blastText = await body.innerText();
     assert.match(blastText, /^火苗迅速沿着菌毯蔓延，细碎的菌尘在火光中扬起，随即引发一阵剧烈的爆炸/);
     assert.match(blastText, /获得装备：锈剑 ×1/);
     assert.match(blastText, /爆炸的震动，带来了无数碎石把裂隙填满了/);
-    assert.doesNotMatch(blastText, /获得道具：硝粉/);
+    assert.match(blastText, /获得道具：硝粉 ×4/);
     const afterBurst = await snapshot();
     assert.equal(afterBurst.hp, beforeBurst.hp - 25);
-    assert.equal(afterBurst.inventory.flammable, 3);
+    assert.equal(afterBurst.inventory.flammable, 4);
     assert.equal(afterBurst.inventory.rustySword, (beforeBurst.inventory.rustySword || 0) + 1);
     assert.equal(await actorHp(spawnId), enemyHpBeforeBurst - 25);
     for (const id of ["whiteFungus", "thickFungus", "leeFissure"]) assert.equal(await actorHp(id), 0);
@@ -359,7 +356,7 @@ const assert = require("node:assert/strict");
     await reenter();
     assert.equal(await actor(spawnId).count(), 0);
     await inspectRemains("whiteFungus");
-    assert.equal((await snapshot()).inventory.flammable, 3);
+    assert.equal((await snapshot()).inventory.flammable, 4);
     await leaveScene();
 
     await start(["makeFire"], 1);
@@ -369,13 +366,36 @@ const assert = require("node:assert/strict");
     });
     await play("makeFire", "whiteFungus", true);
     assert.match(await body.innerText(), /引发一阵剧烈的爆炸/);
+    assert.match(await body.innerText(), /获得道具：硝粉 ×4/);
     assert.equal((await snapshot()).hp, 0);
-    assert.equal((await snapshot()).inventory.flammable, 1);
-    assert.equal((await snapshot()).inventory.whiteFuzzFungus, undefined);
+    assert.equal((await snapshot()).inventory.flammable, 5);
     assert.equal(await actorHp("leeFissure"), 0);
     await close();
     await page.locator("#restartButton").click();
     await page.waitForSelector("#mapScreen:not(.hidden)");
+
+    await start(["quick"], 2);
+    await page.evaluate(() => {
+      world.equipment.brain = "lantern";
+      BattleBridge.refreshScenePlayer();
+    });
+    const beforeThrow = await page.evaluate(() => ({ hp: state.player.hp, node: state.node, static: isTimelineStatic() }));
+    assert.equal(beforeThrow.static, true);
+    const throwFire = page.locator('#battleSkills [data-skill="throwFire"]');
+    await throwFire.click();
+    assert.equal(await actor("whiteFungus").locator("..").evaluate((element) => element.classList.contains("eligible")), true);
+    assert.equal(await actor("thickFungus").locator("..").evaluate((element) => element.classList.contains("eligible")), false);
+    await actor("whiteFungus").click();
+    assert.match(await body.innerText(), /引发一阵剧烈的爆炸/);
+    assert.equal(await page.evaluate(() => state.node), beforeThrow.node);
+    assert.equal((await snapshot()).hp, beforeThrow.hp - 25);
+    assert.match(await body.innerText(), /获得道具：硝粉 ×4/);
+    assert.equal((await snapshot()).inventory.flammable, 5);
+    for (const id of ["whiteFungus", "thickFungus", "leeFissure"]) assert.equal(await actorHp(id), 0);
+    await close();
+    assert.equal(await throwFire.locator("small").innerText(), "CD 8");
+    await leaveScene();
+    console.log("PASS: lantern immediately triggers the configured blast while the timeline is static");
 
     const fieldNode = "humusFields";
     await start(["quick", "heavy"], 0, fieldNode);
@@ -468,6 +488,8 @@ const assert = require("node:assert/strict");
     await page.getByRole("button", { name: "土石坡 · 菌株", exact: true }).click();
     await page.getByRole("button", { name: "白色条株 · 物件", exact: true }).click();
     assert.equal(await page.getByLabel("物件类型").inputValue(), "whiteFungus");
+    assert.equal(await page.getByText(/自愈 · 长休后恢复至满生命值/).count(), 1);
+    assert.equal(await page.getByText(/受到火伤时对全场造成 25 点爆炸伤害/).count(), 1);
     await page.getByRole("button", { name: "添加物件", exact: true }).click();
     await page.getByLabel("物件类型").selectOption("whiteFungus");
     assert.equal(await page.getByRole("button", { name: "白色条株 · 物件", exact: true }).count(), 2);
@@ -476,7 +498,7 @@ const assert = require("node:assert/strict");
     assert.equal(await page.getByRole("button", { name: "腐叶堆 · 物件", exact: true }).count(), 1);
 
     assert.deepEqual(errors, []);
-    console.log("PASS rocky slope and fallen leaf field scenes, neutral objects, sprite clicks, focus, hardness, fire, one-time loot, daily harvest, remains, fissure traversal, daily spawn, full-field fire bursts, one-time burl inspiration and cumulative leaf inspection");
+    console.log("PASS rocky slope and fallen leaf field scenes, neutral objects, sprite clicks, focus, hardness, fire, one-time loot, violence-hit drops, daily self-healing, remains, fissure traversal, daily spawn, full-field fire bursts, one-time burl inspiration and cumulative leaf inspection");
   } finally {
     await browser.close();
   }

@@ -93,6 +93,42 @@ const assert = require("node:assert/strict");
     await waitForReturn();
     assert.deepEqual(await ground(), far, "playing a card preserves the manual camera position");
     await finishBattle("Escape");
+
+    // Overlap the two portraits at a fixed camera angle. Both are legal targets,
+    // so dropping on empty ground cannot auto-play the card.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => {
+      BattleBridge.startBattle("dungling", {
+        cardInstances: ["quick"],
+        encounter: {
+          participants: [{ id: "lucy", name: "露西", hp: 24, maxHp: 24, intents: [], position: { x: 4.3, z: -4.8 } }],
+          attackCycle: { skillId: "dungling_funeral_chime", first: 9, interval: 4 },
+        },
+      });
+    });
+    await page.waitForFunction(() => state.active && !!battleStage);
+    const enemy = await enemyPoint();
+    const corner = { x: enemy.x + 65, y: enemy.y - 47 };
+    const overlap = { x: enemy.x - 64, y: enemy.y + 32 };
+    assert.equal(await page.evaluate(({ x, y }) => battleStage.pickActor(x, y), corner), null,
+      "ordinary clicks pass through transparent corners");
+    assert.equal(await page.evaluate(({ x, y }) => battleStage.pickActor(x, y), overlap), "lucy");
+    await card.hover();
+    await page.mouse.down();
+    await page.mouse.move(640, 260);
+    assert.equal(await page.evaluate(() => dragState.valid), false);
+    await page.mouse.move(enemy.x - 105, enemy.y + 20);
+    assert.equal(await page.evaluate(() => dragState.targetId), "lucy", "the participant's transparent margin accepts cards");
+    await page.mouse.move(overlap.x, overlap.y);
+    assert.equal(await page.evaluate(() => dragState.targetId), "lucy", "the visible unit wins over a transparent foreground");
+    await page.mouse.move(corner.x, corner.y);
+    assert.equal(await page.evaluate(() => dragState.valid && dragState.targetId), "dungling");
+    assert.equal(await page.locator('[data-battle-actor="dungling"].drop-active').count(), 1);
+    const beforeDrop = await page.evaluate(() => state.enemy.hp);
+    await page.mouse.up();
+    await page.waitForFunction(() => !processingActions);
+    assert.ok(await page.evaluate((hp) => state.enemy.hp < hp && actorById("lucy").hp === 24, beforeDrop));
+    assert.equal(await page.evaluate(() => state.outlineKey), null, "release restores pixel-based hover");
     assert.deepEqual(errors, []);
     console.log("Mouse look, camera controls, NPC interaction, card targeting and exit passed.");
   } finally {

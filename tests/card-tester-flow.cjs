@@ -6,7 +6,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge", args: ["--enable-unsafe-swiftshader"] });
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
     await context.addInitScript(() => {
       if (new URLSearchParams(location.search).get("card-test") !== "1") return;
       const roll = window.parent.defaultDeckTestRoll;
@@ -23,6 +23,8 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     const frame = page.frameLocator("#battleHost iframe");
     const enter = page.getByRole("button", { name: "进入战斗" });
     const loadDefault = page.getByRole("checkbox", { name: "加载默认卡组" });
+    const shortRefill = page.getByRole("checkbox", { name: "初始补牌 CD 为 1" });
+    const refill = frame.locator("#refillButton");
     const addCard = page.locator(".library").getByRole("button", { name: "加入起手" });
     const preset = page.getByRole("button", { name: "套用此牌预设" });
     const repeat = page.getByRole("button", { name: "重开同一局" });
@@ -33,8 +35,9 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
       assert.equal(await page.locator("#testCardName").textContent(), cards[id].name);
     };
     const launch = async () => { await enter.click(); await waitReady(); };
+    const cardDescription = (id) => frame.locator(`#hand [data-card-art="${id}"] .battle-card-description`).first();
     const play = async (id, targetId) => {
-      await frame.locator(`#hand [data-card-art="${id}"]`).press("Enter");
+      await frame.locator(`#hand [data-card-art="${id}"]`).first().press("Enter");
       if (targetId) await frame.locator(`#battleActors [data-battle-actor="${targetId}"].eligible .unit-status`).click();
       const game = page.frames().find((child) => child.url().includes("card-test=1"));
       await game.waitForFunction(() => !processingActions);
@@ -42,6 +45,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
 
     await page.waitForFunction(() => !document.querySelector("#launchBattle").disabled);
     assert.equal(await loadDefault.isChecked(), true);
+    assert.equal(await shortRefill.isChecked(), false);
     const defaultDeck = await page.evaluate(() => expandDeckConfig(window.PLAYER_DECK_CONFIG, CARD_LIBRARY));
     assert.equal(await page.locator("#cardList button").count(), Object.keys(cards).length);
     await page.locator('[name="windup"]').fill("7");
@@ -56,17 +60,153 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     assert.equal(await page.locator('[name="windup"]').inputValue(), "7");
     await launch();
     let game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.equal(await refill.locator("small").innerText(), "6");
     assert.deepEqual(await game.evaluate(() => [state.hand.map(({ cardId }) => cardId), state.enemy.intents[0].countdown]), [manualHand, 7]);
     assert.deepEqual(await game.evaluate(() => state.deck.map(({ cardId }) => cardId).reverse()), defaultDeck);
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
 
     const equipment = (slot) => page.locator(`#equipmentSettings select[name="${slot}"]`);
     const returnToSetup = () => page.getByRole("button", { name: "返回配置", exact: true }).click();
+    await equipment("rightHand").selectOption("shield");
+    await shortRefill.check();
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.equal(await refill.locator("small").innerText(), "1");
+    await refill.click();
+    await game.waitForFunction(() => !processingActions);
+    assert.deepEqual(await game.evaluate(() => [state.node, state.player.refillCooldown]), [1, 7]);
+    await repeat.click();
+    await waitReady();
+    assert.equal(await refill.locator("small").innerText(), "1");
+    await returnToSetup();
+    await shortRefill.uncheck();
+    await launch();
+    assert.equal(await refill.locator("small").innerText(), "7");
+    await returnToSetup();
+    await equipment("rightHand").selectOption("");
+    const fire = frame.locator('#battleSkills [data-skill="throwFire"]');
+    const innate = frame.locator('#battleSkills [data-skill="innate"]');
+    const fuel = page.locator('[name="flammable"]');
+    const fuelPanel = page.locator("#startingConditions summary");
+    const markedEnemy = frame.locator('#battleActors [data-battle-actor].eligible .unit-status');
+    await equipment("brain").selectOption("lantern");
+    if (!await fuel.isVisible()) await fuelPanel.click();
+    await fuel.fill("0");
+    await launch();
+    assert.equal(await fire.isDisabled(), true);
+    assert.equal(await fire.locator("small").innerText(), "缺硝粉");
+    await returnToSetup();
+
+    await fuel.fill("3");
+    await page.locator('[name="windup"]').fill("15");
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    await game.evaluate(() => {
+      activeBattle.cardTest.modifiers.innateCardId = "counterCut";
+      renderBattleActions();
+    });
+    const { layout, firstTop, timelineTop } = await fire.evaluate((button) => {
+      const panel = button.parentElement;
+      const firstTop = button.getBoundingClientRect().top;
+      const timelineTop = document.querySelector("#battleTimeline").getBoundingClientRect().top;
+      const extra = Array.from({ length: 3 }, () => panel.appendChild(button.cloneNode(true)));
+      try {
+        const layout = [...panel.children].map((skill) => {
+          const { x, y, width, height } = skill.getBoundingClientRect();
+          return { x, y, width, height, shape: getComputedStyle(skill).clipPath };
+        });
+        return { layout, firstTop, timelineTop };
+      } finally {
+        extra.forEach((skill) => skill.remove());
+      }
+    });
+    const [left, right] = layout;
+    const step = left.y - right.y;
+    assert.ok(left.x < 100 && right.x > left.x && step > 0 && step < left.height);
+    assert.equal(left.y, firstTop);
+    assert.ok(Math.abs(timelineTop - (left.y + left.height) - 12) < 1);
+    for (const [index, skill] of layout.entries()) {
+      assert.equal(skill.x, index % 2 === 0 ? left.x : right.x);
+      assert.ok(Math.abs(left.y - skill.y - index * step) < 1);
+      assert.equal(skill.width, skill.height);
+      assert.match(skill.shape, /^polygon\(50% 0(?:px|%), 100% 50%, 50% 100%, 0(?:px|%) 50%\)$/);
+    }
+    const hpBeforeFire = await game.evaluate(() => state.enemy.hp);
+    const stage = frame.locator("#battleStage canvas").first();
+    const cursor = (locator) => locator.evaluate((element) => getComputedStyle(element).cursor);
+    const normalCursor = await cursor(stage);
+    const aimCursor = /^url\("data:image\/svg\+xml,.*"\) 16 16, crosshair$/;
+    for (const cancel of [
+      () => frame.locator("#cancelTarget").click(),
+      () => fire.click(),
+      () => page.keyboard.press("Escape"),
+      () => markedEnemy.click({ button: "right" }),
+      () => stage.click({ position: { x: 10, y: 100 } }),
+    ]) {
+      await fire.press("Space");
+      assert.match(await cursor(stage), aimCursor);
+      assert.equal(await cursor(markedEnemy), await cursor(stage));
+      assert.equal(await cursor(frame.locator(".player-marker")), "not-allowed");
+      await cancel();
+      assert.equal(await cursor(stage), normalCursor);
+      assert.equal(await fire.getAttribute("aria-pressed"), "false");
+      assert.equal(await fire.isEnabled(), true);
+      assert.equal(await markedEnemy.count(), 0);
+      assert.deepEqual(await game.evaluate(() => [state.node, state.enemy.hp, activeBattle.items.flammable, activeBattle.itemsUsed]),
+        [0, hpBeforeFire, 3, {}]);
+    }
+    await fire.click();
+    await markedEnemy.click();
+    await game.waitForFunction(() => !processingActions);
+    assert.deepEqual(await game.evaluate(() => [state.node, state.enemy.hp, state.enemy.ignition, activeBattle.items.flammable, activeBattle.itemsUsed.flammable]),
+      [0, hpBeforeFire - 5, 1, 2, 1]);
+    assert.equal(await fire.locator("small").innerText(), "CD 8");
+    assert.equal(await innate.isEnabled(), true);
+
+    const hpBefore = await game.evaluate(() => state.enemy.hp);
+    await innate.click();
+    assert.match(await cursor(markedEnemy), aimCursor);
+    await markedEnemy.click();
+    await game.waitForFunction(() => !processingActions);
+    assert.equal(await cursor(stage), normalCursor);
+    assert.deepEqual(await game.evaluate(() => [state.node, state.enemy.hp]), [0, hpBefore - cards.counterCut.damage]);
+    assert.equal(await fire.locator("small").innerText(), "CD 8");
+    assert.equal(await innate.locator("small").innerText(), "CD 5");
+    const advance = (count) => game.evaluate(async (count) => {
+      for (let tick = 0; tick < count; tick++) await advanceNode();
+      renderBattleActions();
+    }, count);
+    await advance(5);
+    assert.equal(await innate.isEnabled(), true);
+    assert.equal(await fire.locator("small").innerText(), "CD 3");
+    await advance(2);
+    assert.equal(await fire.locator("small").innerText(), "CD 1");
+    await advance(1);
+    assert.equal(await fire.isEnabled(), true);
+    assert.equal(await fire.getAttribute("data-cooling"), null);
+    await fire.click();
+    await markedEnemy.click();
+    await game.waitForFunction(() => !processingActions);
+    assert.deepEqual(await game.evaluate(() => [state.node, activeBattle.items.flammable, activeBattle.itemsUsed.flammable]), [8, 1, 2]);
+    await frame.locator("#battleItems").click();
+    await frame.locator('[data-battle-item="flammable"]').click();
+    await frame.locator(".player-marker.eligible").click();
+    await game.waitForFunction(() => !processingActions);
+    assert.deepEqual(await game.evaluate(() => [state.node, activeBattle.items.flammable, state.player.itemEffects.flammable]), [9, 0, 19]);
+    assert.equal(await fire.locator("small").innerText(), "CD 7");
+    await returnToSetup();
+    await equipment("brain").selectOption("");
+    await fuel.fill("0");
+    await fuelPanel.click();
+    await page.locator('[name="windup"]').fill("7");
+    console.log("PASS: lantern selection, target cancellation, instant fire damage and ignition, and independent 8- and 5-tick cooldowns");
+
     await loadDefault.uncheck();
     await launch();
     game = page.frames().find((child) => child.url().includes("card-test=1"));
     assert.deepEqual(await game.evaluate(() => state.hand.map(({ cardId }) => cardId)), manualHand);
     assert.equal(await game.evaluate(() => state.deck.length), 0);
+    assert.match(await cardDescription("cut").innerText(), /造成 2 点伤害/);
     await repeat.click();
     await waitReady();
     game = page.frames().find((child) => child.url().includes("card-test=1"));
@@ -74,6 +214,12 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await returnToSetup();
     assert.equal(await loadDefault.isChecked(), false);
     await loadDefault.check();
+
+    await equipment("leftHand").selectOption("dagger");
+    await launch();
+    assert.match(await cardDescription("cut").innerText(), /造成 4 点伤害/);
+    assert.match(await cardDescription("heavy").innerText(), /造成 36 点伤害/);
+    await returnToSetup();
 
     await page.getByRole("combobox", { name: "左手", exact: true }).selectOption("warHammer");
     assert.equal(await equipment("rightHand").inputValue(), "warHammer");
@@ -84,6 +230,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await launch();
     game = page.frames().find((child) => child.url().includes("card-test=1"));
     assert.deepEqual(await game.evaluate(() => [getCombatModifiers().attackBonus, getEffectiveCardCost(getBattleCard(state.hand[0]))]), [5, 2]);
+    assert.match(await cardDescription("cut").innerText(), /造成 7 点伤害/);
     await returnToSetup();
 
     await equipment("rightHand").selectOption("shield");
@@ -113,6 +260,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
       stats: [2, 3, 0, 1, 1],
     };
     assert.deepEqual(await equippedOpening(), opening);
+    assert.match(await cardDescription("cut").innerText(), /造成 4 点伤害/);
     const beforeCut = await game.evaluate(() => state.enemy.hp);
     await play("cut");
     assert.equal(await game.evaluate(() => state.enemy.hp), beforeCut - 4);
@@ -162,10 +310,16 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     assert.equal(await game.evaluate(() => state.node), 0);
     await frame.locator('#battleActors [data-battle-actor="dungling"].eligible .unit-status').click();
     await game.waitForFunction(() => !processingActions);
-    assert.match(await frame.locator('#battleActors [data-battle-actor="dungling"] .unit-status').getAttribute("aria-label"), /被观察/);
-    const observedHp = await game.evaluate(() => state.enemy.hp);
-    await play("quick");
-    assert.deepEqual(await game.evaluate(() => [state.enemy.hp, state.player.observation]), [observedHp - 9, undefined]);
+    const observedUnit = frame.locator('#battleActors [data-battle-actor="dungling"] .unit-status');
+    assert.match(await observedUnit.getAttribute("aria-label"), /被观察 2/);
+    let observedHp = await game.evaluate(() => state.enemy.hp);
+    for (const [damage, remainingStacks] of [[9, 1], [9, 0], [6, 0]]) {
+      assert.equal(await game.evaluate(() => getPreviewCardDamage(CARD_LIBRARY.quick)), damage);
+      await play("quick");
+      observedHp -= damage;
+      assert.deepEqual(await game.evaluate(() => [state.enemy.hp, state.enemy.observation]), [observedHp, remainingStacks]);
+    }
+    assert.doesNotMatch(await observedUnit.getAttribute("aria-label"), /被观察/);
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
 
     await page.getByRole("searchbox").fill("");
@@ -233,8 +387,17 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await page.locator('[name="skill"]').selectOption("dung_swarm_surge");
     await page.locator('[name="windup"]').fill("1");
     await launch();
-    await play("sweep");
     game = page.frames().find((child) => child.url().includes("card-test=1"));
+    const contacts = game.waitForFunction(() => {
+      const bursts = [...document.querySelectorAll("#vfxLayer .battle-impact")];
+      if (bursts.length !== 3) return false;
+      return {
+        kinds: bursts.map((burst) => burst.dataset.impact).sort(),
+        positions: new Set(bursts.map((burst) => burst.style.left + "," + burst.style.top)).size,
+      };
+    });
+    const [sweepEffects] = await Promise.all([contacts, play("sweep")]);
+    assert.deepEqual(await sweepEffects.jsonValue(), { kinds: ["spark", "spark", "sweep"], positions: 3 });
     assert.deepEqual(await game.evaluate(() => ({
       hp: state.enemy.hp,
       bands: GroupCombat.getBandCounts(state.enemy.group),

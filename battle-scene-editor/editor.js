@@ -178,7 +178,8 @@ function renderControls() {
     fields.append(make("small", `${object.maxHp} HP · 中立`));
     const traits = [object.hard && "强韧", object.invulnerable && "无敌", object.explosionWeakness && "爆炸弱点", object.unstable && "不稳定"].filter(Boolean);
     if (traits.length) fields.append(make("small", traits.join(" · ")));
-    if (object.fireBurstDamage) fields.append(make("small", `取火触发全场 ${object.fireBurstDamage} 点爆炸伤害`));
+    if (object.selfHealing) fields.append(make("small", "自愈 · 长休后恢复至满生命值"));
+    if (object.fireBurstDamage) fields.append(make("small", `受到火伤时对全场造成 ${object.fireBurstDamage} 点爆炸伤害`));
     if (object.carveOnViolenceHit) fields.append(make("small", "受到暴力卡的非致命伤害时触发采集"));
     if (object.inspirationOnDestroy) fields.append(make("small", "击破时获得灵感，可从三张卡牌中选一张"));
     const spawn = object.dailySpawn;

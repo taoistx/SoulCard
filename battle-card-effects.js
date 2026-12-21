@@ -16,7 +16,7 @@ function recordCombatEffect(actor, replay) {
   combatEffectsFor(actor).push(replay);
 }
 
-const STACK_LABELS = { wounds: "伤口", ignition: "点燃", worms: "蠕虫寄生" };
+const STACK_LABELS = { wounds: "伤口", ignition: "点燃", worms: "蠕虫寄生", observation: "被观察" };
 const BATTLE_STATUSES = {
   corrosion: { label: "腐蚀", target: "enemy" },
   softening: { label: "软化", target: "enemy" },
@@ -144,7 +144,7 @@ function dealEffectDamage(target, amount, source, options = {}) {
   if (!(amount > 0) || !BattleField.present(target)) return;
   if (target === state.player) damagePlayer(amount, source, { preserveBreakProgress: true });
   else if (target.combatant) damageEnemy(amount, true, { knowledgeApplied: true, sourceName: source, ...options }, target);
-  else damageParticipant(target, amount, source, { fromPlayer: Boolean(options.fromCard), element: options.element });
+  else damageParticipant(target, amount, source, { fromPlayer: Boolean(options.fromPlayer || options.fromCard || options.fromAttack), element: options.element });
 }
 
 function shiftIntent(actor, amount) {
@@ -270,7 +270,7 @@ function tickCardEffects(joined, brokenActors, infestedActors) {
     }
     if (actor.ignition > 0) {
       playStatusVfx("ignition", actor);
-      dealEffectDamage(actor, 2, "点燃", { skipInterrupt: true });
+      dealEffectDamage(actor, 2, "点燃", { element: "fire", skipInterrupt: true });
       addInterruptProgress(actor, 2, { allowDue: true });
     }
   }

@@ -117,9 +117,9 @@ const sceneBundle = require("../battle-scenes/scenes.json");
     const original = await page.evaluate(() => ({ hand: state.hand.map((card) => card.instanceId), hp: actorById("eddie").hp }));
     await watchOutline();
     await page.waitForFunction(() => document.querySelector(".battle-layout").getAnimations().length === 0);
-    const card = await page.locator('#hand [data-card-art="quick"]').first().boundingBox();
+    // Wait for the opening deal before pressing the card at its settled position.
+    await page.locator('#hand [data-card-art="quick"]').first().hover();
     const aimed = await eddiePoint();
-    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
     await page.mouse.down();
     await page.mouse.move(aimed.x, aimed.y, { steps: 8 });
     assert.ok(await page.evaluate(() => dragState?.valid && dragState.targetId === "eddie"));

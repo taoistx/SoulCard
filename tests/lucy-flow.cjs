@@ -118,7 +118,7 @@ const assert = require("node:assert/strict");
       resolveActorAttack(state.enemy, { name: "扑咬", groupAction: "bite" }, 3);
       renderAll();
       return [actorById("lucy").hp, state.enemy.targetId, state.player.hp];
-    }), [13, "lucy", 66]);
+    }), [13, "lucy", 40]);
     await page.evaluate(() => { damageEnemy(2, true, { fromCard: true }); });
     assert.equal(await page.evaluate(() => state.enemy.targetId), "player");
     await tick(6);

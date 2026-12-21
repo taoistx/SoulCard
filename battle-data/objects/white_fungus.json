@@ -3,12 +3,11 @@
   "id": "whiteFungus",
   "kind": "object",
   "displayName": "白色条株",
-  "maxHp": 2,
+  "maxHp": 8,
+  "selfHealing": true,
   "fireBurstDamage": 25,
-  "dailyHarvest": {
-    "itemId": "flammable",
-    "amount": 3,
-    "destructionMax": 5
-  },
+  "carveOnViolenceHit": true,
+  "carveLoot": { "itemId": "flammable", "amount": 2 },
+  "destroyLoot": { "itemId": "flammable", "amount": 4 },
   "dialogueId": "object_whiteFungus"
 }

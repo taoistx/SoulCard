@@ -218,6 +218,7 @@ function configureMapFrame() {
 
 configureMapFrame();
 
+const WORLD_STARTING_HP = 40;
 let world = createInitialWorld();
 let currentTarget = null;
 let interactionLocked = false;
@@ -252,8 +253,8 @@ function createInitialWorld() {
   const deck = window.BattleBridge.getDefaultDeck().map((cardId, index) => ({ instanceId: `card_${index + 1}`, cardId, fatigue: 0 }));
   return {
     day: 1,
-    hp: 60,
-    maxHp: 60,
+    hp: WORLD_STARTING_HP,
+    maxHp: WORLD_STARTING_HP,
     maxHpBonus: 0,
     maxMana: 0,
     currentNodeId: WORLD_MAP.startNodeId,
@@ -418,7 +419,8 @@ function removeCard(cardId, amount = 1) {
 }
 
 function getMaxHp() {
-  return (Object.keys(world.sacrificed).length === 0 ? 66 : 60) + world.maxHpBonus;
+  const sacrificeCost = Object.keys(world.sacrificed).length === 0 ? 0 : 6;
+  return WORLD_STARTING_HP - sacrificeCost + world.maxHpBonus;
 }
 
 function syncMaxHp() {
@@ -871,10 +873,10 @@ function renderCharacterPanel() {
   const counts = {};
   world.deck.forEach(({ cardId }) => { counts[cardId] = (counts[cardId] || 0) + 1; });
   const cards = Object.entries(counts).map(([cardId, count]) => `${catalog[cardId]?.name || cardId}×${count}`).join(" · ");
-  const innate = world.innateCardId ? catalog[world.innateCardId]?.name : "无";
+  const innate = catalog[world.innateCardId]?.name;
   const fatigue = world.deck.map((card, index) => card.fatigue ? `${catalog[card.cardId].name}（副本 ${index + 1}）：${card.fatigue} 层` : "").filter(Boolean).join(" · ") || "无";
   const knowledge = Object.keys(world.knowledge).filter((id) => world.knowledge[id]).map((id) => id === "dungLore" ? "辨识腐殖者与群体粪怪对气味与动静的反应。对两者伤害 +15%。" : id).join("<br>") || "无";
-  elsWorld.deckSummary.innerHTML = `<strong>牌组：</strong>${cards}<br><strong>透支：</strong>${fatigue}<br><strong>固有技能：</strong>${innate}（0 时刻，5 节点 CD）<br><strong>知识：</strong>${knowledge}`;
+  elsWorld.deckSummary.innerHTML = `<strong>牌组：</strong>${cards}<br><strong>透支：</strong>${fatigue}<br><strong>固有技能：</strong>${innate ? `${innate}（立即生效，冷却 5 刻）` : "无"}<br><strong>知识：</strong>${knowledge}`;
 }
 
 function useItem(itemId) {
@@ -964,7 +966,7 @@ function chooseInnateCard(npcId) {
   showWorldModal({
     kicker: "献祭左手 · 不可逆",
     title: "选择要写进身体的卡",
-    body: "该卡会从牌组永久移除，成为 0 时刻、5 节点冷却的固有技能。左手装备槽永久消失。",
+    body: "该卡会从牌组永久移除，成为立即生效、冷却 5 刻的固有技能。左手装备槽永久消失。",
     options: choices.map((instance, index) => ({
       label: `${catalog[instance.cardId].name} · 副本 ${index + 1} · 透支 ${instance.fatigue}`,
       hint: canSpendStamina() ? `${catalog[instance.cardId].text.replace(/<[^>]+>/g, "")} · 体力 -1` : "体力不足",
@@ -1000,7 +1002,7 @@ function getNpcDialogueContext() {
     removeItem,
     isCard,
     hasCard,
-    getCardSchoolCount: (school) => CardSchools.countInDeck(world.deck, school, window.BattleBridge.getCardCatalog()),
+    getCardSchoolPercent: (school) => CardSchools.percentInDeck(world.deck, school, window.BattleBridge.getCardCatalog()),
     addCard,
     removeCard,
     hasSacrificed: (partId) => Boolean(world.sacrificed[partId]),
@@ -1245,6 +1247,7 @@ function longRest() {
   world.stamina = world.maxStamina;
   world.dailyEventRolls = {};
   world.dailyNpcLocations = {};
+  restoreSelfHealingSceneObjects();
   advanceV06Day();
   setFlag(`restedDay${world.day}`, true);
   showWorldModal({
@@ -1403,23 +1406,24 @@ function sceneNpcPresent(unit, nodeId) {
   return !getFlag(`${npcId}Killed`) && (!location || location === nodeId);
 }
 
-function canHarvestSceneObject(target) {
-  return Boolean(target && target.session === activeWorldScene && target.config.dailyHarvest &&
-    target.progress.hp > 0 && target.progress.harvestedDay !== world.day);
+function restoreSelfHealingSceneObjects() {
+  for (const nodeScenes of Object.values(world.battleScenes)) {
+    for (const [sceneId, saved] of Object.entries(nodeScenes)) {
+      for (const unit of battleScenes.get(sceneId)?.units ?? []) {
+        const object = battleSceneObjects.get(unit.combatantId);
+        const progress = saved[unit.id];
+        if (object?.selfHealing && progress?.hp > 0) progress.hp = object.maxHp;
+      }
+    }
+  }
 }
 
-function grantSceneHarvest(itemId, amount) {
+function grantSceneObjectLoot(loot) {
+  if (!loot) return "";
+  const { itemId, amount } = loot;
   const name = ITEM_LIBRARY[itemId]?.name || itemId;
-  if (amount === 0) return `没有剩余${name}。`;
   addItem(itemId, amount);
   return `获得道具：${name} ×${amount}`;
-}
-
-function harvestSceneObject({ config, progress }) {
-  const { itemId, amount } = config.dailyHarvest;
-  progress.harvestedDay = world.day;
-  progress.harvestedCount = (progress.harvestedCount ?? 0) + amount;
-  return grantSceneHarvest(itemId, amount);
 }
 
 function showSceneObjectDialogue(session, unit, nodeId = null, resultText = "", present = showWorldModal) {
@@ -1468,14 +1472,11 @@ function checkpointWorldScene(session, result) {
       const collectNotice = (panel) => notices.push({
         panel, actorId: actor.id, inspiration: destroyed && object.inspirationOnDestroy,
       });
-      if (destroyed && result.ignitedObjectId === actor.id) {
-        showSceneObjectDialogue(session, unit, "ignited", "", collectNotice);
-      } else if (destroyed) {
-        const harvest = object.dailyHarvest;
-        const resultText = harvest ? grantSceneHarvest(harvest.itemId, Math.max(0, harvest.destructionMax - (progress.harvestedCount ?? 0))) : "";
-        showSceneObjectDialogue(session, unit, "destroyed", resultText, collectNotice);
+      if (destroyed) {
+        const nodeId = result.ignitedObjectId === actor.id ? "ignited" : "destroyed";
+        showSceneObjectDialogue(session, unit, nodeId, grantSceneObjectLoot(object.destroyLoot), collectNotice);
       } else if (result.carvedObjectId === actor.id && actor.hp > 0) {
-        showSceneObjectDialogue(session, unit, "carved", "", collectNotice);
+        showSceneObjectDialogue(session, unit, "carved", grantSceneObjectLoot(object.carveLoot), collectNotice);
       } else if (result.observedObjectId === actor.id && actor.hp > 0) {
         let found = true;
         if (object.observationChancePercent !== undefined) {

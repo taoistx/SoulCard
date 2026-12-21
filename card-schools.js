@@ -9,16 +9,23 @@ const CardSchools = (() => {
     [ids.ARCANE]: "秘法",
   });
 
-  function countInDeck(deck, school, catalog) {
-    let count = 0;
-    for (const card of deck) {
-      const id = typeof card === "string" ? card : card.cardId;
-      if (!card.temporary && catalog[id]?.school === school) count++;
-    }
-    return count;
+  function percentage(count, total) {
+    return total ? (100 * count) / total : 0;
   }
 
-  return Object.freeze({ ids, labels, countInDeck });
+  function percentInDeck(deck, school, catalog) {
+    let count = 0;
+    let total = 0;
+    for (const card of deck) {
+      if (card.temporary) continue;
+      total++;
+      const id = typeof card === "string" ? card : card.cardId;
+      if (catalog[id]?.school === school) count++;
+    }
+    return percentage(count, total);
+  }
+
+  return Object.freeze({ ids, labels, percentage, percentInDeck });
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = CardSchools;

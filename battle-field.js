@@ -33,7 +33,7 @@ const BattleField = (() => {
       return actors.filter((actor) => {
         if (!present(actor) || actor.sceneUntargetable || actor.itemId || (card.targetId && actor.id !== card.targetId)) return false;
         if (actor.id === "player") return card.target === "selfOrOpponent";
-        if (actor.sceneObject && !card.damage && !card.focus) return false;
+        if (actor.sceneObject && !card.damage && !card.observationStacks) return false;
         if (card.ignition && actor.stance !== "hostile" && !actor.sceneObject) return false;
         const remaining = actor.intents[0]?.countdown;
         if (card.requiresIntent && remaining === undefined) return false;

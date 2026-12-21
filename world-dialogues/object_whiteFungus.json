@@ -3,37 +3,15 @@
   "kind": "world",
   "id": "object_whiteFungus",
   "name": "白色条株",
-  "start": {
-    "default": "harvested",
-    "rules": [
-      {
-        "when": {
-          "mode": "all",
-          "clauses": [{ "source": "flag", "key": "sceneObjectCanHarvest", "operator": "eq", "value": true }]
-        },
-        "node": "root"
-      }
-    ]
-  },
-  "entryNodes": ["destroyed", "ignited", "depleted"],
+  "start": { "default": "root", "rules": [] },
+  "entryNodes": ["carved", "destroyed", "ignited", "depleted"],
   "nodes": {
     "root": {
-      "body": "碎石缝隙之间长着一些白色条状物，表面布满稀碎绒毛。",
-      "options": [
-        {
-          "id": "gather",
-          "label": "采集",
-          "action": "harvest_scene_object",
-          "next": "gathered"
-        }
-      ]
-    },
-    "gathered": {
-      "body": "{{resultText}}",
+      "body": "碎石缝隙之间长着一些白色条状物，表面布满稀碎绒毛。\n\n暴力卡造成伤害且未击破时，获得硝粉 ×2。击破时获得硝粉 ×4。",
       "options": []
     },
-    "harvested": {
-      "body": "碎石缝隙之间长着一些白色条状物，表面布满稀碎绒毛。\n\n今天已经采集过了。",
+    "carved": {
+      "body": "{{resultText}}",
       "options": []
     },
     "destroyed": {
@@ -41,7 +19,7 @@
       "options": []
     },
     "ignited": {
-      "body": "火苗迅速沿着菌毯蔓延，细碎的菌尘在火光中扬起，随即引发一阵剧烈的爆炸",
+      "body": "火苗迅速沿着菌毯蔓延，细碎的菌尘在火光中扬起，随即引发一阵剧烈的爆炸。\n\n{{resultText}}",
       "options": []
     },
     "depleted": {

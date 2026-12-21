@@ -124,7 +124,7 @@
       window.NPCDialogueRuntime.validateCondition(config[field], `${id}.${field}`, errors);
     }
     if (errors.length) fail(errors.join("\n"));
-    for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe", "unstable", "carveOnViolenceHit", "inspirationOnDestroy"]) {
+    for (const field of ["hard", "fireWeakness", "invulnerable", "explosionWeakness", "observe", "unstable", "carveOnViolenceHit", "inspirationOnDestroy", "selfHealing"]) {
       if (config[field] !== undefined && typeof config[field] !== "boolean") fail(`${id}.${field} 必须是布尔值`);
     }
     for (const field of ["observationChancePercent", "observationBonusPerMiss"]) {
@@ -135,12 +135,12 @@
       }
     }
     if (config.fireBurstDamage !== undefined) requireInteger(config.fireBurstDamage, `${id}.fireBurstDamage`, 1);
-    const harvest = config.dailyHarvest;
-    if (harvest !== undefined) {
-      if (!isObject(harvest)) fail(`${id}.dailyHarvest 必须是对象`);
-      requireNonEmptyString(harvest.itemId, `${id}.dailyHarvest.itemId`);
-      requireInteger(harvest.amount, `${id}.dailyHarvest.amount`, 1);
-      requireInteger(harvest.destructionMax, `${id}.dailyHarvest.destructionMax`, 0);
+    for (const field of ["carveLoot", "destroyLoot"]) {
+      const loot = config[field];
+      if (loot === undefined) continue;
+      if (!isObject(loot)) fail(`${id}.${field} 必须是对象`);
+      requireNonEmptyString(loot.itemId, `${id}.${field}.itemId`);
+      requireInteger(loot.amount, `${id}.${field}.amount`, 1);
     }
     const spawn = config.dailySpawn;
     if (spawn !== undefined) {

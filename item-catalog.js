@@ -49,6 +49,7 @@ const ITEM_LIBRARY = {
   beakMask: { name: "鸟嘴防护", description: "补卡后获得 1 层防护，可抵消一次敌方施加的负面状态。", slot: "head", modifiers: { refillProtection: 1 } },
   thornCrown: { name: "荆棘头冠", description: "补卡时受到 5 点伤害，额外抽 3 张牌。", slot: "head", modifiers: { refillDamage: 5, refillDraw: 3 } },
   executionerBone: { name: "行刑人之骨", description: "敌人失衡持续时间 +1 刻。", slot: "accessory", modifiers: { breakDuration: 1 } },
+  lantern: { name: "提灯", description: "获得技能「投火」。消耗 1 份硝粉，立即造成 5 点火焰伤害并施加 1 层点燃。可引爆白色条株。冷却 8 刻。", slot: "accessory", skillId: "throwFire" },
   luckyFeather: { name: "幸运羽毛", description: "补卡时额外抽 1 张牌。", slot: "accessory", modifiers: { refillDraw: 1 } },
   storagePouch: { name: "收纳袋", description: "初始手牌 +2 张。", slot: "accessory", modifiers: { openingDraw: 2 } },
   belt: { name: "腰带", description: "手牌上限 +10 张。", slot: "accessory", modifiers: { handCapacity: 10 } },
@@ -64,15 +65,18 @@ const ITEM_LIBRARY = {
 
 function getEquipmentCombatModifiers(equipment = {}) {
   const modifiers = {};
+  const skillIds = new Set();
   for (const [slot, itemId] of Object.entries(equipment)) {
     const item = ITEM_LIBRARY[itemId];
     if (slot === "rightHand" && item?.slot === "bothHands") continue;
+    if (item?.skillId) skillIds.add(item.skillId);
     for (const [key, value] of Object.entries(item?.modifiers || {})) {
       if (key === "painRates") Object.assign(modifiers.painRates ||= {}, value);
       else if (typeof value === "number") modifiers[key] = (modifiers[key] || 0) + value;
       else if (value) modifiers[key] = true;
     }
   }
+  if (skillIds.size) modifiers.skillIds = [...skillIds];
   return modifiers;
 }
 

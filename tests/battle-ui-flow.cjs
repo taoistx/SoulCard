@@ -7,6 +7,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
   const unit = (id) => page.locator(`[data-battle-actor="${id}"]`);
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await fresh();
     await page.evaluate(() => {
       window.hudBattle = BattleBridge.startBattle("dungling", {
@@ -138,6 +139,10 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     await unit("dungling").locator(".unit-status").hover();
     assert.equal(await sameTick.locator(".turn-clash").count(), 0);
     assert.equal(await sameTick.locator(".turn-mark").count(), 3);
+    assert.equal(await page.locator("#timeline").evaluate((strip) => getComputedStyle(strip, "::after").height), "4px");
+    assert.deepEqual(await sameTick.locator(".turn-mark").evaluateAll((marks) =>
+      Object.fromEntries(marks.map((mark) => [mark.dataset.stance, [mark.offsetWidth, mark.offsetHeight]]))),
+      { neutral: [10, 10], friendly: [10, 10], self: [14, 12] });
     await page.click("#cancelTarget");
     await page.evaluate(() => { state.enemy.targetId = "player"; renderAll(); });
     await thrust.click();
@@ -195,7 +200,10 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     const pause = await page.addStyleTag({ content: ".intent-shatter, .intent-shard { animation-play-state: paused; }" });
     const quick = page.locator("#hand .card.interrupt-ready");
     await quick.click();
-    await unit("dungling").locator(".unit-status").click();
+    const impact = page.locator('#vfxLayer canvas[data-impact="thrust"]');
+    await Promise.all([impact.waitFor({ state: "attached" }), unit("dungling").locator(".unit-status").click()]);
+    assert.equal(await page.locator("#game").evaluate((game) => game.getAnimations().length), 0,
+      "the HUD stays steady on impact");
     await page.waitForFunction(() => !processingActions);
     assert.equal(await shatter.getAttribute("aria-hidden"), "true");
     assert.deepEqual(await shatter.locator(".intent-footer > span").allTextContents(), ["1/4", "1/4"]);
@@ -210,6 +218,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     }), true, "the outgoing card splits into two fading pieces");
     await pause.evaluate((style) => style.remove());
     await shatter.waitFor({ state: "detached" });
+    await impact.waitFor({ state: "detached" });
     await attack.waitFor({ state: "visible" });
     assert.equal(await attack.locator(".intent-countdown").innerText(), "5 刻");
     assert.equal(await attack.locator(".intent-footer").innerText(), "0/4");
@@ -224,6 +233,12 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     }), true);
     assert.equal(await shatter.count(), 0);
     assert.equal(await attack.isVisible(), true);
+    assert.deepEqual(await page.evaluate(() => {
+      const before = state.player.hp;
+      damagePlayer(2, "测试受击");
+      return [before - state.player.hp, document.querySelectorAll(".battle-impact").length,
+        document.querySelector("#battleStage").getAnimations().length];
+    }), [2, 0, 0], "reduced motion keeps damage without the burst or camera kick");
 
     assert.deepEqual(errors, []);
     console.log("PASS: unit inspection, tolerance and pain proportions, intent shatter, simultaneous intents, responsive cards and labels, tap targeting, cancellation and departure");

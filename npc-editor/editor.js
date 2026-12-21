@@ -179,6 +179,9 @@ function makeInput(label, value, onChange, options = {}) {
   input.value = value ?? "";
   if (options.list) input.setAttribute("list", options.list);
   if (options.placeholder) input.placeholder = options.placeholder;
+  if (options.min !== undefined) input.min = options.min;
+  if (options.max !== undefined) input.max = options.max;
+  if (options.step !== undefined) input.step = options.step;
   input.addEventListener("change", () => onChange(options.type === "number" ? Number(input.value) : input.value));
   wrapper.appendChild(input);
   return wrapper;
@@ -195,7 +198,7 @@ function makeSelect(label, value, choices, onChange) {
 
 function defaultClause(source = "flag") {
   if (source === "day" || source === "sacrificedCount") return { source, operator: "eq", value: source === "day" ? 1 : 0 };
-  if (source === "schoolCount") return { source, school: "will", operator: "gte", value: 1 };
+  if (source === "schoolPercent") return { source, school: "will", operator: "gte", value: 35 };
   if (source === "item") return { source, itemId: "mistWrapMaterial", operator: "has", amount: 1 };
   if (source === "sacrifice") return { source, partId: "head", operator: "sacrificed" };
   return { source: "flag", key: "storyFlag", operator: "exists" };
@@ -223,13 +226,13 @@ function conditionEditor(value, onChange, optional = true) {
     }
     const row = h("div", "condition-row");
     const source = document.createElement("select");
-    [["flag", "Flag"], ["day", "天数"], ["sacrificedCount", "献祭数量"], ["schoolCount", "系别张数"], ["item", "物品"], ["sacrifice", "身体部位"]].forEach(([id, name]) => { const option = h("option", "", name); option.value = id; option.selected = clause.source === id; source.appendChild(option); });
+    [["flag", "Flag"], ["day", "天数"], ["sacrificedCount", "献祭数量"], ["schoolPercent", "系别占比"], ["item", "物品"], ["sacrifice", "身体部位"]].forEach(([id, name]) => { const option = h("option", "", name); option.value = id; option.selected = clause.source === id; source.appendChild(option); });
     source.addEventListener("change", () => { value.clauses[index] = defaultClause(source.value); onChange(value); });
     row.appendChild(source);
     const operators = clause.source === "flag" ? [["exists", "存在"], ["notExists", "不存在"], ["eq", "等于"], ["ne", "不等于"]]
       : clause.source === "item" ? [["has", "持有"], ["lacks", "不持有"]]
       : clause.source === "sacrifice" ? [["sacrificed", "已献祭"], ["intact", "完整"]]
-      : clause.source === "schoolCount" ? Object.entries(Runtime.catalog.schoolOperators)
+      : clause.source === "schoolPercent" ? Object.entries(Runtime.catalog.schoolOperators)
       : [["eq", "="], ["ne", "≠"], ["gte", "≥"], ["lte", "≤"]];
     const operator = document.createElement("select");
     operators.forEach(([id, name]) => { const option = h("option", "", name); option.value = id; option.selected = clause.operator === id; operator.appendChild(option); });
@@ -240,7 +243,7 @@ function conditionEditor(value, onChange, optional = true) {
       target = document.createElement("select");
       Runtime.catalog.bodyParts.forEach((id) => { const option = h("option", "", bodyNames[id] || id); option.value = id; option.selected = clause.partId === id; target.appendChild(option); });
       target.addEventListener("change", () => { clause.partId = target.value; onChange(value); });
-    } else if (clause.source === "schoolCount") {
+    } else if (clause.source === "schoolPercent") {
       target = document.createElement("select");
       for (const [id, name] of Object.entries(Runtime.catalog.cardSchools)) {
         const option = h("option", "", name);
@@ -258,7 +261,7 @@ function conditionEditor(value, onChange, optional = true) {
     const remove = h("button", "danger", "×"); remove.type = "button";
     remove.addEventListener("click", () => { value.clauses.splice(index, 1); onChange(value); });
     row.appendChild(remove);
-    if (clause.source === "schoolCount") row.appendChild(makeInput("张数", clause.value ?? 0, (count) => { clause.value = count; onChange(value); }, { type: "number", wide: true }));
+    if (clause.source === "schoolPercent") row.appendChild(makeInput("占比（%）", clause.value ?? 0, (percent) => { clause.value = percent; onChange(value); }, { type: "number", min: 0, max: 100, step: "any", wide: true }));
     if (clause.source === "item") row.appendChild(makeInput("数量", clause.amount || 1, (amount) => { clause.amount = amount; onChange(value); }, { type: "number", wide: true }));
     if (clause.source === "flag" && ["eq", "ne"].includes(clause.operator)) row.appendChild(makeInput("比较值（JSON）", JSON.stringify(clause.value ?? true), (raw) => { try { clause.value = JSON.parse(raw); } catch { clause.value = raw; } onChange(value); }, { wide: true }));
     if (value.mode === "not") remove.disabled = true;
@@ -839,8 +842,14 @@ function sandboxContext() {
     removeFlag: (key) => { delete sandboxState.flags[key]; },
     isCard: (id) => Object.hasOwn(CARD_LIBRARY, id),
     hasCard: (id, amount) => (sandboxState.cards[id] || 0) >= amount,
-    getCardSchoolCount: (school) => Object.entries(sandboxState.cards)
-      .reduce((total, [id, count]) => total + (CARD_LIBRARY[id]?.school === school ? count : 0), 0),
+    getCardSchoolPercent: (school) => {
+      let matching = 0, total = 0;
+      for (const [id, count] of Object.entries(sandboxState.cards)) {
+        total += count;
+        if (CARD_LIBRARY[id]?.school === school) matching += count;
+      }
+      return CardSchools.percentage(matching, total);
+    },
     addCard: (id, amount) => { sandboxState.cards[id] = (sandboxState.cards[id] || 0) + amount; },
     removeCard: (id, amount) => {
       sandboxState.cards[id] -= amount;

@@ -80,7 +80,7 @@ const presets = {
   glimpse: { hint: "牌库顶部预放了不同卡牌，便于验证挑选和剩余顺序。" },
   echo: { hand: ["cut"], hint: "先打切割，再打回响，验证同一张切割回手。" },
   overdrawFuture: { hand: ["quick", "thrust"], hint: "之后用其他牌推进时刻，观察每刻的伤害和抽牌。" },
-  focus: { hand: ["quick"], hint: "先指定要观察的单位，再用短促刺击攻击该单位。" },
+  focus: { fields: { windup: 8 }, hand: ["quick", "quick", "quick"], hint: "观察目标后，连续打出三张短促刺击，比较每张牌的伤害。" },
   mend: { fields: { playerHp: 40 }, hint: "受伤开场，可直接观察回复量。" },
   adjustStance: { hand: ["quick"], hint: "起手有另一张牌可作弃牌代价。" },
   recoverStance: { hand: ["quick"], hint: "先打短促刺击，再打收势，可触发抽牌。" },
@@ -282,6 +282,7 @@ function readSetup() {
       cardTest: {
         handSize: openingHand.length || undefined,
         shuffleDeck: fields.loadDefaultDeck.checked && openingHand.length === 0,
+        startRefillAtOne: fields.startRefillAtOne.checked,
         equipment: Object.fromEntries(equipmentSlots.map((slot) => [slot, fields[slot].value])),
         player: { tolerance: fields.tolerance.valueAsNumber, pain: fields.pain.valueAsNumber },
         playerStatuses: statuses.self,

@@ -45,7 +45,7 @@
   function evaluateClause(clause, context = {}) {
     if (!isObject(clause)) return false;
     if (NUMERIC_SOURCES.has(clause.source)) return compareNumeric(Number(context[clause.source] || 0), clause.operator, Number(clause.value));
-    if (clause.source === "schoolCount") return compareNumeric(context.getCardSchoolCount?.(clause.school) ?? 0, clause.operator, clause.value);
+    if (clause.source === "schoolPercent") return compareNumeric(context.getCardSchoolPercent?.(clause.school) ?? 0, clause.operator, clause.value);
     if (clause.source === "flag") {
       const value = context.getFlag?.(renderTemplate(clause.key, context));
       if (clause.operator === "exists") return value !== undefined;
@@ -154,10 +154,10 @@
       if (Object.hasOwn(clause, "mode")) return validateCondition(clause, path, errors, depth + 1);
       if (NUMERIC_SOURCES.has(clause.source)) {
         if (!NUMERIC_OPERATORS.has(clause.operator) || !Number.isFinite(clause.value)) errors.push(`${path} 数值条件无效`);
-      } else if (clause.source === "schoolCount") {
+      } else if (clause.source === "schoolPercent") {
         if (typeof clause.school !== "string" || !Object.hasOwn(SCHOOL_LABELS, clause.school) ||
             typeof clause.operator !== "string" || !Object.hasOwn(SCHOOL_OPERATORS, clause.operator) ||
-            !Number.isSafeInteger(clause.value) || clause.value < 0) errors.push(`${path} 系别张数条件无效`);
+            !Number.isFinite(clause.value) || clause.value < 0 || clause.value > 100) errors.push(`${path} 系别占比须为 0 到 100 的百分比数值`);
       } else if (clause.source === "flag") {
         if (!FLAG_OPERATORS.has(clause.operator) || typeof clause.key !== "string" || !clause.key) errors.push(`${path} Flag 条件无效`);
         validateTemplates(clause.key, `${path}.key`, errors);

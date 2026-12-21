@@ -100,7 +100,7 @@
             </section>
             <section id="textPanelHelp" class="text-tab-panel text-help-panel" role="tabpanel" aria-labelledby="textTabHelp" tabindex="0" hidden>
               <h3>文本语法帮助</h3><p class="help">直接写正文，第一行也是正文。正文段落间直接留空行即可，转换时自动保留，无需输入反斜杠。同一节点的正文和选项使用相同缩进，选项用》开头区分。选项后的回复才增加一级 Tab 或四个空格；该回复的选项保持同级。节点 ID 由编辑器分配。用 [ID] 和 [ID end] 包围一个节点的选项可指定选项组 ID。子回复可以再定义选项组，选项本身仍按回复缩进。左侧目录显示两类 ID。统一用 @ID 或 @ ID：引用 node（例如 @root）会进入目标正文、执行目标进入效果；引用 optionList（例如 @mainChoices）保留当前正文，只切换回答组。即使引用 node 前写了正文，也会切换为目标正文；转换会提示。回答下只有 @optionList 时保留当前显示的正文，不重复执行原节点进入效果。ID 不能跨类型重名，不能引用单个 option。不要写 @node、@option 声明。前置（条件1/！（条件2＆条件3））控制显示；选项末尾可写（+名称）等效果，也可在选项下逐行写。正文中的独立效果行在进入节点时执行。+名称 或 +flag:名称 设置 Flag，-名称 或 -flag:名称 删除 Flag。+card:卡牌 与 +item:物品 各获得一个，改用 - 则消耗一个。名称可写游戏显示名或 ID。全半角括号、!、&amp;、/ 均支持。正文保留符号可用反斜杠转义。</p>
-              <p class="help"><code>》（执念&gt;=8）你说服了对方</code> 在卡组含至少 8 张执念卡时显示该选项。系别条件可与 Flag 条件组合。</p>
+              <p class="help"><code>》（执念&gt;= 35%）你说服了对方</code> 在执念牌占卡组至少 35% 时显示该选项。系别条件可与 Flag 条件组合。</p>
               <p class="help">在选项下一行写 <code>@shop eddie</code> 打开商店，或写 <code>@attitude hostile</code> 更改当前 NPC 的立场。可用立场为 <code>hostile</code>（敌对）、<code>friendly</code>（友好）、<code>neutral</code>（中立）。</p>
               <p class="help">需要调用游戏模块时，在选项的下一行写 #调用ID，并与选项同级缩进。例如在「交易」下一行写 #shop_eddie 来打开商店。</p>
               <pre class="text-syntax-example">主文本1

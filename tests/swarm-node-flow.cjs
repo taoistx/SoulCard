@@ -8,6 +8,7 @@ const beginPoint = require("../npc-dialogues/beginPoint.json");
     await fresh();
     const spawn = await snapshot();
     assert.equal(spawn.currentNodeId, "start");
+    assert.deepEqual([spawn.hp, spawn.maxHp], [40, 40]);
     const visibleNodes = () => page.locator("#worldNodes [data-node-id]").evaluateAll((nodes) => nodes.map((node) => node.dataset.nodeId));
     assert.deepEqual(await visibleNodes(), ["start", "eddie"]);
     const start = await page.evaluate(() => {
@@ -24,6 +25,7 @@ const beginPoint = require("../npc-dialogues/beginPoint.json");
     await move("eddie");
     await button("继续").click();
     await page.waitForFunction(() => activeBattle?.scene && state.active);
+    assert.deepEqual(await page.evaluate(() => [state.player.hp, state.player.maxHp]), [40, 40]);
     await page.locator('[data-battle-actor="eddie"] .unit-status').click();
     assert.equal(await page.locator("#worldModalTitle").innerText(), "打捞者 艾迪");
     assert.equal((await snapshot()).stamina, spawn.stamina - 1);

@@ -35,37 +35,37 @@ const assert = require("node:assert/strict");
     await select("ao_beast", "venom_strike");
     assert.equal(await field("windup").inputValue(), "4");
     let game = await start();
-    await checkEnemy(game, 80, 2, [["剧毒迅击", 4, 12, 8], ["重击", 7, 24, 48]]);
+    await checkEnemy(game, 80, 2, [["迅击", 2, 4, 4], ["剧毒迅击", 4, 16, 12], ["重击", 7, 24, 48]]);
     assert.deepEqual(await game.evaluate(async () => {
       const e = state.enemy, p = state.player;
-      const venom = getBattleIntents(e)[0];
-      p.block = 8;
-      resolveActorAttack(e, venom, 8);
+      const venom = intentOf(e, e.intents[0]);
+      p.block = 12;
+      resolveActorAttack(e, venom, 12);
       const blocked = [p.hp, hasBattleStatus(p, "painSensitivity")];
       p.evade = true;
-      resolveActorAttack(e, venom, 8);
+      resolveActorAttack(e, venom, 12);
       const evaded = [p.hp, hasBattleStatus(p, "painSensitivity")];
       p.tolerance = 20;
-      resolveActorAttack(e, venom, 8);
+      resolveActorAttack(e, venom, 12);
       const buffered = [p.hp, p.pain, hasBattleStatus(p, "painSensitivity")];
       p.tolerance = 0;
       for (let i = 0; i < 4; i++) await advanceNode();
       const afflicted = [p.hp, p.painConversion.until - state.node, playerPainRate()];
       state.node += 15;
       return { blocked, evaded, buffered, afflicted, expired: playerPainRate() };
-    }), { blocked: [66, false], evaded: [66, false], buffered: [66, 8, false], afflicted: [58, 15, 1.5], expired: 1 });
+    }), { blocked: [66, false], evaded: [66, false], buffered: [66, 12, false], afflicted: [54, 15, 1.5], expired: 1 });
 
     await select("blackwater_offshoot", "double_claw");
     const roarOption = field("skill").locator('[value="blackwater_offshoot_regurgitate"]');
     assert.equal(await roarOption.evaluate((option) => option.disabled), true);
     game = await start();
-    await checkEnemy(game, 60, 2, [["摄食", 2, 8, 0], ["双重爪击", 6, 20, 8], ["噩耗反刍", 6, 20, 10]]);
+    await checkEnemy(game, 70, 2, [["摄食", 2, 8, 0], ["双重爪击", 6, 30, 8], ["噩耗反刍", 6, 30, 10]]);
     assert.deepEqual(await game.evaluate(() => {
       const e = state.enemy;
       const [first, second, following] = e.intents;
       const ticks = [first.countdown, second.countdown];
       const names = [first, second].map((entry) => intentOf(e, entry).name);
-      const before = addInterruptProgress(e, 19);
+      const before = addInterruptProgress(e, 29);
       const interrupted = addInterruptProgress(e, 1);
       return { ticks, names, before, interrupted, following: e.intents[0] === following,
         removed: !e.intents.includes(first) && !e.intents.includes(second) };
@@ -75,12 +75,12 @@ const assert = require("node:assert/strict");
     assert.deepEqual(await game.evaluate(async () => {
       const e = state.enemy;
       e.intents.forEach((entry) => { entry.countdown -= 5; });
-      addInterruptProgress(e, 19);
+      addInterruptProgress(e, 29);
       await advanceNode();
       const firstHit = [state.node, state.player.hp, e.intents[0].countdown, e.intents[0].interruptDamage];
       await advanceNode();
       return [firstHit, [state.node, state.player.hp]];
-    }), [[1, 58, 1, 19], [2, 50]]);
+    }), [[1, 58, 1, 29], [2, 50]]);
 
     await select("blackwater_offshoot", "feed");
     game = await start();
@@ -178,6 +178,7 @@ const assert = require("node:assert/strict");
       spore: [52, "humusSpore", true, true] });
 
     await select("destroyer", "heavy_swing");
+    await field("startRefillAtOne").check();
     assert.equal(await field("windup").inputValue(), "7");
     await field("windup").fill("1");
     game = await start();

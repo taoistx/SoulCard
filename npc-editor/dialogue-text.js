@@ -76,9 +76,11 @@
       const comparison = !escaped && /^([^\s<>=!≤≥≠]+)\s*([<>=!≤≥≠]+)\s*(.*)$/u.exec(name.normalize("NFKC"));
       const school = comparison && schoolIds.get(comparison[1]);
       if (school) {
-        const operator = schoolOperators.get(comparison[2]), value = Number(comparison[3]);
-        if (!operator || !/^\d+$/u.test(comparison[3]) || !Number.isSafeInteger(value)) error("系别比较须使用有效的运算符和非负整数");
-        return { source: "schoolCount", school, operator, value };
+        const operator = schoolOperators.get(comparison[2]);
+        const percent = /^(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*%$/iu.exec(comparison[3]);
+        const value = Number(percent?.[1]);
+        if (!operator || !Number.isFinite(value) || value > 100) error("系别比较须使用有效的运算符和 0% 到 100% 的百分比，例如 执念>=35%");
+        return { source: "schoolPercent", school, operator, value };
       }
       return { flagName: name };
     }
@@ -224,7 +226,7 @@
         return aliases[name];
       };
       const resolveExpression = async (entry) => {
-        if (entry.source === "schoolCount") return entry;
+        if (entry.source === "schoolPercent") return entry;
         if (entry.flagName) return { source: "flag", key: await resolveFlag(entry.flagName), operator: "eq", value: true };
         return { mode: entry.mode, clauses: await Promise.all(entry.clauses.map(resolveExpression)) };
       };
@@ -440,9 +442,9 @@
       if (!object(entry)) return null;
       if (!entry.mode) {
         const only = (...keys) => Object.keys(entry).every((key) => keys.includes(key));
-        if (entry.source === "schoolCount" && only("source", "school", "operator", "value")) {
+        if (entry.source === "schoolPercent" && only("source", "school", "operator", "value")) {
           const label = Runtime.catalog.cardSchools[entry.school], operator = Runtime.catalog.schoolOperators[entry.operator];
-          if (label && operator && Number.isSafeInteger(entry.value) && entry.value >= 0) return label + operator + entry.value;
+          if (label && operator && Number.isFinite(entry.value) && entry.value >= 0 && entry.value <= 100) return label + operator + entry.value + "%";
         }
         if (entry.source === "flag" && entry.operator === "eq" && entry.value === true && only("source", "key", "operator", "value")) {
           return nameOf(entry.key).replace(/[<>=≠≤≥＜＞＝]/gu, "\\$&");

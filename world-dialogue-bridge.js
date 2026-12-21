@@ -6,7 +6,6 @@ function worldDialogueContext(context = {}) {
   const localFlags = {
     dialogueDamage: context.damage || 0,
     dialogueNpcLocationKnown: Boolean(context.assignedNode),
-    sceneObjectCanHarvest: canHarvestSceneObject(context.sceneObject),
   };
   return {
     ...getNpcDialogueContext(), nodeId: location?.id || "", nodeLabel: location?.label || "",
@@ -20,7 +19,6 @@ function worldDialogueActionEnabled(action, context = {}) {
   if (!action) return true;
   if (!Object.hasOwn(window.WorldDialogueCatalog.actions, action)) return false;
   if (action === "shop_eddie") return canAccessWorldShop("eddie");
-  if (action === "harvest_scene_object") return canHarvestSceneObject(context.sceneObject);
   if (action === "sink_floating_satchel") {
     const source = context.sceneObject;
     return source?.session === activeWorldScene && source?.config.id === "floatingSatchel" && source.progress.hp > 0;
@@ -51,9 +49,6 @@ async function runWorldDialogueAction(action, context = {}) {
   switch (action) {
     case "shop_eddie": return openWorldShop("eddie");
     case "restart": startNewRun(); break;
-    case "harvest_scene_object":
-      context.resultText = harvestSceneObject(context.sceneObject);
-      break;
     case "sink_floating_satchel": {
       const source = context.sceneObject;
       if (!window.BattleBridge.removeSceneObject(source.id)) return false;

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>战斗测试器 · 余烬刻度</title>
-    <link rel="stylesheet" href="tester.css?v=default-deck-1" />
+    <link rel="stylesheet" href="tester.css?v=opening-refill" />
     <script defer src="../card-schools.js"></script>
     <script defer src="../card-catalog.js"></script>
     <script defer src="../deck-config.js?v=deck-recipe-1"></script>
@@ -12,7 +12,7 @@
     <script defer src="../npc-dialogues.js"></script>
     <script defer src="../battle-data-loader.js"></script>
     <script defer src="../battle-card-effects.js"></script>
-    <script defer src="tester.js?v=independent-opponents"></script>
+    <script defer src="tester.js?v=opening-refill"></script>
   </head>
   <body>
     <main id="setup">
@@ -51,8 +51,11 @@
             <legend>起手牌</legend>
             <ul id="openingHand" class="hand-list"></ul>
             <p id="emptyHand" hidden>请从卡牌库加入起手牌。</p>
-            <label class="default-deck-option">
+            <label class="hand-option">
               <input type="checkbox" name="loadDefaultDeck" checked /> 加载默认卡组
+            </label>
+            <label class="hand-option">
+              <input type="checkbox" name="startRefillAtOne" /> 初始补牌 CD 为 1
             </label>
           </fieldset>
           <div class="fields encounter">

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 
 (async () => {
   const { browser, page, errors, seed, button } = await require("./sediment-browser.cjs")();
-  const threshold = (school, value) => ({ mode: "all", clauses: [{ source: "schoolCount", school, operator: "gte", value }] });
+  const threshold = (school, value) => ({ mode: "all", clauses: [{ source: "schoolPercent", school, operator: "gte", value }] });
   const actor = (id) => page.locator('[data-battle-actor="' + id + '"] .unit-status');
   const modal = page.locator("#worldModal");
   const takeAll = button("你拿下所有物品");
@@ -17,27 +17,27 @@ const assert = require("node:assert/strict");
     await page.route("**/battle-data/objects/thick_fungus.json", async (route) => {
       const response = await route.fetch();
       const config = await response.json();
-      config.interactWhen = threshold("will", 4);
+      config.interactWhen = threshold("will", 30);
       await route.fulfill({ response, json: config });
     });
     await page.route("**/battle-data/objects/white_fungus.json", async (route) => {
       const response = await route.fetch();
       const config = await response.json();
-      config.visibleWhen = threshold("will", 5);
+      config.visibleWhen = threshold("will", 35);
       await route.fulfill({ response, json: config });
     });
     await page.route("**/world-dialogues/object_thickFungus.json", async (route) => {
       const response = await route.fetch();
       const dialogue = await response.json();
       dialogue.nodes.root.options.push({
-        id: "takeAll", label: "你拿下所有物品", visibleWhen: threshold("technique", 5),
+        id: "takeAll", label: "你拿下所有物品", visibleWhen: threshold("technique", 30),
         effects: [{ type: "addItem", itemId: "rustySword", amount: 2 }],
       });
       await route.fulfill({ response, json: dialogue });
     });
     await page.route("**/card-catalog.js", async (route) => {
       const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()) + "\nCARD_LIBRARY.focus.playWhen = " + JSON.stringify(threshold("technique", 5)) + ";\n" });
+      await route.fulfill({ response, body: (await response.text()) + "\nCARD_LIBRARY.focus.playWhen = " + JSON.stringify(threshold("technique", 30)) + ";\n" });
     });
 
     await seed("rockySlope");
@@ -76,10 +76,11 @@ const assert = require("node:assert/strict");
     await takeAll.click();
     assert.equal(await page.evaluate(() => world.inventory.rustySword), 2);
 
-    await page.evaluate(() => { removeCard("persist", 2); BattleBridge.refreshScenePlayer(); });
+    await add("despair", 3);
     assert.equal(await actor("thickFungus").getAttribute("aria-disabled"), "true");
     assert.equal(await actor("whiteFungus").count(), 0);
+    assert.equal(await page.evaluate(() => cardPlayRestriction(CARD_LIBRARY.focus)), "未满足出牌条件");
     assert.deepEqual(errors, []);
-    console.log("PASS: live school counts gate scene visibility, interaction, card play and object dialogue rewards");
+    console.log("PASS: live school percentages gate scene visibility, interaction, card play and object dialogue rewards");
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

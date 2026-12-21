@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
-    <link rel="stylesheet" href="styles.css?v=node-inspiration" />
-    <link rel="stylesheet" href="battle-ui.css?v=timeline-12" />
+    <link rel="stylesheet" href="styles.css?v=impact" />
+    <link rel="stylesheet" href="battle-ui.css?v=timeline-marks-2" />
   </head>
   <body>
     <main id="game" class="game" aria-label="余烬刻度战斗界面">
@@ -21,7 +21,6 @@
       <div class="scene-shade" aria-hidden="true"></div>
       <div class="grain" aria-hidden="true"></div>
       <div id="damageFlash" class="damage-flash" aria-hidden="true"></div>
-      <div id="enemyFlash" class="enemy-flash" aria-hidden="true"></div>
       <div id="vfxLayer" class="vfx-layer" aria-hidden="true"></div>
 
       <div class="battle-layout">
@@ -43,6 +42,7 @@
           <button id="viewBattleDeck" class="battle-deck-button" type="button" aria-haspopup="dialog" aria-controls="battleDeckDialog">查看卡组</button>
         </header>
         <div id="battleActors" aria-label="战场单位"></div>
+        <section id="battleSkills" class="battle-skills" aria-label="技能" hidden></section>
         <div class="field-feedback">
           <div class="target-selection" hidden><output id="battleActionHint" aria-live="polite"></output><button id="cancelTarget" type="button">取消</button></div>
           <output id="unitDetail" aria-live="polite"></output>
@@ -61,7 +61,9 @@
           </div>
           <div id="battleHud" class="battle-hud">
             <section id="battleTimeline" class="battle-timeline" aria-label="行动时间轴，当前刻度及未来十二刻">
-              <div id="timeline" class="turn-strip"></div>
+              <div class="turn-viewport">
+                <div id="timeline" class="turn-strip"></div>
+              </div>
               <div id="timelineTooltip" class="timeline-tooltip" role="tooltip" hidden></div>
               <output id="timelineHint" class="timeline-hint" aria-live="polite"></output>
             </section>
@@ -70,7 +72,6 @@
             </section>
             <section id="battleCommands" class="battle-commands" aria-label="牌组行动">
               <button id="skipHandChoice" type="button" hidden></button>
-              <button id="innateButton" class="command-innate hidden" type="button"><span id="innateIcon" aria-hidden="true"></span> <b id="innateName"></b> <small id="innateCooldown"></small></button>
               <button id="refillButton" class="command-refill" type="button"><span aria-hidden="true">↻</span> 补牌 <small>1</small></button>
               <div class="battle-items">
                 <button id="battleItems" type="button" aria-controls="battleItemMenu" aria-expanded="false">使用道具</button>
@@ -251,12 +252,13 @@
     <script src="world-dialogue-catalog.js"></script>
     <script src="world-dialogue-loader.js"></script>
     <script src="battle-card-effects.js"></script>
-    <script src="game.js?v=independent-opponent-fall"></script>
+    <script src="battle-impact.js"></script>
+    <script src="game.js?v=opening-refill"></script>
     <script>document.write(`<script src="world-events.js?v=${Date.now()}"><\/script><script src="world-map.js?v=${Date.now()}"><\/script>`);</script>
     <script src="world-map-migration.js"></script>
     <script src="world-v06.js"></script>
     <script src="world-dialogue-bridge.js"></script>
     <script src="world-shop.js"></script>
-    <script src="world.js?v=map-deck"></script>
+    <script src="world.js?v=battle-skills-1"></script>
   </body>
 </html>

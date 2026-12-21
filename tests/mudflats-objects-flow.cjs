@@ -86,7 +86,9 @@ const assert = require("node:assert/strict");
     assert.match(await actor(satchel).getAttribute("aria-label"), /不稳定/);
     await actor(corpse).click();
     assert.equal(await title.innerText(), "搁浅的尸体");
-    assert.match(await body.innerText(), /头颅已被什么东西啃食掉/);
+    const corpseDescription = await body.innerText();
+    assert.match(corpseDescription, /头颅已被什么东西啃食掉/);
+    assert.match(corpseDescription, /暴力卡.*未打碎尸体.*新鲜血肉 ×1/);
     await close();
 
     const freshFlesh = (await snapshot()).inventory.freshFlesh || 0;

@@ -8,6 +8,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
   const currentLabel = page.locator("#timeline .turn-current-label");
   const ticks = page.locator("#timeline .turn-cell");
   const refill = page.locator("#refillButton");
+  const innate = page.locator('#battleSkills [data-skill="innate"]');
   const snapshot = () => page.evaluate(() => ({
     node: state.node, cd: state.player.refillCooldown, hp: state.player.hp,
     tolerance: state.player.tolerance, pain: state.player.pain, protection: state.player.protection || 0,
@@ -57,7 +58,16 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     }));
     const coldSpine = await page.locator("#timeline").evaluate((element) => getComputedStyle(element, "::before").backgroundImage);
     assert.match(coldSpine, /repeating-linear-gradient/);
-    assert.equal(await page.locator("#innateButton").isDisabled(), true);
+    assert.equal(await innate.isEnabled(), true);
+    await innate.click();
+    assert.equal(await page.locator("#timelineHint").textContent(), "技能在当前刻立即生效");
+    assert.equal(await page.locator("#timeline .current.preview-turn").count(), 1);
+    await page.locator('[data-battle-actor="dungling"].eligible .unit-status').click();
+    await idle();
+    assert.deepEqual(await page.evaluate(() => [state.node, state.enemy.observation]), [0, 2]);
+    assert.equal(await innate.locator("small").innerText(), "CD 5");
+    assert.equal(await innate.isDisabled(), true);
+    await page.evaluate(() => { delete state.enemy.observation; });
 
     await page.evaluate(() => {
       const copies = activeBattle.cardInstances;
@@ -82,7 +92,10 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
 
     await page.evaluate(() => { state.player.pain = 4; });
     assert.match(await refill.getAttribute("aria-label"), /消耗 0 刻.*CD 1/);
-    await refill.click();
+    assert.equal(await refill.evaluate((button) => {
+      button.click();
+      return document.querySelector("#timeline").getAnimations().length;
+    }), 0, "a zero-tick action stays still");
     await idle();
     assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 40, tolerance: stackedTolerance, pain: 0, protection: 0, guards: 0, hand: 5 });
     await page.evaluate(() => { world.equipment.head = "beakMask"; });
@@ -107,7 +120,8 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     await play("counterCut", "dungling");
     assert.deepEqual(await page.evaluate((hp) => [state.node, hp - state.enemy.hp, state.enemy.intents[0].countdown,
       state.discard.find((card) => card.cardId === "counterCut").fatigue], beforeHit.hp), [0, beforeHit.damage, 3, 1]);
-    assert.deepEqual(await snapshot(), { node: 0, cd: 1, hp: 40, tolerance: stackedTolerance, pain: 0, protection: 2, guards: 1, hand: 7 });
+    assert.deepEqual(await snapshot(), { node: 0, cd: 7, hp: 40, tolerance: stackedTolerance, pain: 0, protection: 2, guards: 1, hand: 7 });
+    assert.match(await refill.getAttribute("aria-label"), /消耗 7 刻/);
     assert.equal(await currentLabel.innerText(), "当前");
     assert.equal(await page.locator("#timeline.timeline-static").count(), 0);
     const originalCountdown = await page.evaluate(() => {
@@ -121,13 +135,40 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     assert.match(await page.locator("#timelineTooltip").innerText(), /第 12 刻/);
     await page.evaluate((countdown) => {
       state.enemy.intents.at(-1).countdown = countdown;
+      // Isolate a single paid tick for the slide and skill countdown assertions.
+      state.player.refillCooldown = 1;
+      renderRefillButton();
       renderTimeline();
     }, originalCountdown);
-    assert.equal(await page.locator("#innateButton").isEnabled(), true);
-    await refill.click();
+    assert.equal(await innate.locator("small").innerText(), "CD 5");
+    const motion = await refill.evaluate((button) => {
+      const strip = document.querySelector("#timeline");
+      const { x, width } = strip.children[1].getBoundingClientRect();
+      button.click();
+      const [slide] = strip.getAnimations();
+      if (!slide) return null;
+      const { duration } = slide.effect.getTiming();
+      const start = slide.startTime;
+      const distances = [0.25, 0.75].map((fraction) => {
+        slide.currentTime = duration * fraction;
+        return (x - strip.children[1].getBoundingClientRect().x) / width;
+      });
+      slide.startTime = start;
+      return { duration, distances, node: state.node, countdown: state.enemy.intents[0].countdown,
+        incomingTick: strip.lastElementChild.querySelector(".turn-number").textContent };
+    });
+    assert.ok(motion, "paid refill animates the timeline");
+    assert.equal(motion.duration, 160);
+    assert.ok(Math.abs(motion.distances[0] - 0.25) < 0.01);
+    assert.ok(Math.abs(motion.distances[1] - 0.75) < 0.01);
+    assert.deepEqual([motion.node, motion.countdown, motion.incomingTick], [0, 3, "13"]);
     await idle();
+    // The shield adds one tick to the base refill cooldown of six.
     assert.deepEqual(await page.evaluate(() => [state.node, state.enemy.intents[0].countdown, state.player.protection, state.player.refillCooldown]),
-      [1, 2, 3, 6]);
+      [1, 2, 3, 7]);
+    assert.equal(await innate.locator("small").innerText(), "CD 4");
+    assert.equal(await ticks.count(), 13);
+    assert.equal(await ticks.first().locator(".turn-number").innerText(), "01");
     assert.equal(await ticks.last().locator(".turn-number").innerText(), "13");
 
     await page.evaluate(() => {
@@ -137,9 +178,14 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
       renderAll();
     });
     assert.match(await refill.getAttribute("aria-label"), /保留耐受和疼痛/);
-    await refill.click();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(await refill.evaluate((button) => {
+      button.click();
+      return document.querySelector("#timeline").getAnimations().length;
+    }), 0, "reduced motion disables the slide");
     await idle();
-    assert.deepEqual(await page.evaluate(() => [state.player.tolerance, state.player.pain]), [stackedTolerance, 3]);
+    assert.deepEqual(await page.evaluate(() => [state.node, state.player.tolerance, state.player.pain]), [8, stackedTolerance, 3]);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await finishBattle("Win");
 
     await page.evaluate(() => {

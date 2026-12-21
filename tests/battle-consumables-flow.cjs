@@ -26,10 +26,10 @@ const assert = require("node:assert/strict");
     await page.click("#closeCharacterButton");
     assert.equal(await page.evaluate(() => {
       addItem("freshFlesh");
-      world.hp = 40;
+      world.hp = 33;
       useItem("freshFlesh");
       return world.hp;
-    }), 45);
+    }), 38);
     await page.evaluate(() => {
       BattleBridge.startBattle("dungling", {
         playerHp: 45, playerMaxHp: 66, cardInstances: Array(12).fill("quick"),
@@ -151,31 +151,31 @@ const assert = require("node:assert/strict");
     assert.equal((await snapshot()).inventory.livingAmber, 2);
     await button(/长休到次日/).click();
     const rested = await snapshot();
-    assert.deepEqual([rested.day, rested.hp, rested.maxHp, rested.maxMana], [2, 68, 68, 3]);
+    assert.deepEqual([rested.day, rested.hp, rested.maxHp, rested.maxMana], [2, 42, 42, 3]);
     assert.deepEqual(rested.inventory, { marrowFluid: 1, lingeringFortune: 2 });
     await rest();
     const dayThree = await snapshot();
-    assert.deepEqual([dayThree.day, dayThree.maxHp, dayThree.maxMana], [3, 68, 3]);
+    assert.deepEqual([dayThree.day, dayThree.maxHp, dayThree.maxMana], [3, 42, 3]);
     await page.evaluate(() => {
       addItem("livingAmber");
       addItem("marrowCore", 2);
     });
     await rest();
     const dayFour = await snapshot();
-    assert.deepEqual([dayFour.day, dayFour.hp, dayFour.maxHp, dayFour.maxMana], [4, 69, 69, 5]);
+    assert.deepEqual([dayFour.day, dayFour.hp, dayFour.maxHp, dayFour.maxMana], [4, 43, 43, 5]);
     assert.deepEqual(dayFour.inventory, { marrowFluid: 1, lingeringFortune: 2 });
     await page.evaluate(() => {
       world.sacrificed.leftHand = true;
       renderWorld();
     });
-    assert.equal((await snapshot()).maxHp, 63);
+    assert.equal((await snapshot()).maxHp, 37);
     await page.evaluate(() => WorldGame.startNewRun());
     const newRun = await snapshot();
     assert.deepEqual(newRun.inventory, {});
-    assert.deepEqual([newRun.day, newRun.maxHp, newRun.maxMana], [1, 66, 0]);
+    assert.deepEqual([newRun.day, newRun.hp, newRun.maxHp, newRun.maxMana], [1, 40, 40, 0]);
     await fresh();
     const reset = await snapshot();
-    assert.deepEqual([reset.maxHp, reset.maxMana], [66, 0]);
+    assert.deepEqual([reset.hp, reset.maxHp, reset.maxMana], [40, 40, 0]);
     assert.deepEqual(errors, []);
     console.log("PASS: battle consumables");
   } finally {

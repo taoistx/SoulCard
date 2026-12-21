@@ -28,6 +28,8 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       addCard("preRead"); addCard("chase"); addCard("chase");
     });
     await start("dungling");
+    const refillButton = page.locator("#refillButton");
+    assert.equal(await refillButton.locator("small").innerText(), "6");
     assert.match(await page.evaluate(async () => {
       try { await BattleBridge.startBattle("dungling"); return "unexpected"; } catch (error) { return error.message; }
     }), /already active/);
@@ -49,7 +51,6 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.equal(await page.locator("#hand .card").count(), 10);
     assert.equal(await page.locator("#hand .card-key").last().innerText(), "0");
 
-    const refillButton = page.locator("#refillButton");
     await page.evaluate(() => {
       state.hand = activeBattle.cardInstances.slice(0, 3);
       state.handCostDeltas = [0, 0, 0];
@@ -60,28 +61,29 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       state.player.survivePainRelease = true;
       renderAll();
     });
-    assert.match(await refillButton.getAttribute("aria-label"), /消耗 1 刻.*清除疼痛，保留耐受/);
+    // Directly resolving Adjust above reduced the opening CD by two without advancing time.
+    assert.match(await refillButton.getAttribute("aria-label"), /消耗 4 刻.*清除疼痛，保留耐受/);
     await refillButton.click();
     await page.waitForFunction(() => !processingActions);
     assert.deepEqual(await page.evaluate(() => ({
       tick: state.node, hand: state.hand.length, defense: [state.player.tolerance, state.player.pain, Boolean(state.player.survivePainRelease)],
       discarded: activeBattle.cardInstances.slice(0, 3).every((card) => state.discard.includes(card)),
-    })), { tick: 1, hand: 5, defense: [8, 0, true], discarded: true });
+    })), { tick: 4, hand: 5, defense: [8, 0, true], discarded: true });
     assert.equal(await refillButton.isEnabled(), true);
-    assert.match(await refillButton.getAttribute("aria-label"), /消耗 5 刻/);
+    assert.match(await refillButton.getAttribute("aria-label"), /消耗 6 刻/);
     await refillButton.click();
     await page.waitForFunction(() => !processingActions);
     const cooldown = await page.evaluate(async () => {
       const tick = state.node;
       const steps = [getRefillCost()];
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         await advanceNode();
         steps.push(getRefillCost());
       }
       renderAll();
       return { tick, steps };
     });
-    assert.deepEqual(cooldown, { tick: 6, steps: [5, 4, 3, 2, 1, 1] });
+    assert.deepEqual(cooldown, { tick: 10, steps: [6, 5, 4, 3, 2, 1, 1] });
 
     assert.deepEqual(await page.evaluate(() => {
       const hp = state.player.hp;
@@ -135,15 +137,15 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     const clash = await page.evaluate(async () => {
       const copies = activeBattle.cardInstances.filter((card) => card.cardId === "chase");
       state.hand = []; state.handCostDeltas = []; state.deck = []; state.discard = [copies[1]];
-      state.player.observation = { targetId: state.enemy.id, bonus: 1 };
+      state.enemy.observation = 2;
       state.enemy.intents[0].intentIndex = 1; state.enemy.intents[0].countdown = 1;
       const before = state.enemy.hp;
       await performCardPlay(copies[0]);
       return { returned: state.hand[0] === copies[0], untouched: state.discard[0] === copies[1], damage: before - state.enemy.hp,
-        poise: state.enemy.poise };
+        poise: state.enemy.poise, observation: state.enemy.observation };
     });
-    // (10 base + 1 equipment) × 2 observation × 1.15 knowledge rounds to 25.
-    assert.deepEqual(clash, { returned: true, untouched: true, damage: 25 - swing.damage, poise: 2 });
+    // (10 base + 1 equipment) × 1.5 observation × 1.15 knowledge rounds to 19.
+    assert.deepEqual(clash, { returned: true, untouched: true, damage: 19 - swing.damage, poise: 2, observation: 1 });
     const windowState = await page.evaluate(async () => {
       const chase = state.hand[0];
       // Land the remaining two clashes against Hu Luan Hui Ji.
@@ -166,7 +168,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       return { remaining, costs, refillDuringBreak, refillAfterBreak: getRefillCost(), elapsed: state.node - start,
         frozen: state.enemy.intents[0].countdown === next, poise: state.enemy.poise };
     });
-    assert.deepEqual(windowState, { remaining: 5, costs: [1, 0, 1], refillDuringBreak: 1, refillAfterBreak: 5,
+    assert.deepEqual(windowState, { remaining: 5, costs: [1, 0, 1], refillDuringBreak: 1, refillAfterBreak: 6,
       elapsed: 5, frozen: true, poise: 3 });
     await finish();
     assert.equal(await page.evaluate(() => WorldGame.getState().deck[0].fatigue), 2);
@@ -179,6 +181,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.evaluate(() => startNewRun());
     await page.evaluate(() => { world.knowledge.dungLore = true; });
     await start("dung_swarm");
+    assert.equal(await refillButton.locator("small").innerText(), "6");
     assert.equal(await page.evaluate(() => activeBattle.damageMultiplier), 1.15);
     const groupDeck = await page.evaluate(() => ({
       battleIds: activeBattle.cardInstances.map((card) => card.instanceId),
@@ -217,7 +220,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
       attack.fatigue = 2;
       other.fatigue = 3;
       state.hand = [attack]; state.handCostDeltas = [0]; state.deck = [other];
-      state.player.observation = { targetId: state.enemy.id, bonus: .5 };
+      state.enemy.observation = 2;
       const damage = getPreviewCardDamage(getBattleCard(attack));
       renderAll();
       return { node: state.node, hp: state.enemy.hp, damage };
@@ -229,8 +232,8 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     assert.deepEqual(await page.evaluate(({ node, hp }) => ({
       elapsed: state.node - node, damage: hp - state.enemy.hp,
       playedFatigue: activeBattle.cardInstances[0].fatigue, otherFatigue: activeBattle.cardInstances[1].fatigue,
-      observation: state.player.observation,
-    }), beforeAttack), { elapsed: 3, damage: 12, playedFatigue: 0, otherFatigue: 3, observation: undefined });
+      observation: state.enemy.observation,
+    }), beforeAttack), { elapsed: 3, damage: 12, playedFatigue: 0, otherFatigue: 3, observation: 1 });
     await finish("Win");
     assert.equal(await page.evaluate(() => world.deck.some((card) => card.temporary || card.cardId === "sweep")), false);
     assert.deepEqual(await page.evaluate(() => world.deck.slice(0, 2).map((card) => card.fatigue)), [0, 3]);

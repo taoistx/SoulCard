@@ -24,6 +24,7 @@ const assert = require("node:assert/strict");
       });
     });
     await page.waitForFunction(() => state?.active);
+    assert.equal(await page.evaluate(() => state.player.refillCooldown), 6);
     const [adjust, guard, glimpse, spore, firstQuick, secondQuick, heavy, focus] = await page.evaluate(() => {
       const copies = activeBattle.cardInstances;
       state.hand = [copies[0], copies[1], copies[2], copies[3], copies[6], copies[7]];
@@ -35,7 +36,11 @@ const assert = require("node:assert/strict");
       return copies.map((card) => card.instanceId);
     });
 
+    assert.match(await page.locator('#hand button[data-card-art="adjust"]').textContent(), /补牌 CD -2/);
     await play("adjust");
+    // One tick elapses as usual, then Adjust reduces the remaining cooldown by two.
+    assert.equal(await page.evaluate(() => state.player.refillCooldown), 3);
+    assert.match(await page.locator("#refillButton").getAttribute("aria-label"), /消耗 3 刻/);
     assert.deepEqual(await piles(), {
       hand: [guard, glimpse, spore, heavy, focus, firstQuick, secondQuick], deck: [], discard: [adjust], removed: [],
     });
@@ -88,6 +93,11 @@ const assert = require("node:assert/strict");
     const exhausted = await piles();
     assert.deepEqual(exhausted.removed, [guard, spore]);
     assert.deepEqual(exhausted.hand.slice().sort(), [firstQuick, secondQuick, adjust, heavy, focus, glimpse].sort());
+    // Empty piles do not cancel the cooldown reduction or let it bypass the floor.
+    await page.evaluate(() => { state.player.refillCooldown = 3; renderAll(); });
+    await play("adjust");
+    assert.equal(await page.evaluate(() => state.player.refillCooldown), 1);
+    assert.deepEqual((await piles()).discard, [adjust]);
     assert.deepEqual(errors, []);
     console.log("PASS: draw order, discard shuffle, scry, refill, removed cards and empty piles");
   } finally {

@@ -182,7 +182,7 @@ export async function createBattleStage(container, config, group, participants =
     const shadow = makeShadow(scene, x, z, group ? .62 : .98);
     figures.set(unit.id, {
       mesh: visual, shadow, height, homeX: x, homeZ: z,
-      targetX: x, targetZ: z, pinLean: 0, dead: false, deathProgress: 0, hitUntil: 0,
+      targetX: x, targetZ: z, pinLean: 0, dead: false, deathProgress: 0,
     });
   }
 
@@ -284,10 +284,12 @@ export async function createBattleStage(container, config, group, participants =
     if ((previous || pinnedFigure) && (immediate || reducedMotion.matches)) snapPinPose();
   }
   const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
   function aimRay(clientX, clientY) {
     const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return false;
-    raycaster.setFromCamera({ x: 2 * (clientX - rect.left) / rect.width - 1, y: 1 - 2 * (clientY - rect.top) / rect.height }, camera);
+    pointer.set(2 * (clientX - rect.left) / rect.width - 1, 1 - 2 * (clientY - rect.top) / rect.height);
+    raycaster.setFromCamera(pointer, camera);
     return true;
   }
 
@@ -315,7 +317,32 @@ export async function createBattleStage(container, config, group, participants =
     scene.add(figure);
   }
 
-  function pickActor(clientX, clientY) {
+  const imageBounds = new THREE.Box2();
+  const corner = new THREE.Vector3();
+  function pickCardBounds(meshes, legalIds) {
+    let nearestId = null;
+    let nearestDepth = Infinity;
+    for (const mesh of meshes) {
+      const id = mesh.userData.actorId || primaryId;
+      if (!legalIds.has(id)) continue;
+      // 每张贴图单独投影，群怪之间的空地仍然是空地。
+      const vertices = mesh.geometry.getAttribute("position");
+      imageBounds.makeEmpty();
+      for (let i = 0; i < vertices.count; i++) {
+        corner.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld).project(camera);
+        imageBounds.expandByPoint(corner);
+      }
+      if (!imageBounds.containsPoint(pointer)) continue;
+      const depth = corner.setFromMatrixPosition(mesh.matrixWorld).project(camera).z;
+      if (depth >= -1 && depth <= 1 && depth < nearestDepth) {
+        nearestId = id;
+        nearestDepth = depth;
+      }
+    }
+    return nearestId;
+  }
+
+  function pickActor(clientX, clientY, cardTargets = null) {
     if (!aimRay(clientX, clientY)) return null;
     const meshes = [...figures.values()].filter((visual) => !visual.dead).map((visual) => visual.mesh);
     for (const [actor, figure] of participantsOnStage) {
@@ -324,7 +351,11 @@ export async function createBattleStage(container, config, group, participants =
       }
     }
     const hit = raycaster.intersectObjects(meshes, false).find(hitsVisiblePixel);
-    return hit ? hit.object.userData.actorId || primaryId : null;
+    const visibleId = hit ? hit.object.userData.actorId || primaryId : null;
+    if (!cardTargets) return visibleId;
+    const legalIds = new Set(cardTargets.map((actor) => actor.id));
+    if (legalIds.has(visibleId)) return visibleId;
+    return pickCardBounds(meshes, legalIds) ?? visibleId;
   }
   let outlinedSprites = [];
   function setActorOutline(actorId, color) {
@@ -595,6 +626,17 @@ export async function createBattleStage(container, config, group, participants =
     return nextProgress;
   }
 
+  // Apply after the base pose so the recoil never drifts or moves the shadow.
+  function applyRecoil(mesh, now) {
+    const remaining = (mesh.userData.hitUntil || 0) - now;
+    if (remaining <= 0 || reducedMotion.matches) return;
+    const age = 250 - remaining;
+    const kick = Math.min(1, age / 32) * (remaining / 250) ** 2 * mesh.userData.hitStrength;
+    mesh.material.color.setRGB(1 + kick * 2.7, 1 + kick * .8, 1 - kick * .55);
+    mesh.rotateZ(-.105 * kick);
+    mesh.position.y += .14 * kick;
+  }
+
   function animate() {
     if (disposed) return;
     frame = requestAnimationFrame(animate);
@@ -612,6 +654,8 @@ export async function createBattleStage(container, config, group, participants =
         portrait.deathProgress = updateFallenPose(portrait.sprite, portrait.shadow, portrait.height, portrait.deathProgress);
       } else {
         updateParticipantPose(figure, poseBlend, destroyed);
+        const portrait = figure.userData.portrait;
+        if (portrait && !destroyed && !figure.userData.groundItem) applyRecoil(portrait.sprite, now);
       }
     }
     for (const visual of figures.values()) {
@@ -630,12 +674,12 @@ export async function createBattleStage(container, config, group, participants =
       if (visual.dead) {
         visual.deathProgress = updateFallenPose(mesh, shadow, visual.height, visual.deathProgress);
       } else {
-        const recentlyHit = now < visual.hitUntil;
-        mesh.material.color.setHex(recentlyHit ? 0xffc6a0 : 0xffffff);
+        mesh.material.color.setHex(0xffffff);
         mesh.scale.y = visual.height * (1 - .2 * visual.pinLean);
-        mesh.position.y = mesh.scale.y / 2 + Math.sin(now * .002 + mesh.userData.unitId) * .035 + (recentlyHit ? .1 : 0);
+        mesh.position.y = mesh.scale.y / 2 + Math.sin(now * .002 + mesh.userData.unitId) * .035;
         mesh.lookAt(camera.position);
         mesh.rotateZ(.15 * visual.pinLean);
+        applyRecoil(mesh, now);
       }
     }
     renderer.render(scene, camera);
@@ -711,18 +755,25 @@ export async function createBattleStage(container, config, group, participants =
     if (!figure.userData.groundItem) figure.rotation.y = Math.atan2(camera.position.x - point.x, camera.position.z - point.z);
   }
 
-  function hit(ids) {
-    for (const id of ids) {
-      const visual = figures.get(id);
-      if (visual) visual.hitUntil = performance.now() + 230;
-    }
+  function startRecoil(mesh, damage) {
+    if (!mesh || reducedMotion.matches) return;
+    mesh.userData.hitUntil = performance.now() + 250;
+    mesh.userData.hitStrength = Math.min(1.5, .55 + damage / 30);
+  }
+
+  function hit(ids, damage = 10) {
+    for (const id of ids) startRecoil(figures.get(id)?.mesh, damage);
+  }
+
+  function hitParticipant(actor, damage) {
+    startRecoil(participantsOnStage.get(actor)?.userData.portrait?.sprite, damage);
   }
 
   function getEnemyScreenPoint(id = null) {
     const unit = id == null ? living()[0] : initialUnits.find((entry) => entry.id === id);
     const visual = figures.get(unit?.id) || figures.values().next().value;
     if (!visual) return { x: size.width / 2, y: size.height / 2 };
-    return projectPoint(visual.mesh.position, visual.dead ? .28 : visual.mesh.scale.y * .65);
+    return projectPoint(visual.mesh.position, visual.deathProgress > 0 ? .28 : visual.mesh.scale.y * .65);
   }
 
   function dispose() {
@@ -750,5 +801,5 @@ export async function createBattleStage(container, config, group, participants =
     renderer.domElement.remove();
   }
 
-  return { telegraph, strike, settle, hit, kill, updateFormation, getEnemyScreenPoint, participantPoint, pickActor, setActorOutline, groundPoint, moveActor, addParticipant, addItemActor, setLabels, setSpeech, setSuppressedActor, setPointerFocus, resetCamera, dispose };
+  return { telegraph, strike, settle, hit, hitParticipant, kill, updateFormation, getEnemyScreenPoint, participantPoint, pickActor, setActorOutline, groundPoint, moveActor, addParticipant, addItemActor, setLabels, setSpeech, setSuppressedActor, setPointerFocus, resetCamera, dispose };
 }

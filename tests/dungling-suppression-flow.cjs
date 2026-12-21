@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const lucyName = require("../npc-data/models.json").models.lucy.name;
 const { skills } = require("../battle-data/combatants/dungling.json");
+const { persist } = require("../card-catalog.js");
 const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windup;
 
 (async () => {
@@ -8,6 +9,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
   const unit = (id) => page.locator(`[data-battle-actor="${id}"] .unit-status`);
   const esc = page.locator("#escapeBattleButton");
   const item = page.locator("#battleFlesh");
+  const innate = page.locator('#battleSkills [data-skill="innate"]');
   const story = () => page.locator("#battleStoryText").textContent();
   const idle = () => page.waitForFunction(() => !processingActions);
   const ticks = (steps) => page.evaluate(async (steps) => {
@@ -389,30 +391,33 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     console.log("PASS: early victory leaves a revisitable scene without the legacy travel options");
 
     await fresh();
-    await page.evaluate(() => { world.hp = 45; world.innateCardId = "focus"; world.inventory.freshFlesh = 2; });
+    await page.evaluate(() => { world.innateCardId = "focus"; world.inventory.freshFlesh = 2; });
     await openPlayerFight(1, "dungling_iron_stomp");
     await Promise.all([page.locator(".vfx-suppress").waitFor({ state: "attached" }), ticks(1)]);
     assert.equal((await scene()).suppression.targetId, "player");
     const playerBadge = page.locator(".player-marker .unit-suppression");
     assert.equal(await playerBadge.innerText(), "被压制 · 行动 +1 刻");
     assert.equal(await page.locator("#actionBanner.control-banner").innerText(), "你被压制");
-    await page.click("#innateButton");
+    await innate.click();
+    assert.equal(await page.locator("#timeline .current.preview-turn").count(), 1);
     await unit("dungling").click(); await idle();
-    assert.equal((await scene()).node, 2);
-    assert.match(await page.locator("#refillButton").getAttribute("aria-label"), /消耗 2/);
+    assert.equal((await scene()).node, 1);
+    assert.equal(await innate.locator("small").innerText(), "CD 5");
+    // Five ticks of opening CD remain, plus one for suppression.
+    assert.match(await page.locator("#refillButton").getAttribute("aria-label"), /消耗 6 刻/);
     await page.click("#refillButton"); await idle();
-    assert.equal((await scene()).node, 4);
+    assert.deepEqual([(await scene()).node, (await scene()).playerHp], [7, 30]);
     await dragTo(await center(page.locator(".player-marker")));
-    assert.deepEqual([(await scene()).node, (await scene()).playerHp], [6, 50 - 10 * Math.floor(5 / parasiteWindup)]);
+    assert.deepEqual([(await scene()).node, (await scene()).playerHp], [9, 35]);
     const thirdParasiteTick = 1 + 3 * parasiteWindup;
     await ticks(thirdParasiteTick - 2 - (await scene()).node);
-    assert.equal((await scene()).playerHp, 30);
-    await page.evaluate(() => { delete state.player.observation; renderAll(); });
+    assert.equal((await scene()).playerHp, 25);
+    await page.evaluate(() => { delete state.enemy.observation; renderAll(); });
     const quick = await ensureHand("quick");
     assert.match(await quick.getAttribute("aria-label"), /消耗 2/);
     assert.doesNotMatch(await quick.getAttribute("class"), /clash-ready/);
     await play("quick", "dungling");
-    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).next], [thirdParasiteTick, 20, "腐殖寄生"]);
+    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).next], [thirdParasiteTick, 15, "腐殖寄生"]);
     assert.deepEqual(await page.evaluate(() => ({
       spores: new Set([...activeBattle.addedSpores].map((card) => card.instanceId)).size,
       poise: state.enemy.poise,
@@ -444,12 +449,12 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     console.log("PASS: player action costs, no parasite clash, distinct spores, exact-copy removal across battles");
 
     await fresh();
-    await page.evaluate(() => { world.hp = 45; world.inventory.freshFlesh = 1; });
+    await page.evaluate(() => { world.hp = 35; world.inventory.freshFlesh = 1; });
     await openPlayerFight(2, "dungling_iron_stomp");
     assert.doesNotMatch(await (await ensureHand("thrust")).getAttribute("class"), /clash-ready/);
     await play("thrust", "dungling");
     const sameTick = await scene();
-    assert.deepEqual([sameTick.node, sameTick.hp, sameTick.playerHp, sameTick.tolerance], [2, 65, 45, 10]);
+    assert.deepEqual([sameTick.node, sameTick.hp, sameTick.playerHp, sameTick.tolerance], [2, 65, 35, 10]);
     assert.deepEqual(sameTick.suppression, { targetId: "player", startedAt: 2, pendingPlayerAggro: false });
     assert.equal(await page.evaluate(() => state.enemy.poise), 3);
 
@@ -465,7 +470,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     }
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await idle();
-    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).flesh], [4, 50, 0]);
+    assert.deepEqual([(await scene()).node, (await scene()).playerHp, (await scene()).flesh], [4, 40, 0]);
     console.log("PASS: same-tick pounce has no clash, touch drag heals the player");
 
     await fresh();
@@ -473,12 +478,15 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await openPlayerFight(1, "dungling_iron_stomp");
     await ticks(parasiteWindup);
     const hpBeforeParasite = (await scene()).playerHp;
-    await page.click("#innateButton");
-    await page.locator(".player-marker").click();
+    await innate.click();
+    await page.locator(".player-marker.eligible").click();
     await idle();
     assert.deepEqual(await page.evaluate(() => [state.node, state.player.hp, state.player.tolerance, state.player.pain, activeBattle.addedSpores.size]),
-      [parasiteWindup + 1, hpBeforeParasite, 10, 10, 1]);
-    console.log("PASS: suppressed innate defense spends one tick and absorbs the parasite's same-tick damage");
+      [parasiteWindup, hpBeforeParasite, persist.tolerance, 0, 0]);
+    await ticks(1);
+    assert.deepEqual(await page.evaluate(() => [state.node, state.player.hp, state.player.tolerance, state.player.pain, activeBattle.addedSpores.size]),
+      [parasiteWindup + 1, hpBeforeParasite, persist.tolerance - 10, 10, 1]);
+    console.log("PASS: suppressed innate defense is instant and absorbs the parasite on the next tick");
 
     await fresh();
     await openPlayerFight(null, "dungling_funeral_chime");

@@ -8,8 +8,8 @@
   "explosionWeakness": true,
   "dailySpawn": {
     "fromDay": 3,
-    "combatantId": "dungling",
-    "name": "腐殖者"
+    "combatantId": "blackwater_offshoot",
+    "name": "黑水衍体"
   },
   "dialogueId": "object_leeFissure"
 }

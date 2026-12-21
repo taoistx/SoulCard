@@ -24,9 +24,9 @@ module.exports = async () => {
   }
   async function inspect() { await dismiss(); await page.keyboard.press("e"); }
   async function rest() { await dismiss(); await page.click("#longRestButton"); await button(/长休到次日/).click(); await dismiss(); }
-  async function seed(id, flags = {}, inventory = {}, hp = 66, day = 1) {
+  async function seed(id, flags = {}, inventory = {}, hp, day = 1) {
     await fresh(); await page.evaluate(({id, flags, inventory, hp, day}) => {
-      world.currentNodeId = id; world.exploredNodes.add(id); Object.assign(world.inventory, inventory); world.hp = hp; world.day = day;
+      world.currentNodeId = id; world.exploredNodes.add(id); Object.assign(world.inventory, inventory); world.hp = hp ?? world.hp; world.day = day;
       for (const [key, value] of Object.entries(flags)) writeWorldFlag(key, value);
       renderWorld(); triggerNodeEvent(getCurrentNode(), { arrivalPaid: true });
     }, {id, flags, inventory, hp, day});
