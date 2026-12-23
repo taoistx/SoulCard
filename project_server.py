@@ -108,6 +108,11 @@ def check_scenes(bundle):
             config = combatants.get(model["combatantId"] if model else unit.get("combatantId"))
             if not config or (enemy and not config.get("combatEnabled")) or (not enemy and config.get("group")):
                 raise ValueError(f"{label} 引用了无效角色")
+            if not isinstance(unit.get("startsHostile", False), bool):
+                raise ValueError(f"{label} 的 startsHostile 必须是布尔值")
+            if unit.get("startsHostile") and (enemy or model or config.get("kind") == "object"
+                    or unit.get("reaction") != "retaliate"):
+                raise ValueError(f"{label} 的初始敌人须为可反击的独立战斗角色")
             position = unit.get("position")
             if not isinstance(position, dict):
                 raise ValueError(f"{label} 缺少站位")
@@ -122,14 +127,17 @@ def check_scenes(bundle):
                 if config["dialogueId"] not in dialogues["world"]:
                     raise ValueError(f"{label} 引用了无效的物件对话")
                 return
-            if enemy:
-                return
             reaction = unit.get("reaction")
             hp = model["maxHp"] if model else unit.get("maxHp")
-            if reaction not in ("ignore", "neutral", "retaliate"):
+            if (model or "maxHp" in unit) and (config.get("group") or type(hp) is not int or not 1 <= hp <= 9007199254740991):
+                raise ValueError(f"{label} 仅单体角色可配置正整数 HP")
+            if enemy:
+                if unit.get("startsHostile") is False and (not config.get("group") or reaction not in ("ignore", "neutral", "retaliate")):
+                    raise ValueError(f"{label} 的中立群体须配置受击反应")
+                if "interaction" not in unit:
+                    return
+            elif reaction not in ("ignore", "neutral", "retaliate"):
                 raise ValueError(f"{label} 缺少受击反应")
-            if (model or "maxHp" in unit) and (type(hp) is not int or not 1 <= hp <= 9007199254740991):
-                raise ValueError(f"{label} 的 HP 必须是正整数")
             if reaction == "neutral" and not config.get("stats") and hp is None:
                 raise ValueError(f"{label} 缺少有效 HP")
             if reaction == "retaliate" and (not config["combatEnabled"] or not config["skills"] or (model and not model["skillIds"])):

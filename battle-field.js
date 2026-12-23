@@ -42,7 +42,7 @@ const BattleField = (() => {
         return !card.requiresWorms || actor.worms >= card.requiresWorms;
       });
     }
-    if (card.spreadDamage) return actors.filter((actor) => present(actor) && actor.group);
+    if (card.spreadDamage) return actors.filter((actor) => present(actor) && actor.group && !actor.sceneUntargetable);
     const offensive = card.damage || card.wounds || card.delay;
     if (!offensive && !card.block && !card.heal) return actors.filter((actor) => actor.id === "player" && present(actor));
     return actors.filter((actor) => present(actor) && !actor.sceneUntargetable && (!offensive || actor.id !== "player")

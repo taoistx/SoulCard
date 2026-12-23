@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "rockHoles",
+  "kind": "object",
+  "displayName": "岩石孔洞",
+  "maxHp": 36,
+  "hard": true,
+  "unstable": true,
+  "destroyLoot": { "itemId": "livingFluidClot", "amount": 2 },
+  "dialogueId": "object_rockHoles"
+}

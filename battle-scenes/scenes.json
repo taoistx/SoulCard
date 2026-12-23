@@ -22,8 +22,8 @@
           "id": "lucy",
           "npcModelId": "lucy",
           "position": {
-            "x": 1.65,
-            "z": -3.1
+            "x": -1.69,
+            "z": -2
           },
           "reaction": "neutral"
         }
@@ -35,24 +35,36 @@
       "enemy": {
         "id": "dungling",
         "combatantId": "dungling",
-        "position": { "x": 0.55, "z": -3.55 }
+        "position": {
+          "x": 0.55,
+          "z": -3.55
+        }
       },
       "units": [
         {
           "id": "lucy",
           "npcModelId": "lucy",
-          "position": { "x": -1.65, "z": -3.1 },
+          "position": {
+            "x": -1.65,
+            "z": -3.1
+          },
           "reaction": "neutral"
         },
         {
           "id": "lucyFungus",
           "combatantId": "lucyFungus",
-          "position": { "x": 0, "z": -3.1 }
+          "position": {
+            "x": 0,
+            "z": -3.1
+          }
         },
         {
           "id": "lucyFootprints",
           "combatantId": "lucyFootprints",
-          "position": { "x": -1.25, "z": -2.35 }
+          "position": {
+            "x": -1.25,
+            "z": -2.35
+          }
         }
       ]
     },
@@ -63,12 +75,18 @@
         {
           "id": "lucyRemains",
           "combatantId": "lucyRemains",
-          "position": { "x": 0, "z": -3.1 }
+          "position": {
+            "x": 0,
+            "z": -3.1
+          }
         },
         {
           "id": "lucy",
           "npcModelId": "lucy",
-          "position": { "x": 0, "z": -3.1 },
+          "position": {
+            "x": 0,
+            "z": -3.1
+          },
           "reaction": "neutral"
         }
       ]
@@ -80,17 +98,26 @@
         {
           "id": "thickFungus",
           "combatantId": "thickFungus",
-          "position": { "x": -1.65, "z": -3.55 }
+          "position": {
+            "x": -1.65,
+            "z": -3.55
+          }
         },
         {
           "id": "whiteFungus",
           "combatantId": "whiteFungus",
-          "position": { "x": 1.45, "z": -3.05 }
+          "position": {
+            "x": 1.45,
+            "z": -3.05
+          }
         },
         {
           "id": "leeFissure",
           "combatantId": "leeFissure",
-          "position": { "x": 0, "z": -6.45 }
+          "position": {
+            "x": 0,
+            "z": -6.45
+          }
         }
       ]
     },
@@ -101,12 +128,18 @@
         {
           "id": "woodBurl",
           "combatantId": "woodBurl",
-          "position": { "x": -1.7, "z": -3.55 }
+          "position": {
+            "x": -1.7,
+            "z": -3.55
+          }
         },
         {
           "id": "rottingLeaves",
           "combatantId": "rottingLeaves",
-          "position": { "x": 1.65, "z": -4.15 }
+          "position": {
+            "x": 1.65,
+            "z": -4.15
+          }
         }
       ]
     },
@@ -117,14 +150,117 @@
         {
           "id": "strandedCorpse",
           "combatantId": "strandedCorpse",
-          "position": { "x": -1.5, "z": -3.45 }
+          "position": {
+            "x": -1.5,
+            "z": -3.45
+          }
         },
         {
           "id": "floatingSatchel",
           "combatantId": "floatingSatchel",
-          "position": { "x": 1.6, "z": -4.25 }
+          "position": {
+            "x": 1.6,
+            "z": -4.25
+          }
         }
       ]
+    },
+    {
+      "id": "scene1",
+      "name": "泥滩2",
+      "units": [
+        {
+          "id": "object1",
+          "combatantId": "rockHoles",
+          "position": {
+            "x": -2.75,
+            "z": -3.39
+          }
+        }
+      ],
+      "enemy": {
+        "id": "enemy1",
+        "combatantId": "dung_swarm",
+        "position": {
+          "x": 0,
+          "z": -4.25
+        }
+      }
+    },
+    {
+      "id": "scene2",
+      "name": "泥滩3",
+      "units": [
+        {
+          "id": "object1",
+          "combatantId": "floatingDebris",
+          "position": {
+            "x": 2.36,
+            "z": -2.34
+          }
+        },
+        {
+          "id": "object2",
+          "combatantId": "floatingDebris",
+          "position": {
+            "x": 2.07,
+            "z": -9
+          }
+        }
+      ]
+    },
+    {
+      "id": "scene3",
+      "name": "瘤石山道1",
+      "units": [
+        {
+          "id": "unit1",
+          "combatantId": "dungling",
+          "position": {
+            "x": 1,
+            "z": -5
+          },
+          "startsHostile": true,
+          "reaction": "retaliate",
+          "interaction": {
+            "kind": "none"
+          }
+        }
+      ],
+      "enemy": {
+        "id": "enemy1",
+        "combatantId": "dungling",
+        "position": {
+          "x": -1,
+          "z": -2
+        }
+      }
+    },
+    {
+      "id": "scene4",
+      "name": "支路",
+      "units": [
+        {
+          "id": "unit1",
+          "combatantId": "blade_thug",
+          "position": {
+            "x": -1.53,
+            "z": -4.25
+          },
+          "reaction": "ignore",
+          "interaction": {
+            "kind": "none"
+          }
+        }
+      ],
+      "enemy": {
+        "id": "enemy1",
+        "combatantId": "dungling",
+        "position": {
+          "x": 1.2,
+          "z": -3.86
+        }
+      }
     }
   ]
 }

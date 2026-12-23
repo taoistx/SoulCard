@@ -12,6 +12,25 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
   try {
     await page.goto(`${base}/npc-editor/index.html?source=project`);
     await page.waitForSelector("#editorApp:not(.is-loading)");
+    assert.deepEqual(JSON.parse(await page.locator("#sandboxItems").inputValue()), { dailyGoods: 1 });
+    assert.equal(await page.locator('#itemIds option[value="dailyGoods"]').count(), 1);
+    assert.equal(await page.locator('#itemIds option[value="mistWrapMaterial"]').count(), 0);
+    assert.deepEqual(await page.evaluate(() => {
+      const items = [defaultClause("item").itemId];
+      const editor = effectsEditor([{ type: "setFlag", key: "test", value: true }], effects => items.push(effects[0].itemId));
+      const type = editor.querySelector("select");
+      for (const action of ["addItem", "removeItem"]) {
+        type.value = action;
+        type.dispatchEvent(new Event("change"));
+      }
+      return items;
+    }), ["dailyGoods", "dailyGoods", "dailyGoods"]);
+    assert.equal(await page.locator('#actionIds option[value="open_sacrifice"]').count(), 1);
+    await page.selectOption("#npcSelect", "mor_frist");
+    await page.click("#sandboxButton");
+    await page.click("#startSandboxButton");
+    assert.doesNotMatch(await page.locator("#previewOptions .help").innerText(), /献祭/);
+    await page.click("#closeSandboxButton");
     await page.selectOption("#npcSelect", "eddie");
     const initialNodeCount = Object.keys(JSON.parse(readFileSync(require.resolve("../npc-dialogues/eddie.json"), "utf8")).nodes).length;
     assert.equal(await page.locator("#nodeList button").count(), initialNodeCount);
@@ -23,13 +42,16 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.click("#sandboxButton");
     const preview = page.locator("#previewBody");
     const choose = (name) => page.locator("#previewOptions").getByRole("button", { name, exact: true }).click();
-    for (const flags of [{}, { wrapTested: true }]) {
+    let defaultOpening;
+    for (const flags of [{}, { eddieMet: true }, { wrapTested: true }]) {
       await page.fill("#sandboxFlags", JSON.stringify(flags));
       await page.click("#startSandboxButton");
       const opening = await preview.innerText();
+      if (defaultOpening === undefined) defaultOpening = opening;
+      else assert.equal(opening, defaultOpening);
       await choose("你知道我身上这些斑纹是怎么回事吗？");
       const report = await preview.innerText();
-      assert.match(report, flags.wrapTested ? /甲缝没有再刺痛/ : /你是喝到黑水了吧/);
+      assert.match(report, /你是喝到黑水了吧/);
       for (const [question, answer] of [["变异？变成什么？", /变成一滩烂肉吧/], ["怎么能治好", /山上的教堂去碰碰运气/]]) {
         await choose(question);
         assert.match(await preview.innerText(), answer);
@@ -46,7 +68,7 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await page.click("#sandboxButton");
     await page.fill("#sandboxFlags", "{}");
     await page.click("#startSandboxButton");
-    await choose("别担心，怪物死了，你有受伤吗？");
+    await choose("别担心，安全了，你有受伤吗？");
     await choose("我还有事，先走了。");
     assert.equal(await page.locator("#previewOptions button").count(), 5);
     await choose("好，但遇到危险时，你尽量躲起来");

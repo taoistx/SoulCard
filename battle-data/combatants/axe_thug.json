@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "axe_thug",
+  "combatEnabled": true,
+  "displayName": "斧肢暴徒",
+  "role": "暴徒",
+  "intro": "",
+  "stats": { "maxHp": 110, "poise": 3 },
+  "skills": [
+    {
+      "id": "axe_thug_heavy_swing",
+      "name": "沉重挥击",
+      "description": "造成 30 点伤害并施加震荡。玩家选择弃一张手牌，或略过 2 刻。",
+      "effect": "shock",
+      "windup": 7,
+      "interruptThreshold": 30,
+      "damage": 30
+    },
+    {
+      "id": "axe_thug_focus",
+      "name": "聚气",
+      "description": "获得 16 点耐受和霸体。耐受被击穿前，韧性不会削减。击穿时解除霸体。",
+      "effect": "superArmor",
+      "windup": 4,
+      "interruptThreshold": 24,
+      "damage": 0
+    }
+  ]
+}

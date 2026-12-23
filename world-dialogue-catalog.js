@@ -4,6 +4,8 @@
     shop_eddie: "打开艾迪商店", restart: "重新开始",
     crossroads_battle: "进入腐叶路口战斗",
     sink_floating_satchel: "使漂浮的行囊沉没",
+    salvage_floating_debris: "捞起漂浮杂物",
+    reach_into_rock_holes: "伸手探入岩石孔洞",
     cross_lee_fissure: "尝试穿过背风裂隙",
     leave_lee_fissure: "经背风裂隙离开当前场景",
   };

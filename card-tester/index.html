@@ -12,7 +12,7 @@
     <script defer src="../npc-dialogues.js"></script>
     <script defer src="../battle-data-loader.js"></script>
     <script defer src="../battle-card-effects.js"></script>
-    <script defer src="tester.js?v=opening-refill"></script>
+    <script defer src="tester.js?v=player-max-hp"></script>
   </head>
   <body>
     <main id="setup">
@@ -89,8 +89,9 @@
               <label>蠕虫寄生层数 <input name="worms" type="number" min="0" max="99" required /></label>
               <label>点燃层数 <input name="ignition" type="number" min="0" max="99" required /></label>
               <label id="doomCondition" hidden>对手耗亡层数 <input name="doom" type="number" min="0" value="0" required disabled /></label>
-              <label>首招打断累积 <input name="interruptDamage" type="number" min="0" max="99" required /></label>
-              <label>玩家起始生命 <input name="playerHp" type="number" min="1" max="66" required /></label>
+              <label>首招已损失韧性 <input name="interruptDamage" type="number" min="0" max="99" required /></label>
+              <label>玩家最大生命 <input name="playerMaxHp" type="number" min="1" required /></label>
+              <label>玩家起始生命 <input name="playerHp" type="number" min="1" required /></label>
               <label>玩家耐受 <input name="tolerance" type="number" min="0" max="99" required /></label>
               <label>玩家疼痛 <input name="pain" type="number" min="0" max="99" required /></label>
             </div>

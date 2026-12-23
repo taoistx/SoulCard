@@ -34,6 +34,13 @@ test("hostility tests all present actors independently of their current target",
   assert.equal(Field.present(monster), true);
 });
 
+test("spread attacks respect the group's untargetable reaction", () => {
+  const group = { hp: 30, group: {}, sceneUntargetable: true };
+  assert.deepEqual(Field.cardTargets([group], { spreadDamage: 3 }), []);
+  group.sceneUntargetable = false;
+  assert.deepEqual(Field.cardTargets([group], { spreadDamage: 3 }), [group]);
+});
+
 test("cards address living units and scenery, with per-target HP, block and timing", () => {
   const actors = roster([{ id: "barricade", hp: 6 }]);
   const [player, monster, lucy, prop] = actors;
@@ -159,6 +166,16 @@ test("battle copies preserve world state and reject duplicate identities", () =>
   assert.equal(copy[0].fatigue, 2);
   assert.throws(() => Cards.copyDeck([deck[0], deck[0]], catalog), /重复/);
 });
+test("opening relief reduces each permanent copy independently and never goes below zero", () => {
+  const deck = Cards.copyDeck(["quick", "quick", "heavy", "guard"], catalog);
+  deck[0].fatigue = 3;
+  deck[1].fatigue = 1;
+  deck[3].temporary = true;
+  deck[3].fatigue = 2;
+  assert.equal(Cards.relieveDeckFatigue(deck, 1), 2);
+  assert.deepEqual(deck.map(card => card.fatigue), [2, 0, 0, 2]);
+});
+
 test("damage rounds before armor and when reduced damage becomes pain", () => {
   const [, monster] = roster();
   monster.block = 4;

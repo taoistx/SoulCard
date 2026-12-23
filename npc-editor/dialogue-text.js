@@ -352,6 +352,7 @@
             } else option.next = readNode(optionDepth + 1);
           }
           if (shopCommand && (option.next || option.shopId && option.action)) fail("打开商店的选项不能同时配置具名动作或后续对白", shopCommand.line, shopCommand.column);
+          if (namedCall && option.action === "open_sacrifice" && option.next) fail("打开献祭菜单的选项不能同时配置后续对白", namedCall.line, namedCall.column);
           options.push(option);
         }
         if (paragraphs.length) { const body = paragraphs.join("\n"); if (object(node.body)) node.body.default = body; else node.body = body; }

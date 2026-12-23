@@ -4,7 +4,7 @@
   const SCHEMA_VERSION = 1;
   const SKILL_EFFECTS = new Set([
     "suppress", "parasite", "venomStrike", "feedOnPain", "doubleClaw", "regurgitate",
-    "bloat", "spitSpore", "shock", "agitate",
+    "bloat", "spitSpore", "shock", "agitate", "woundOnHit", "superArmor",
   ]);
   const MANIFEST_URL = new URL("battle-data/manifest.json", document.currentScript.src);
   let registry = null;

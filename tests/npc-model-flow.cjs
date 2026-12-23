@@ -125,6 +125,7 @@ const lucyDialogueName = require("../npc-dialogues/lucy.json").name;
 
     const api = new URL("/__node_editor/battle_scenes", origin);
     const current = await (await fetch(api)).json();
+    const campLucy = current.bundle.scenes.find(({ id }) => id === "eddieCamp").units.find(({ id }) => id === "lucy");
     const invalid = structuredClone(current.bundle);
     invalid.scenes.find(({ id }) => id === "eddieCamp").units.find(({ id }) => id === "lucy").npcModelId = "unknown";
     const response = await fetch(api, {
@@ -141,7 +142,10 @@ const lucyDialogueName = require("../npc-dialogues/lucy.json").name;
     });
     await page.goto(new URL("/battle-scene-editor/index.html", origin).href);
     await page.locator("#preview canvas").waitFor();
-    const chooseLucy = () => page.locator("#units button").filter({ hasText: lucyName }).click();
+    const chooseLucy = async () => {
+      await page.locator("#scenes").selectOption("eddieCamp");
+      await page.locator("#units button").filter({ hasText: lucyName }).click();
+    };
     await chooseLucy();
     const model = page.getByLabel("NPC 数据模型");
     assert.equal(await model.inputValue(), "lucy");
@@ -156,7 +160,7 @@ const lucyDialogueName = require("../npc-dialogues/lucy.json").name;
     await page.locator("#save").click();
     await page.waitForFunction(() => document.querySelector("#feedback").textContent === "已保存");
     const entry = saved.scenes.find(({ id }) => id === "eddieCamp").units.find(({ id }) => id === "lucy");
-    assert.deepEqual(entry, { id: "lucy", npcModelId: "lucy", position: { x: 1.25, z: -3.1 }, reaction: "neutral" });
+    assert.deepEqual(entry, { id: "lucy", npcModelId: "lucy", position: { x: 1.25, z: campLucy.position.z }, reaction: "neutral" });
     await page.reload();
     await chooseLucy();
     assert.equal(await model.inputValue(), "lucy");

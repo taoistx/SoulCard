@@ -26,6 +26,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
       });
     }, { participants, cardInstances, skillId: swing.id });
     await page.waitForFunction(() => state.active);
+    assert.equal(await page.locator("#toggleBattleHud").getAttribute("aria-expanded"), "false");
     return snapshot();
   }
   async function play(cardId, target = "player") {
@@ -58,6 +59,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     }));
     const coldSpine = await page.locator("#timeline").evaluate((element) => getComputedStyle(element, "::before").backgroundImage);
     assert.match(coldSpine, /repeating-linear-gradient/);
+    await page.click("#toggleBattleHud");
     assert.equal(await innate.isEnabled(), true);
     await innate.click();
     assert.equal(await page.locator("#timelineHint").textContent(), "技能在当前刻立即生效");
@@ -194,6 +196,7 @@ const swing = require("../battle-data/combatants/dungling.json").skills.find(({ 
     await start([{ id: "lucy", name: "露西", hp: 16, maxHp: 16, intents: [{ action: "flee", countdown: 1 }] }],
       [{ instanceId: "persist-overdrawn", cardId: "persist", fatigue: 1 }]);
     assert.equal(await currentLabel.innerText(), "当前");
+    await page.click("#toggleBattleHud");
     await play("persist");
     assert.deepEqual(await page.evaluate(() => [state.node, actorById("lucy").departed, state.player.tolerance, state.discard[0].fatigue]),
       [cards.persist.cost + 1, true, cards.persist.tolerance, 0]);

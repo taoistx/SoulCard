@@ -22,6 +22,19 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
       });
     });
     await page.waitForFunction(() => state.active);
+    // 展开过程中出现的提示框也应跟随时间轴，不能停在手牌上方挡住点击。
+    await page.evaluate(() => {
+      document.querySelector("#toggleBattleHud").click();
+      document.querySelectorAll(".turn-cell")[2].focus({ preventScroll: true });
+    });
+    await page.waitForFunction(() => !document.querySelector(".battle-layout").getAnimations().length);
+    assert.ok(await page.evaluate(() => {
+      const tooltip = document.querySelector("#timelineTooltip");
+      const tick = document.querySelectorAll(".turn-cell")[2];
+      const aligned = !tooltip.hidden && Math.abs(tooltip.getBoundingClientRect().bottom - tick.getBoundingClientRect().top) < 1;
+      tick.blur();
+      return aligned;
+    }), "the tooltip stays above its tick after the hand opens");
     assert.equal(await page.evaluate(() => {
       const field = document.querySelector("#battleStage").getBoundingClientRect();
       return [...document.querySelectorAll(".field-label")].every((label) => {
@@ -40,18 +53,43 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     const attack = unit("dungling").locator(".overhead-intent");
     const flee = unit("guide").locator(".overhead-intent");
     assert.equal(await attack.locator(".intent-damage").innerText(), String(swing.damage));
-    assert.equal(await attack.locator(".intent-countdown").innerText(), "2 刻");
-    assert.equal(await attack.locator(".intent-footer").innerText(), "0/" + swing.interruptThreshold);
+    assert.equal(await attack.locator(".intent-countdown").innerText(), "2");
+    assert.equal(await attack.locator(".intent-countdown use").getAttribute("href"), "#hud-hourglass");
+    assert.equal(await attack.locator(".intent-remaining").innerText(), String(swing.interruptThreshold));
+    assert.equal(await attack.locator("progress").count(), 0);
+    const ink = attack.locator(".intent-fill");
+    assert.equal(await ink.locator("use").getAttribute("href"), "#hud-attack");
+    assert.equal(await ink.evaluate((svg) => getComputedStyle(svg).clipPath), "inset(0% 0px 0px)");
+    assert.ok(await attack.evaluate((card) => {
+      const bounds = (name) => card.querySelector(name).getBoundingClientRect();
+      const left = bounds(".intent-countdown");
+      const right = bounds(".intent-remaining");
+      const damage = bounds(".intent-damage");
+      const icon = bounds(".intent-fill");
+      return left.right < damage.left && right.left > damage.right && left.top >= damage.bottom &&
+        right.top >= damage.bottom && Math.abs(damage.left + damage.right - icon.left - icon.right) < 2;
+    }), "damage centered on the icon, countdown and reserve at the bottom corners");
     assert.equal(await flee.getAttribute("data-kind"), "flee");
-    assert.equal(await flee.locator(".intent-countdown").innerText(), "2 刻");
-    assert.equal(await flee.locator(".intent-footer").count(), 0);
+    assert.equal(await flee.locator(".intent-countdown").innerText(), "2");
+    assert.equal(await flee.locator(".intent-remaining").count(), 0);
     assert.equal(await flee.locator(".intent-damage, progress").count(), 0);
     await page.evaluate(() => {
       registerPreemptiveDamage(state.enemy.poise + 3);
       renderAll();
     });
-    assert.equal(await attack.locator(".intent-footer").innerText(), "3/" + swing.interruptThreshold);
-    assert.equal(await attack.locator("progress").evaluate((bar) => bar.position), 3 / swing.interruptThreshold);
+    assert.equal(await attack.locator(".intent-remaining").innerText(), String(swing.interruptThreshold - 3));
+    assert.equal(await ink.evaluate((svg) => svg.style.clipPath), "inset(25% 0px 0px)");
+    await page.evaluate(() => {
+      registerPreemptiveDamage(state.enemy.poise + 3);
+      renderAll();
+    });
+    assert.equal(await attack.locator(".intent-remaining").innerText(), "6");
+    assert.equal(await ink.evaluate(async (svg) => {
+      await Promise.all(svg.getAnimations().map((animation) => animation.finished));
+      return getComputedStyle(svg).clipPath;
+    }), "inset(50% 0px 0px)");
+    assert.equal(await attack.locator(".intent-damage").innerText(), String(swing.damage));
+    assert.match(await attack.getAttribute("aria-label"), /韧性 6\/12/);
     const sameTick = page.locator(".turn-cell").nth(2);
     assert.deepEqual(await sameTick.locator(".turn-actors > span").allTextContents(), ["腐殖者", "引路人"]);
     assert.equal(await sameTick.locator('.turn-mark[data-stance="neutral"]').count(), 1);
@@ -149,7 +187,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     await unit("dungling").locator(".unit-status").hover();
     assert.equal(await sameTick.locator(".turn-clash").count(), 1);
     assert.equal(await sameTick.locator(".turn-mark").count(), 0);
-    assert.doesNotMatch(await sameTick.innerText(), /拼刀|穿甲突刺|伤害|打断/);
+    assert.doesNotMatch(await sameTick.innerText(), /拼刀|穿甲突刺|伤害|打断|韧性/);
     await sameTick.focus();
     assert.equal(await actions.count(), 3);
     assert.equal(await actions.last().locator("strong").innerText(), "穿甲突刺");
@@ -164,7 +202,7 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     await page.locator('#hand [data-card-art="shieldGuard"]').click();
     await page.waitForFunction(() => state.node === 1 && !processingActions);
     assert.ok(await page.evaluate(() => state.exhausted.some((card) => card.cardId === "shieldGuard")));
-    assert.equal(await flee.locator(".intent-countdown").innerText(), "1 刻");
+    assert.equal(await flee.locator(".intent-countdown").innerText(), "1");
     await page.click("#battleItems");
     await page.click("#battleFlesh");
     await unit("dungling").click();
@@ -189,12 +227,12 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     });
     await page.waitForFunction(() => state.active);
     assert.equal(await attack.locator(".intent-damage").innerText(), String(swing.damage));
-    assert.equal(await attack.locator(".intent-footer").innerText(), "0/4");
+    assert.equal(await attack.locator(".intent-remaining").innerText(), "4");
     await page.evaluate(() => {
       registerPreemptiveDamage(state.enemy.poise + 1);
       renderAll();
     });
-    assert.equal(await attack.locator(".intent-footer").innerText(), "1/4");
+    assert.equal(await attack.locator(".intent-remaining").innerText(), "3");
     const shatter = page.locator(".intent-shatter");
     assert.equal(await shatter.count(), 0);
     const pause = await page.addStyleTag({ content: ".intent-shatter, .intent-shard { animation-play-state: paused; }" });
@@ -206,9 +244,10 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
       "the HUD stays steady on impact");
     await page.waitForFunction(() => !processingActions);
     assert.equal(await shatter.getAttribute("aria-hidden"), "true");
-    assert.deepEqual(await shatter.locator(".intent-footer > span").allTextContents(), ["1/4", "1/4"]);
+    assert.deepEqual(await shatter.locator(".intent-remaining").allTextContents(), ["0", "0"]);
+    assert.equal(await shatter.locator(".intent-fill").count(), 0);
     assert.equal(await attack.isVisible(), false);
-    assert.equal(await attack.locator(".intent-countdown").textContent(), "5 刻");
+    assert.equal(await attack.locator(".intent-countdown").textContent(), "5");
     assert.equal(await shatter.evaluate((effect) => {
       const fade = effect.getAnimations().find((animation) => animation.animationName === "intent-shatter-fade");
       fade.currentTime = fade.effect.getTiming().duration * 0.6;
@@ -220,8 +259,9 @@ const swing = dungling.skills.find(({ id }) => id === "dungling_funeral_chime");
     await shatter.waitFor({ state: "detached" });
     await impact.waitFor({ state: "detached" });
     await attack.waitFor({ state: "visible" });
-    assert.equal(await attack.locator(".intent-countdown").innerText(), "5 刻");
-    assert.equal(await attack.locator(".intent-footer").innerText(), "0/4");
+    assert.equal(await attack.locator(".intent-countdown").innerText(), "5");
+    assert.equal(await attack.locator(".intent-remaining").innerText(), "4");
+    assert.equal(await ink.evaluate((svg) => getComputedStyle(svg).clipPath), "inset(0% 0px 0px)");
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await page.evaluate(() => {

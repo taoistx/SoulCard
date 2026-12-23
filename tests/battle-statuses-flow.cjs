@@ -30,7 +30,8 @@ const assert = require("node:assert/strict");
       threshold: intentOf(state.enemy, state.enemy.intents[0]).interruptThreshold,
       next: state.enemy.intents.map(entry => entry.countdown),
     }));
-    assert.match(await enemy.getAttribute("aria-label"), new RegExp("打断 0/" + initial.threshold * 0.75));
+    const reducedThreshold = Math.ceil(initial.threshold * 0.75);
+    assert.ok((await enemy.getAttribute("aria-label")).includes(`韧性 ${reducedThreshold}/${reducedThreshold}`));
     await view.locator('#hand [data-card-art="cut"]').press("Enter");
     await game.waitForFunction(() => state.cardsPlayed === 1 && !processingActions);
 
@@ -93,6 +94,9 @@ const assert = require("node:assert/strict");
     await page.click("#launchBattle");
     await page.waitForSelector("#repeatBattle:enabled");
     const groupGame = page.frames().find((frame) => frame.url().includes("card-test=1"));
+    const groupIntent = groupGame.locator('[data-battle-actor="dung_swarm"] .overhead-intent');
+    assert.equal(await groupIntent.locator(".intent-remaining").innerText(), "14");
+    assert.match(await groupIntent.getAttribute("title"), /韧性 14\/14/);
     assert.deepEqual(await groupGame.evaluate(() => {
       const e = state.enemy;
       const lead = e.intents[0];
@@ -100,6 +104,46 @@ const assert = require("node:assert/strict");
       damageEnemy(14, true, { fromCard: true, knowledgeApplied: true }, e);
       return [threshold, lead.interruptDamage, lead !== e.intents[0], e.hp];
     }), [13.5, 14, true, 57]);
+
+    await page.click("#repeatBattle");
+    await page.waitForSelector("#repeatBattle:enabled");
+    const retry = page.frames().find((frame) => frame.url().includes("card-test=1"));
+    assert.equal(await retry.evaluate(() => {
+      const interrupted = addInterruptProgress(state.enemy, 13);
+      renderAll();
+      return interrupted;
+    }), false);
+    const lastPoint = retry.locator('[data-battle-actor="dung_swarm"] .overhead-intent');
+    assert.equal(await lastPoint.locator(".intent-remaining").innerText(), "1");
+    assert.match(await lastPoint.getAttribute("aria-label"), /韧性 1\/14/);
+    assert.equal(await retry.evaluate(() => addInterruptProgress(state.enemy, 0.5)), true);
+    assert.match(await retry.locator("#combatLog").textContent(), /韧性耗尽.*被打断/);
+
+    await page.click("#backToSetup");
+    await page.getByRole("searchbox").fill("disrupt");
+    await page.click('#cardList [data-card-id="disrupt"]');
+    assert.match(await page.locator("#testCardEffect").innerText(), /剩余韧性的 50%.*四舍五入/);
+    await page.click("#usePreset");
+    await page.selectOption('[name="skill"]', "dungling_iron_stomp");
+    const lost = page.getByLabel("首招已损失韧性");
+    if (!await lost.isVisible()) await page.click("#startingConditions summary");
+    await lost.fill("15");
+    await page.click("#launchBattle");
+    await page.waitForSelector("#repeatBattle:enabled");
+    const stomp = view.locator('[data-battle-actor="dungling"] .overhead-intent');
+    assert.match(await stomp.getAttribute("title"), /韧性 9\/24/);
+    await view.locator('#hand [data-card-art="disrupt"]').press("Enter");
+    const disruption = page.frames().find((frame) => frame.url().includes("card-test=1"));
+    await disruption.waitForFunction(() => state.cardsPlayed === 1 && !processingActions);
+    // 剩余 9 点，削减量 4.5 四舍五入为 5 点。
+    assert.match(await stomp.getAttribute("title"), /韧性 4\/24/);
+    assert.equal(await disruption.evaluate(() => state.enemy.intents[0].interruptDamage), 20);
+    assert.deepEqual(await disruption.evaluate(() => {
+      const target = state.enemy;
+      const recorded = [...combatEffectsFor(target)];
+      for (const replay of recorded) replay();
+      return [recorded.length, target.intents[0].interruptDamage];
+    }), [1, 22], "replaying disruption once removes half of the remaining 4 points");
 
     assert.deepEqual(errors, []);
     console.log("PASS: battle statuses");

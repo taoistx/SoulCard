@@ -161,6 +161,8 @@ start.rules?: Array<{ when?: Condition | null, node: NodeID }>
 
 没有 `next`、`action` 或 `shopId` 时，普通分支结束。有 `action` 而没有 `next` 时，后续流程可能由动作接管，不能一律视为立即关闭。
 
+NPC 选项可用 `"action": "open_sacrifice"` 打开身体献祭菜单。此选项不能同时设置 `next` 或 `shopId`。返回时恢复当前节点，不重复执行节点效果。未配置该动作的节点不会自动出现献祭入口。
+
 动作可用性以及额外按钮均不由共享节点解析器实现，需要宿主适配。
 
 ## 6. 条件数据结构

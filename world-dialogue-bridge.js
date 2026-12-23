@@ -15,17 +15,22 @@ function worldDialogueContext(context = {}) {
   };
 }
 
+const sceneActionObjects = {
+  sink_floating_satchel: "floatingSatchel",
+  salvage_floating_debris: "floatingDebris",
+  reach_into_rock_holes: "rockHoles",
+  cross_lee_fissure: "leeFissure",
+  leave_lee_fissure: "leeFissure",
+};
+
 function worldDialogueActionEnabled(action, context = {}) {
   if (!action) return true;
   if (!Object.hasOwn(window.WorldDialogueCatalog.actions, action)) return false;
   if (action === "shop_eddie") return canAccessWorldShop("eddie");
-  if (action === "sink_floating_satchel") {
+  const objectId = sceneActionObjects[action];
+  if (objectId) {
     const source = context.sceneObject;
-    return source?.session === activeWorldScene && source?.config.id === "floatingSatchel" && source.progress.hp > 0;
-  }
-  if (action === "cross_lee_fissure" || action === "leave_lee_fissure") {
-    const source = context.sceneObject;
-    return source?.session === activeWorldScene && source?.config.id === "leeFissure" && source.progress.hp > 0;
+    return source?.session === activeWorldScene && source?.config.id === objectId && source.progress.hp > 0;
   }
   if (action.startsWith("talk_")) {
     const id = action.slice(5);
@@ -38,6 +43,28 @@ function leaveSceneFromDialogue(defeatText) {
   if (!window.BattleBridge.leaveSceneThroughInteraction({ defeatText })) return false;
   closeWorldModal();
   return true;
+}
+
+async function resolveDialogueDamage(damage, source) {
+  const dismissible = worldModalDismissible;
+  worldModalDismissible = false;
+  elsWorld.modal.style.visibility = "hidden";
+  let result;
+  try {
+    result = await window.BattleBridge.resolveScenePlayerDamage(damage, source);
+  } finally {
+    elsWorld.modal.style.visibility = "";
+    worldModalDismissible = dismissible;
+  }
+  if (!result) return null;
+  const { hp, hpLost, blocked, toleranceSpent, painGained } = result;
+  world.hp = hp;
+  const details = [];
+  if (blocked) details.push(`格挡吸收了 ${blocked} 点伤害。`);
+  if (painGained) details.push(`消耗 ${toleranceSpent} 点耐受，累积 ${painGained} 点疼痛。`);
+  else if (toleranceSpent) details.push("耐受耗尽，结算累积疼痛。");
+  details.push(`实际扣除 ${hpLost} HP。`);
+  return { hp, resultText: details.join("") };
 }
 
 async function runWorldDialogueAction(action, context = {}) {
@@ -55,27 +82,36 @@ async function runWorldDialogueAction(action, context = {}) {
       source.progress.hp = 0;
       break;
     }
+    case "salvage_floating_debris": {
+      const { id, session, config, progress } = context.sceneObject;
+      const enemy = Math.random() < .5 ? floatingDebrisOffshoot(session.units.get(id)) : null;
+      if (!window.BattleBridge.removeSceneObject(id, enemy)) return false;
+      progress.hp = 0;
+      if (enemy) {
+        progress.spawned = {};
+        session.units.set(enemy.id, enemy);
+        showWorldDialogue(config.dialogueId, "transformed", context);
+      } else {
+        const resultText = grantSceneObjectLoot({ itemId: "dailyGoods", amount: 1 + Math.floor(Math.random() * 3) });
+        showWorldDialogue(config.dialogueId, "salvaged", { ...context, resultText });
+      }
+      break;
+    }
+    case "reach_into_rock_holes": {
+      const damage = 6 + Math.floor(Math.random() * 5);
+      const result = await resolveDialogueDamage(damage, "岩石孔洞");
+      if (!result) return false;
+      const loot = grantSceneObjectLoot({ itemId: "livingFluidClot", amount: 1 });
+      const resultText = `${loot}\n受到 ${damage} 点伤害。${result.resultText}`;
+      if (result.hp === 0) return leaveSceneFromDialogue(resultText);
+      showWorldDialogue(context.sceneObject.config.dialogueId, "caught", { ...context, resultText });
+      break;
+    }
     case "cross_lee_fissure": {
       const damage = 1 + Math.floor(Math.random() * 8);
-      const dismissible = worldModalDismissible;
-      worldModalDismissible = false;
-      elsWorld.modal.style.visibility = "hidden";
-      let result;
-      try {
-        result = await window.BattleBridge.resolveScenePlayerDamage(damage, "裂隙碎石");
-      } finally {
-        elsWorld.modal.style.visibility = "";
-        worldModalDismissible = dismissible;
-      }
+      const result = await resolveDialogueDamage(damage, "裂隙碎石");
       if (!result) return false;
-      const { hp, hpLost, blocked, toleranceSpent, painGained } = result;
-      world.hp = hp;
-      const details = [];
-      if (blocked) details.push(`格挡吸收了 ${blocked} 点伤害。`);
-      if (painGained) details.push(`消耗 ${toleranceSpent} 点耐受，累积 ${painGained} 点疼痛。`);
-      else if (toleranceSpent) details.push("耐受耗尽，结算累积疼痛。");
-      details.push(`实际扣除 ${hpLost} HP。`);
-      const resultText = details.join("");
+      const { hp, resultText } = result;
       if (hp === 0) return leaveSceneFromDialogue(`穿过狭缝时，伤害掷出 ${damage} 点。${resultText}`);
       showWorldDialogue(context.sceneObject.config.dialogueId, "crossed", { ...context, damage, resultText });
       break;

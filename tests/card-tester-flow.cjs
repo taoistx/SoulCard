@@ -48,6 +48,35 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     assert.equal(await shortRefill.isChecked(), false);
     const defaultDeck = await page.evaluate(() => expandDeckConfig(window.PLAYER_DECK_CONFIG, CARD_LIBRARY));
     assert.equal(await page.locator("#cardList button").count(), Object.keys(cards).length);
+    const hpSettings = page.locator("#startingConditions summary");
+    const maxHp = page.getByRole("spinbutton", { name: "玩家最大生命" });
+    const startingHp = page.getByRole("spinbutton", { name: "玩家起始生命" });
+    await hpSettings.click();
+    assert.equal(await maxHp.inputValue(), "66");
+    assert.equal(await startingHp.inputValue(), "66");
+    await maxHp.fill("120");
+    await maxHp.blur();
+    assert.equal(await startingHp.inputValue(), "120");
+    await choose("absorbWorm");
+    await preset.click();
+    assert.equal(await maxHp.inputValue(), "120");
+    assert.equal(await startingHp.inputValue(), "45");
+    await maxHp.fill("38");
+    await maxHp.blur();
+    await preset.click();
+    assert.equal(await startingHp.inputValue(), "38");
+    await choose("cut");
+    await preset.click();
+    await maxHp.fill("120");
+    await maxHp.blur();
+    await startingHp.fill("121");
+    assert.equal(await startingHp.evaluate((input) => input.validity.rangeOverflow), true);
+    await startingHp.fill("74");
+    await maxHp.fill("0");
+    await enter.click();
+    assert.equal(await page.locator("#battleHost iframe").count(), 0);
+    await maxHp.fill("120");
+    await hpSettings.click();
     await page.locator('[name="windup"]').fill("7");
     await choose("heavy");
     assert.deepEqual(await page.locator("#openingHand button").allTextContents(), [cards.cut.name + " ×"]);
@@ -61,6 +90,7 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await launch();
     let game = page.frames().find((child) => child.url().includes("card-test=1"));
     assert.equal(await refill.locator("small").innerText(), "6");
+    assert.equal(await frame.locator(".player-marker .unit-health").textContent(), "74/120 HP");
     assert.deepEqual(await game.evaluate(() => [state.hand.map(({ cardId }) => cardId), state.enemy.intents[0].countdown]), [manualHand, 7]);
     assert.deepEqual(await game.evaluate(() => state.deck.map(({ cardId }) => cardId).reverse()), defaultDeck);
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
@@ -78,11 +108,34 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
     await repeat.click();
     await waitReady();
     assert.equal(await refill.locator("small").innerText(), "1");
+    assert.equal(await frame.locator(".player-marker .unit-health").textContent(), "74/120 HP");
     await returnToSetup();
+    await hpSettings.click();
+    assert.equal(await maxHp.inputValue(), "120");
+    await maxHp.fill("66");
+    await hpSettings.click();
     await shortRefill.uncheck();
     await launch();
     assert.equal(await refill.locator("small").innerText(), "7");
     await returnToSetup();
+    await equipment("feet").selectOption("assassinBoots");
+    await launch();
+    game = page.frames().find((child) => child.url().includes("card-test=1"));
+    assert.equal(await refill.locator("small").innerText(), "1");
+    await refill.click();
+    await game.waitForFunction(() => !processingActions);
+    assert.deepEqual(await game.evaluate(() => [state.node, state.player.refillCooldown]), [1, 7]);
+    await returnToSetup();
+    await equipment("brain").selectOption("assassinNotes");
+    const breakRemaining = page.locator('[name="breakRemaining"]');
+    if (!await breakRemaining.isVisible()) await page.locator("#startingConditions summary").click();
+    await breakRemaining.fill("3");
+    await launch();
+    assert.equal(await refill.locator("small").innerText(), "0");
+    await returnToSetup();
+    await breakRemaining.fill("0");
+    await equipment("brain").selectOption("");
+    await equipment("feet").selectOption("");
     await equipment("rightHand").selectOption("");
     const fire = frame.locator('#battleSkills [data-skill="throwFire"]');
     const innate = frame.locator('#battleSkills [data-skill="innate"]');
@@ -384,6 +437,8 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
 
     await choose("sweep");
     await preset.click();
+    assert.equal(await page.locator('[name="enemy"] option:checked').textContent(), "掠食虫群");
+    assert.match(await page.locator('option[value="dung_swarm_encircle"]').textContent(), /协群掠击.*每刻 5 伤害/);
     await page.locator('[name="skill"]').selectOption("dung_swarm_surge");
     await page.locator('[name="windup"]').fill("1");
     await launch();
@@ -424,13 +479,14 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
         Math.random = () => .999;
         appendEnemyIntents(actor);
         picks.push(intentOf(actor, actor.intents[1]).groupAction);
+        picks.push(actor.intents.slice(1).map((entry) => entry.countdown));
       } finally {
         actor.intents = savedIntents;
         activeBattle.cardTest = savedCardTest;
         Math.random = savedRandom;
       }
       return picks;
-    }), ["bite", "surge", "encircle"]);
+    }), ["bite", "surge", "encircle", [8, 9, 10, 11, 12, 13]]);
     assert.deepEqual(await game.evaluate(() => {
       const actor = state.enemy;
       GroupCombat.advanceFrontline(actor.group);
@@ -438,24 +494,31 @@ const setupCardId = ["timeSlice", "delay"].find((id) => cards[id]?.cost === 0 &&
       const skills = getBattleIntents(actor);
       const encircleIndex = skills.findIndex((skill) => skill.groupAction === "encircle");
       const biteIndex = skills.findIndex((skill) => skill.groupAction === "bite");
-      actor.intents = [
-        { intentIndex: encircleIndex, countdown: 3, interruptDamage: 0 },
-        { intentIndex: biteIndex, countdown: 6, interruptDamage: 0 },
-      ];
-      const previews = [getIntentDamage(skills[encircleIndex], actor.intents[0], actor)];
+      actor.intents = [];
+      enqueueEnemyIntent(actor, encircleIndex, skills[encircleIndex].windup, skills[encircleIndex]);
+      const hits = actor.intents.slice();
+      enqueueEnemyIntent(actor, biteIndex, hits.at(-1).countdown + skills[biteIndex].windup, skills[biteIndex]);
+      renderAll();
+      const scheduled = () => hits.filter((entry) => actor.intents.includes(entry)).map((entry) => entry.countdown);
+      const previews = hits.map((entry) => describeIntent(actor, entry).damage);
+      const ticks = [scheduled()];
       for (let i = 0; i < 3; i++) {
         damageEnemy(GroupCombat.getAliveUnits(actor.group)[0].hp, true, { knowledgeApplied: true });
-        if (i < 2) previews.push(getIntentDamage(skills[encircleIndex], actor.intents[0], actor));
+        ticks.push(scheduled());
       }
       return {
-        previews,
+        previews, ticks, nextTick: actor.intents[0].countdown,
         front: GroupCombat.getBandCounts(actor.group)[0],
         next: intentOf(actor, actor.intents[0]).groupAction,
         encircleQueued: actor.intents.some((entry) => intentOf(actor, entry).groupAction === "encircle"),
-        interrupted: document.querySelector("#actionBanner").textContent.includes("包围被打断"),
+        interrupted: document.querySelector("#actionBanner").textContent.includes("协群掠击被打断"),
         shatteredDamage: [...document.querySelectorAll(".intent-shatter .intent-damage")].map((value) => value.textContent),
       };
-    }), { previews: [60, 50, 40], front: 3, next: "bite", encircleQueued: false, interrupted: true, shatteredDamage: ["40", "40"] });
+    }), {
+      previews: [5, 5, 5, 5, 5, 5],
+      ticks: [[6, 7, 8, 9, 10, 11], [6, 7, 8, 9, 10], [6, 7, 8, 9], []],
+      front: 3, next: "bite", nextTick: 14, encircleQueued: false, interrupted: true, shatteredDamage: ["5", "5"],
+    });
     await page.getByRole("button", { name: "返回配置", exact: true }).click();
     assert.equal(await page.locator('[name="windup"]').inputValue(), "1");
 

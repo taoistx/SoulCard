@@ -10,20 +10,20 @@
     {
       "id": "blackwater_offshoot_feed",
       "name": "摄食",
-      "description": "15 刻内，将玩家清除的疼痛转化为等量耗亡。超过耗亡上限时，衍体失衡。",
+      "description": "15 刻内，将玩家清除的疼痛转化为等量耗亡，最多累积至当前上限。摄食期间不会再次发动。",
       "effect": "feedOnPain",
       "windup": 2,
-      "interruptThreshold": 8,
+      "interruptThreshold": 20,
       "damage": 0
     },
     {
       "id": "blackwater_offshoot_double_claw",
       "name": "双重爪击",
-      "description": "在相邻两刻各造成 8 点伤害。两击共用打断进度，打断时取消尚未出手的两击。",
+      "description": "在相邻两刻各造成 10 点伤害。摄食期间，每击额外造成等同于当前耗亡层数的伤害。两击共用韧性，打断时取消剩余攻击。",
       "effect": "doubleClaw",
       "windup": 6,
-      "interruptThreshold": 30,
-      "damage": 8
+      "interruptThreshold": 40,
+      "damage": 10
     },
     {
       "id": "blackwater_offshoot_regurgitate",

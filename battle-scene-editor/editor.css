@@ -43,6 +43,11 @@ aside { min-height: 0; overflow-y: auto; padding: 16px; background: var(--panel)
 aside:first-child { border-right: 1px solid var(--line); }
 #inspector { border-left: 1px solid var(--line); }
 .section-title { display: flex; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+#sceneCount { color: var(--muted); font-size: 12px; font-weight: 500; }
+.scene-picker { display: grid; gap: 7px; margin-bottom: 18px; }
+.scene-picker :is(input, select) { min-width: 0; width: 100%; }
+#scenes { text-overflow: ellipsis; }
+#scenes:enabled { cursor: pointer; border-color: #b8aaf0; color: #5537d7; background: var(--selected); }
 .choice-list { display: grid; gap: 7px; margin: 9px 0 18px; }
 .choice-list button { text-align: start; overflow-wrap: anywhere; box-shadow: none; }
 button, input, select { padding: 6px 9px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
@@ -74,4 +79,4 @@ input:hover, select:hover { border-color: #b8aaf0; }
 .properties :is(input, select) { min-width: 0; width: 100%; }
 .properties input[readonly] { background: var(--bg); }
 .properties small { color: var(--muted); }
-.unit-coords { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.unit-actions, .unit-coords { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }

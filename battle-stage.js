@@ -8,19 +8,24 @@ const UNIT_ART = new Map([
   ["lucyFungus", "thick-fungus"],
   ["lucyFootprints", "lucy-footprints"],
   ["dungling", "dungling"],
-  ["dung_swarm", "dungling"],
-  ["dung_swarm_8", "dungling"],
-  ["dung_swarm_10", "dungling"],
+  ["dung_swarm", "predatory-insect"],
+  ["dung_swarm_8", "predatory-insect"],
+  ["dung_swarm_10", "predatory-insect"],
   ["leeFissure", "lee-fissure"],
   ["thickFungus", "thick-fungus"],
   ["whiteFungus", "white-fungus"],
   ["strandedCorpse", "stranded-corpse"],
   ["floatingSatchel", "floating-satchel"],
+  ["floatingDebris", "floating-debris"],
+  ["rockHoles", "rock-holes"],
+  ["blackwater_offshoot", "blackwater-offshoot"],
+  ["blade_thug", "blade-thug"],
+  ["axe_thug", "axe-thug"],
   ["woodBurl", "wood-burl"],
   ["rottingLeaves", "rotting-leaves"],
   ["freshFlesh", "fresh-flesh"],
 ]);
-const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73], ["woodBurl", 1.02], ["rottingLeaves", .74], ["lucyFootprints", .86]]);
+const UNIT_HEIGHT = new Map([["whiteFungus", 1.05], ["leeFissure", 3.05], ["strandedCorpse", .92], ["floatingSatchel", .73], ["floatingDebris", .65], ["rockHoles", .95], ["woodBurl", 1.02], ["rottingLeaves", .74], ["lucyFootprints", .86]]);
 const SINGLE_ENEMY_HEIGHT = 2.85;
 const PLACEHOLDER_ART = "pending";
 
@@ -117,6 +122,7 @@ export async function createBattleStage(container, config, group, participants =
   const anchor = options.position && { ...options.position };
   const artNames = new Set([config, ...participants].filter(Boolean).map((unit) => UNIT_ART.get(unit.combatantId || unit.id)).filter(Boolean));
   if (participants.some((unit) => unit.combatantId === "lucyFungus" && !unit.sceneUnit?.mature)) artNames.add(UNIT_ART.get("lucy"));
+  if (participants.some((unit) => unit.combatantId === "floatingDebris")) artNames.add(UNIT_ART.get("blackwater_offshoot"));
   artNames.add(PLACEHOLDER_ART);
   // 投放诱饵时需要立即显示，随场景一起加载。
   artNames.add(UNIT_ART.get("freshFlesh"));
@@ -171,7 +177,7 @@ export async function createBattleStage(container, config, group, participants =
   }
   for (const unit of initialUnits) {
     const { x, z } = primaryPosition(unit);
-    const height = group ? 1.74 : SINGLE_ENEMY_HEIGHT;
+    const height = group ? 1.48 : SINGLE_ENEMY_HEIGHT;
     const width = height * texture.image.width / texture.image.height;
     const visual = makeUnitSprite(texture);
     visual.scale.set(width, height, 1);
@@ -179,7 +185,7 @@ export async function createBattleStage(container, config, group, participants =
     visual.lookAt(camera.position);
     visual.userData.unitId = unit.id;
     scene.add(visual);
-    const shadow = makeShadow(scene, x, z, group ? .62 : .98);
+    const shadow = makeShadow(scene, x, z, group ? .53 : .98);
     figures.set(unit.id, {
       mesh: visual, shadow, height, homeX: x, homeZ: z,
       targetX: x, targetZ: z, pinLean: 0, dead: false, deathProgress: 0,
@@ -693,21 +699,24 @@ export async function createBattleStage(container, config, group, participants =
       .sort((a, b) => (a.band ?? 0) - (b.band ?? 0) || a.rank - b.rank);
   }
 
-  function actors(action) {
+  function actors(action, hitNumber = 1) {
     if (!group) return living().slice(0, 1);
-    if (action === "bite" || action === "encircle") return living().filter((unit) => unit.band === 0);
+    if (action === "bite" || action === "encircle") {
+      const front = living().filter((unit) => unit.band === 0);
+      return action === "encircle" ? front.slice(hitNumber - 1, hitNumber) : front;
+    }
     return living();
   }
 
-  function telegraph(action) {
-    for (const unit of actors(action)) {
+  function telegraph(action, hitNumber) {
+    for (const unit of actors(action, hitNumber)) {
       const visual = figures.get(unit.id);
       visual.targetZ = visual.homeZ + .52;
     }
   }
 
-  function strike(action) {
-    for (const unit of actors(action)) {
+  function strike(action, hitNumber) {
+    for (const unit of actors(action, hitNumber)) {
       const visual = figures.get(unit.id);
       visual.targetZ += .28;
     }

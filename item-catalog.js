@@ -3,31 +3,28 @@
 const ACCESSORY_SLOTS = { brain: "脑", eye: "眼", heart: "心" };
 
 const ITEM_LIBRARY = {
-  freshFlesh: { name: "新鲜血肉", description: "食用恢复 5 点生命，也可投放到地面引诱腐殖者，或与艾迪交易。", heal: 5, battle: { icon: "🥩", target: "flesh" }, usable: true, stackable: true },
-  alkaliSalt: { name: "碱盐", description: "使目标软化 10 刻。伤害无视韧性，直接累积打断值。", stackable: true, battle: { icon: "🧂", target: "enemy", statusId: "softening" } },
+  dailyGoods: { name: "日常物品", description: "绳子、小瓶子、布袋等。来自你熟悉的世界的日常物资，可用于交换。", tradeValue: 1, stackable: true },
+  freshFlesh: { name: "新鲜血肉", description: "食用恢复 5 点生命，也可投放到地面引诱腐殖者，或与艾迪交易。", tradeValue: 5, heal: 5, battle: { icon: "🥩", target: "flesh" }, usable: true, stackable: true },
+  alkaliSalt: { name: "碱盐", description: "使目标软化 10 刻。伤害无视目标的平衡点，直接削减其当前行动的韧性。", stackable: true, battle: { icon: "🧂", target: "enemy", statusId: "softening" } },
   rotBalm: { name: "腐蜜膏", description: "散发油脂香气的黑色膏体。清除自身全部疼痛。", stackable: true, battle: { icon: "🍯", target: "self" } },
-  venomClaw: { name: "毒鳌", description: "使目标腐蚀 10 刻。期间每次拼刀降低目标 1 点韧性。目标陷入失衡时，失去 10% 当前生命。", stackable: true, battle: { icon: "🦂", target: "enemy", statusId: "corrosion" } },
+  venomClaw: { name: "毒鳌", description: "使目标腐蚀 10 刻。期间每次拼刀，目标平衡点-1。目标陷入失衡时，失去 10% 当前生命。", stackable: true, battle: { icon: "🦂", target: "enemy", statusId: "corrosion" } },
   divineMolt: { name: "神蜕", description: "目标下一次失衡延长 3 刻，生效后消失。", stackable: true, battle: { icon: "🪶", target: "enemy" } },
   clarityDew: { name: "回神露", description: "选择一张有透支的卡牌，清除最多 2 层透支。仅对选中的副本生效。", stackable: true, fatigueRelief: 2, battle: { icon: "💧", target: "card" } },
-  livingAmber: { name: "生灵琥珀", description: "蕴含着生命能量。长休至次日时自动消耗全部，每份使生命上限提高 1 点。增益在当前存档内跨天累积，新存档从零开始。", stackable: true },
+  livingFluidClot: { name: "生液凝体", description: "从岩石孔洞里捉出的黑色液体，凝成一团后便不再蠕动。长休至次日时自动消耗全部，每份使生命上限提高 1 点。本局内跨天累积，重开后清零。", stackable: true },
   marrowCore: { name: "髓核", description: "蕴含着神秘气息。长休至次日时自动消耗全部，每份使蓝量上限提高 1 点。增益在当前存档内跨天累积，新存档从零开始。", stackable: true },
   lingeringFortune: { name: "余幸", description: "用于升级卡牌的材料。卡牌升级尚未开放。", stackable: true },
   marrowFluid: { name: "髓液", description: "恢复蓝量。蓝量系统尚未开放，暂不可使用。", stackable: true },
   worm: { name: "蠕虫", description: "使目标获得 1 层蠕虫寄生，从下一刻开始结算。", stackable: true, battle: { icon: "🪱", target: "enemy" } },
   erosionDust: { name: "风蚀粉", description: "使附着物表面变得脆弱。目标脆弱 10 刻，期间每次获得伤口时额外获得 1 层。", stackable: true, battle: { icon: "🌪️", target: "enemy", statusId: "fragile" } },
-  rottenFlesh: { name: "腐败血肉", description: "已经腐败或菌化的尸体部分，不能安全食用。不能交易给艾迪，也不能作为新鲜血肉诱饵。", stackable: true },
-  oldKey: { name: "老旧钥匙", description: "粪锈遮住了齿纹，也许能打开山道的锁。", keyItem: true },
-  mistWrapMaterial: { name: "韧膜", description: "用于包扎、试制防护或保护作业位，每次消耗一份。", stackable: true },
-  eddieMistWrap: { name: "粗糙鸟嘴防护", description: "整套防护，装备在头槽后抵消普通孢雾侵蚀；不抵消擦伤、扬尘与战损。", slot: "head", modifiers: {} },
+  rottenFlesh: { name: "腐败血肉", description: "已经腐败或菌化的尸体部分，不能安全食用。不能交易给艾迪，也不能作为新鲜血肉诱饵。", tradeValue: 0, stackable: true },
+  eddieMistWrap: { name: "粗糙鸟嘴防护", description: "整套防护，装备在头槽后抵消普通孢雾侵蚀；不抵消擦伤、扬尘与战损。", tradeValue: 3, slot: "head", modifiers: {} },
   oldMistWrap: { name: "旧鸟嘴防护", description: "玄一螂的整套罩具，实际装备在头槽后才抵消普通孢雾侵蚀。", slot: "head", modifiers: {} },
-  maintenanceHook: { name: "检修钩", description: "从下方磨亮的钩，证明你已经实际放架并摸到下行路。", keyItem: true },
-  ritualScrap: { name: "秘仪残页", description: "记载卡牌「割裂时序」。心脏仍在时无法使用。", keyItem: true },
   rustySword: { name: "锈剑", description: "单手武器：暴力卡伤害 +1，可选择左手或右手。", slot: "hand", modifiers: { attackBonus: 1 } },
   longSword: { name: "长剑", description: "单手武器。暴力卡伤害 +2。", slot: "hand", modifiers: { attackBonus: 2 } },
-  knobMace: { name: "瘤头锤", description: "单手武器。累积打断值时忽略目标韧性。", slot: "hand", modifiers: { ignoreInterruptPoise: true } },
+  knobMace: { name: "瘤头锤", description: "单手武器。削减韧性时忽略目标的平衡点。", slot: "hand", modifiers: { ignoreInterruptPoise: true } },
   dagger: { name: "剔骨匕首", description: "单手武器。实际耗时 1 刻的暴力卡伤害 +2。", slot: "hand", modifiers: { fastDamage: 2 } },
   fishHook: { name: "鱼钩", description: "单手武器。实际耗时 1 刻的暴力卡造成伤害时附带 1 层伤口。", slot: "hand", modifiers: { fastWounds: 1 } },
-  rapier: { name: "刺剑", description: "单手武器。拼刀造成全额攻击伤害，胜出时无法削韧。", slot: "hand", modifiers: { fullClashDamage: true } },
+  rapier: { name: "刺剑", description: "单手武器。拼刀造成全额攻击伤害，胜出时无法削减目标的平衡点。", slot: "hand", modifiers: { fullClashDamage: true } },
   twoHandedSword: { name: "双手剑", description: "双手武器。暴力卡伤害 +3，拼刀胜出造成的差额伤害翻倍。", slot: "bothHands", modifiers: { attackBonus: 3, doubleClashRemainder: true } },
   warHammer: { name: "战锤", description: "双手武器。笨重 1（卡牌耗时 +1）。暴力卡伤害 +5，所有拼刀视为成功。", slot: "bothHands", modifiers: { cumbersome: 1, attackBonus: 5, alwaysWinClash: true } },
   executionerAxe: { name: "处刑者之斧", description: "双手武器。暴力卡伤害 +2，对失衡目标的暴力卡伤害翻倍。", slot: "bothHands", modifiers: { attackBonus: 2, doubleBrokenDamage: true } },
@@ -57,11 +54,19 @@ const ITEM_LIBRARY = {
   swordmasterGuard: { name: "剑圣刀镡", description: "暴力卡收势 -1 刻，最低为 0。", slot: "accessory", modifiers: { recoveryReduction: 1 } },
   assassinNotes: { name: "刺客笔记", description: "敌人失衡时，补卡 CD 可衰减至 0。", slot: "accessory", modifiers: { zeroRefillOnBreak: true } },
   agileBoots: { name: "敏捷之靴", description: "补卡 CD -1。", slot: "feet", modifiers: { refillCooldown: -1 } },
+  assassinBoots: { name: "刺客之靴", description: "开战时，补牌 CD 降至当前最小值。", slot: "feet", modifiers: { openAtMinimumRefill: true } },
+  healingBoots: { name: "精力之靴", description: "开战时，牌组中每张卡牌的透支减少 1 层，最低为 0。", slot: "feet", modifiers: { openingFatigueRelief: 1 } },
   executionBoots: { name: "处刑之靴", description: "补卡 CD 可衰减至 0。", slot: "feet", modifiers: { zeroRefill: true } },
   balanceBoots: { name: "平衡之靴", description: "免疫压制。", slot: "feet", modifiers: { suppressionImmunity: true } },
   stableBoots: { name: "稳定之靴", description: "抵消装备的笨重与迟缓。", slot: "feet", modifiers: { steady: true } },
   ladyHat: { name: "克里斯的礼帽", description: "头部：一件仍坚持体面的维多利亚礼帽。", slot: "head", modifiers: {} },
 };
+
+function getItemTradeValue(itemId) {
+  const item = ITEM_LIBRARY[itemId];
+  if (!item || item.keyItem) return 0;
+  return item.tradeValue ?? (item.slot ? 5 : item.stackable ? 1 : 0);
+}
 
 function getEquipmentCombatModifiers(equipment = {}) {
   const modifiers = {};

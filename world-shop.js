@@ -5,14 +5,14 @@ const WORLD_SHOPS = {
   eddie: {
     name: "艾迪的货摊", nodeId: "eddie", npcId: "eddie",
     offers: [
-      { id: "daily_equipment", category: "当日装备", dailyStock: true, cost: "freshFlesh", amount: 1, flag: "eddieTradeDone" },
-      { id: "mist_wrap", category: "防护制作", itemId: "eddieMistWrap", cost: "mistWrapMaterial", amount: 1, flag: "eddieWrapMade" },
-      { id: "work_cover", category: "营地服务", name: "作业位罩膜", description: "给打捞位留一片罩膜，改善艾迪的本地作业条件。此项服务不会产生背包物品。", cost: "mistWrapMaterial", amount: 1, flag: "eddieWorkProtected" },
+      { id: "daily_equipment", category: "当日装备", dailyStock: true, flag: "eddieTradeDone" },
+      { id: "mist_wrap", category: "防护制作", itemId: "eddieMistWrap", flag: "eddieWrapMade" },
+      { id: "work_cover", category: "营地服务", name: "作业位罩膜", description: "给艾迪的打捞位加装罩膜。立即生效，不放入背包。", value: 3, flag: "eddieWorkProtected" },
     ],
   },
 };
 let activeWorldShop = null;
-let selectedShopOffer = null;
+let shopSelection = { give: {}, take: {} };
 
 function isWorldShopOpen() { return activeWorldShop !== null; }
 
@@ -22,35 +22,79 @@ function canAccessWorldShop(shopId) {
     && !getFlag("becameDung") && !getFlag(`${shop.npcId}Killed`) && world.currentNodeId === shop.nodeId);
 }
 
-function getShopOffer(shopId, offerId) {
-  const offer = WORLD_SHOPS[shopId]?.offers.find((entry) => entry.id === offerId);
-  if (!offer) return null;
-  const itemId = offer.dailyStock ? getDailyStock() : offer.itemId;
-  const item = ITEM_LIBRARY[itemId];
-  const completed = Boolean(getFlag(offer.flag));
-  const owned = world.inventory[offer.cost] || 0;
-  const reason = !canAccessWorldShop(shopId) ? "当前无法交易" : completed ? "本局已兑换"
-    : owned < offer.amount ? `${ITEM_LIBRARY[offer.cost].name}不足` : "";
-  return { ...offer, itemId, name: item?.name || offer.name, description: item?.description || offer.description,
-    owned, completed, reason };
+function shopItem(itemId, amount) {
+  const { name, description } = ITEM_LIBRARY[itemId];
+  return { id: itemId, itemId, name, description, value: getItemTradeValue(itemId), amount };
 }
 
-function exchangeShopOffer(shopId, offerId) {
-  // 点击结算时重新读取真实库存和限兑状态，旧按钮不能重复扣款或发货。
-  const offer = getShopOffer(shopId, offerId);
-  if (!offer || activeWorldShop !== shopId || offer.reason) return { ok: false, message: offer?.reason || "商品不存在" };
-  if (!removeItem(offer.cost, offer.amount)) return { ok: false, message: "材料不足，未进行兑换。" };
-  if (offer.itemId) addItem(offer.itemId);
-  setFlag(offer.flag, true);
-  if (["eddieWrapMade", "eddieWorkProtected"].includes(offer.flag)) {
-    setFlag("materialUse", getFlag("eddieWrapMade") && getFlag("eddieWorkProtected") ? "both" : getFlag("eddieWrapMade") ? "wrap" : "work");
+function shopInventory() {
+  const give = [], take = [];
+  for (const [id, count] of Object.entries(world.inventory)) {
+    if (!getItemTradeValue(id)) continue;
+    const equipped = Object.values(world.equipment).filter(item => item === id).length;
+    const reserved = ITEM_LIBRARY[id].slot === "bothHands" ? Math.min(1, equipped) : equipped;
+    if (count > reserved) give.push(shopItem(id, count - reserved));
   }
-  return { ok: true, message: `已交付 ${ITEM_LIBRARY[offer.cost].name} ×${offer.amount}；${offer.itemId ? `${offer.name}已放入背包。` : "作业位已加装罩膜。"}` };
+  for (const offer of WORLD_SHOPS[activeWorldShop].offers) {
+    const itemId = offer.dailyStock ? getDailyStock() : offer.itemId;
+    const amount = getFlag(offer.flag) ? 0 : 1;
+    take.push({ ...(itemId ? shopItem(itemId, amount) : { amount }), ...offer });
+  }
+  for (const [id, count] of Object.entries(world.eddieStock)) {
+    if (count > 0) take.push(shopItem(id, count));
+  }
+  return { give, take };
+}
+
+// 只按当前可交易的副本和商店库存核价，双方全部核对完再交割。
+function quoteShopTrade(inventory, selection) {
+  const quote = { give: [], take: [], giveValue: 0, takeValue: 0, reason: "" };
+  for (const side of ["give", "take"]) {
+    for (const [id, count] of Object.entries(selection[side])) {
+      const entry = inventory[side].find(row => row.id === id);
+      if (!entry || !Number.isSafeInteger(count) || count < 1 || count > entry.amount) {
+        quote.reason = "库存不足或已变化，请重新选择。";
+        continue;
+      }
+      quote[side].push({ ...entry, count });
+      quote[side + "Value"] += count * entry.value;
+    }
+  }
+  quote.difference = quote.giveValue - quote.takeValue;
+  if (!quote.reason) {
+    if (!quote.take.length) quote.reason = "请选择想换得的物品或服务";
+    else if (quote.take.some(entry => selection.give[entry.itemId])) quote.reason = "同一物品不能同时交出和换得";
+    else if (quote.difference < 0) quote.reason = `还差 ${-quote.difference} 份日常物品`;
+  }
+  return quote;
+}
+
+function exchangeShopTrade() {
+  if (!canAccessWorldShop(activeWorldShop)) return "当前无法交易。";
+  const quote = quoteShopTrade(shopInventory(), shopSelection);
+  if (quote.reason) return quote.reason;
+  for (const { itemId, count } of quote.give) {
+    removeItem(itemId, count);
+    world.eddieStock[itemId] = (world.eddieStock[itemId] || 0) + count;
+  }
+  for (const { flag, itemId, count } of quote.take) {
+    if (flag) setFlag(flag, true);
+    else world.eddieStock[itemId] -= count;
+    if (itemId) addItem(itemId, count);
+  }
+  if (quote.take.some(entry => ["eddieWrapMade", "eddieWorkProtected"].includes(entry.flag))) {
+    const wrap = getFlag("eddieWrapMade"), work = getFlag("eddieWorkProtected");
+    setFlag("materialUse", wrap && work ? "both" : wrap ? "wrap" : "work");
+  }
+  shopSelection = { give: {}, take: {} };
+  const summary = rows => rows.map(row => row.name + " ×" + row.count).join("、");
+  return `已交出 ${summary(quote.give)}。换得 ${summary(quote.take)}。` +
+    (quote.difference ? `多付 ${quote.difference} 份日常物品的价值，未找零。` : "");
 }
 
 function resetWorldShop() {
   activeWorldShop = null;
-  selectedShopOffer = null;
+  shopSelection = { give: {}, take: {} };
   document.querySelector("#shopPanel").classList.add("hidden");
 }
 
@@ -67,7 +111,7 @@ function openWorldShop(shopId) {
   elsWorld.modal.classList.add("hidden");
   elsWorld.characterPanel.classList.add("hidden");
   activeWorldShop = shopId;
-  selectedShopOffer = WORLD_SHOPS[shopId].offers[0].id;
+  shopSelection = { give: {}, take: {} };
   interactionLocked = true;
   document.querySelector("#shopFeedback").textContent = "";
   document.querySelector("#shopPanel").classList.remove("hidden");
@@ -83,54 +127,75 @@ function renderWorldShop() {
   const panel = document.querySelector("#shopPanel");
   panel.querySelector("#shopTitle").textContent = shop.name;
   panel.querySelector("#shopDay").textContent = `岸台营地 · 第 ${world.day} 天`;
-  const balances = panel.querySelector("#shopBalances");
-  balances.replaceChildren();
-  for (const itemId of [...new Set(shop.offers.map((offer) => offer.cost))]) {
-    const balance = document.createElement("span");
-    balance.textContent = `${ITEM_LIBRARY[itemId].name} ×${world.inventory[itemId] || 0}`;
-    balances.append(balance);
-  }
-  const list = panel.querySelector("#shopOffers");
-  list.replaceChildren();
-  for (const entry of shop.offers) {
-    const offer = getShopOffer(activeWorldShop, entry.id);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "shop-offer";
-    button.dataset.shopOffer = entry.id;
-    button.setAttribute("aria-pressed", String(selectedShopOffer === entry.id));
-    for (const [tag, value] of [["small", offer.category], ["strong", offer.name],
-      ["span", `${ITEM_LIBRARY[offer.cost].name} ×${offer.amount}`], ["small", offer.completed ? "已兑换 · 剩余 0" : "本局限兑 1 次 · 剩余 1"]]) {
-      const label = document.createElement(tag);
-      label.textContent = value;
-      button.append(label);
+  const inventory = shopInventory();
+  const controls = [];
+  function updateTotals() {
+    const quote = quoteShopTrade(inventory, shopSelection);
+    panel.querySelector("#shopGiveValue").textContent = `总值 ${quote.giveValue}`;
+    panel.querySelector("#shopTakeValue").textContent = `总值 ${quote.takeValue}`;
+    const difference = panel.querySelector("#shopDifference");
+    difference.textContent = quote.reason || (quote.difference
+      ? `多付部分等值 ${quote.difference} 份日常物品，不找零` : "双方等值");
+    difference.classList.toggle("overpay", !quote.reason && quote.difference > 0);
+    const buy = panel.querySelector("#shopExchangeButton");
+    buy.disabled = Boolean(quote.reason);
+    buy.textContent = !quote.reason && quote.difference ? "确认多付并交易" : "确认交易";
+    panel.querySelector("#shopClearButton").disabled = !Object.keys(shopSelection.give).length && !Object.keys(shopSelection.take).length;
+    for (const { side, entry, row, minus, plus, quantity } of controls) {
+      const count = shopSelection[side][entry.id] || 0;
+      row.classList.toggle("selected", count > 0);
+      quantity.textContent = count;
+      minus.disabled = !count;
+      const opposite = side === "give" ? quote.take : quote.give;
+      plus.disabled = count >= entry.amount || opposite.some(other => other.itemId === entry.itemId);
     }
-    button.addEventListener("click", () => {
-      selectedShopOffer = entry.id;
-      renderWorldShop();
-      list.querySelector(`[data-shop-offer="${entry.id}"]`).focus();
-    });
-    list.append(button);
   }
-  const selected = getShopOffer(activeWorldShop, selectedShopOffer);
-  panel.querySelector("#shopOfferCategory").textContent = selected.category;
-  panel.querySelector("#shopOfferName").textContent = selected.name;
-  panel.querySelector("#shopOfferDescription").textContent = selected.description;
-  panel.querySelector("#shopOfferDelivery").textContent = selected.itemId
-    ? `兑换后放入背包 · 当前持有 ${world.inventory[selected.itemId] || 0} 件 · 装备需在背包操作`
-    : "兑换后立即改善作业位";
-  panel.querySelector("#shopOfferPrice").textContent = `${ITEM_LIBRARY[selected.cost].name} ×${selected.amount}`;
-  panel.querySelector("#shopOfferBalance").textContent = `持有 ${selected.owned} · ${selected.completed ? "本局已兑换，长休不重置" : "本局剩余 1 次"}`;
-  const buy = panel.querySelector("#shopExchangeButton");
-  buy.disabled = Boolean(selected.reason);
-  buy.textContent = selected.reason || "确认兑换";
+  for (const side of ["give", "take"]) {
+    const list = panel.querySelector(side === "give" ? "#shopInventory" : "#shopOffers");
+    list.replaceChildren();
+    if (!inventory[side].length) list.textContent = "背包里没有可交换的物品。";
+    for (const entry of inventory[side]) {
+      const row = document.createElement("div");
+      row.className = "shop-row";
+      row.dataset.shopItem = entry.id;
+      row.innerHTML = `<div><strong></strong><small></small></div>
+        <div class="shop-quantity"><button type="button" data-step="-1">−</button><span></span><button type="button" data-step="1">＋</button></div>
+        <p></p>`;
+      row.querySelector("strong").textContent = entry.name;
+      const stock = entry.flag ? (entry.amount ? entry.category + " · 限兑 1 次" : "本局已兑换") : `可选 ${entry.amount} 件`;
+      row.querySelector("small").textContent = `单价 ${entry.value} · ${stock}`;
+      row.querySelector("p").textContent = entry.description;
+      const [minus, plus] = row.querySelectorAll("button");
+      for (const button of [minus, plus]) {
+        button.setAttribute("aria-label", `${button === minus ? "减少" : "增加"}${side === "give" ? "交出" : "换得"}${entry.name}`);
+        button.addEventListener("click", () => {
+          const items = shopSelection[side];
+          const next = (items[entry.id] || 0) + Number(button.dataset.step);
+          if (next) items[entry.id] = next;
+          else delete items[entry.id];
+          panel.querySelector("#shopFeedback").textContent = "";
+          updateTotals();
+          if (button.disabled) (button === minus ? plus : minus).focus({ preventScroll: true });
+        });
+      }
+      controls.push({ side, entry, row, minus, plus, quantity: row.querySelector("span") });
+      list.append(row);
+    }
+  }
+  updateTotals();
 }
 
-document.querySelector("#shopExchangeButton").addEventListener("click", () => {
-  const result = exchangeShopOffer(activeWorldShop, selectedShopOffer);
+document.querySelector("#shopClearButton").addEventListener("click", () => {
+  shopSelection = { give: {}, take: {} };
+  document.querySelector("#shopFeedback").textContent = "";
   renderWorldShop();
-  document.querySelector("#shopFeedback").textContent = result.message;
-  if (result.ok) document.querySelector(`[data-shop-offer="${selectedShopOffer}"]`).focus();
+  document.querySelector("#closeShopButton").focus();
+});
+document.querySelector("#shopExchangeButton").addEventListener("click", () => {
+  const message = exchangeShopTrade();
+  renderWorldShop();
+  document.querySelector("#shopFeedback").textContent = message;
+  document.querySelector("#closeShopButton").focus();
 });
 document.querySelector("#closeShopButton").addEventListener("click", closeWorldShop);
 document.querySelector("#shopPanel").addEventListener("keydown", (event) => {

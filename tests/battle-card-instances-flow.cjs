@@ -237,6 +237,18 @@ const base = process.env.DUNGEON_URL || "http://127.0.0.1:8765";
     await finish("Win");
     assert.equal(await page.evaluate(() => world.deck.some((card) => card.temporary || card.cardId === "sweep")), false);
     assert.deepEqual(await page.evaluate(() => world.deck.slice(0, 2).map((card) => card.fatigue)), [0, 3]);
+    await page.evaluate(() => {
+      addItem("healingBoots");
+      equipItem("healingBoots", "feet");
+      world.deck[0].fatigue = 1;
+    });
+    await start("dungling");
+    // 两张攻击牌和此前未成功结算的快速换架都带有透支。
+    assert.match(await page.locator("#combatLog").textContent(), /精力之靴使 3 张卡牌各减少 1 层透支/);
+    assert.deepEqual(await page.evaluate(() => activeBattle.cardInstances.slice(0, 2).map(card => card.fatigue)), [0, 2]);
+    await finish("Win");
+    assert.deepEqual(await page.evaluate(() => world.deck.slice(0, 2).map(card => card.fatigue)), [0, 2]);
+    await page.evaluate(() => unequipSlot("feet"));
     await page.evaluate(() => closeWorldModal());
     await page.click("#longRestButton");
     await page.getByRole("button", { name: /长休到次日/ }).click();

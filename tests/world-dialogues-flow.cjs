@@ -13,6 +13,7 @@ const { join } = require("node:path");
     await page.waitForSelector("#textWorkspace:not([hidden])");
     await page.selectOption("#dialogueKind", "world");
     const choices = await page.locator("#npcSelect option").evaluateAll((nodes) => nodes.map((node) => node.value));
+    assert.ok(!choices.includes("world:salvageCamp"));
     const ownFiles = new Set(readdirSync(worldDirectory));
     for (const directory of ["archive", "runtime"]) {
       for (const file of readdirSync(join(worldDirectory, directory)).filter((name) => name.endsWith(".json"))) {
@@ -45,6 +46,7 @@ const { join } = require("node:path");
       await page.waitForSelector("#mapScreen:not(.hidden)");
     };
     await fresh();
+    assert.equal(await page.evaluate(() => window.WorldDialogueData.get("salvageCamp")), null);
     await page.keyboard.press("e");
     await page.waitForSelector("#worldModal:not(.hidden)");
     assert.ok((await page.locator("#worldModalBody").innerText()).trim());

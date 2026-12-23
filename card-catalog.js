@@ -26,7 +26,7 @@ const CARD_LIBRARY = {
   recoverStance: { id: "recoverStance", name: "收势", type: "technique", school: CARD_SCHOOL.TECHNIQUE, typeLabel: "伎俩 · 即时", cost: 1, icon: "⌒", text: "如果上一张打出的牌是暴力牌，抽 <strong>1</strong> 张牌。", drawIfPreviousAttack: 1, immediate: true, label: "回锋" },
   preRead: { id: "preRead", name: "预读", type: "technique", school: CARD_SCHOOL.TECHNIQUE, typeLabel: "伎俩 · 即时", cost: 1, icon: "☉", text: "查看牌堆顶 <strong>3</strong> 张，选择 <strong>1</strong> 张加入手牌，其余放回。", scry: 3, immediate: true, label: "观测" },
   chase: { id: "chase", name: "追击", type: "attack", school: CARD_SCHOOL.VIOLENCE, cost: 1, icon: "⌁", text: "造成 <strong>10</strong> 点伤害。若拼刀胜出，该卡自动抽回手牌。", damage: 10, returnOnClashWin: true, label: "追击" },
-  sweep: { id: "sweep", name: "横扫", type: "attack", school: CARD_SCHOOL.VIOLENCE, cost: 1, icon: "≋", text: "最近的 <strong>3</strong> 只粪怪各受 <strong>3</strong> 点伤害；不溢出。", spreadDamage: 3, spreadTargets: 3, label: "群攻" },
+  sweep: { id: "sweep", name: "横扫", type: "attack", school: CARD_SCHOOL.VIOLENCE, cost: 1, icon: "≋", text: "最近的 <strong>3</strong> 只掠食虫各受 <strong>3</strong> 点伤害；不溢出。", spreadDamage: 3, spreadTargets: 3, label: "群攻" },
   
   cut: { id: "cut", name: "切割", type: "attack", school: CARD_SCHOOL.VIOLENCE, cost: 1, icon: "╱", text: "造成 2 点伤害，施加 2 层伤口。", damage: 2, wounds: 2, label: "迅捷" },
   ambush: { id: "ambush", name: "偷袭", type: "attack", school: CARD_SCHOOL.VIOLENCE, cost: 2, icon: "╱", text: "造成 12 点伤害。目标失衡或非敌对时，额外造成 10 点伤害。", damage: 12, ambushBonus: 10, label: "偷袭" },
@@ -48,7 +48,7 @@ const CARD_LIBRARY = {
 
   makeFire: { id: "makeFire", name: "取火", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 2, icon: "✦", text: "对敌人造成 10 点火伤，附加 1 层点燃。", damage: 10, damageElement: "fire", ignition: 1, target: "opponent", label: "点火" },
   regulateBreath: { id: "regulateBreath", name: "调整呼吸", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "↺", text: "抽 1 张牌，并清除所有耐受和疼痛。", effect: "regulateBreath", draw: 1, label: "调息" },
-  disrupt: { id: "disrupt", name: "干扰", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "✣", text: "目标当前技能已累积的打断值增加 50%。", target: "opponent", requiresIntent: true, effect: "disrupt", beforeEnemyActions: true, label: "干扰" },
+  disrupt: { id: "disrupt", name: "干扰", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "✣", text: "削减目标当前行动剩余韧性的 50%，削减量四舍五入。韧性不超过 1 点时无效。", target: "opponent", requiresIntent: true, effect: "disrupt", beforeEnemyActions: true, label: "干扰" },
   seizeMoment: { id: "seizeMoment", name: "捕捉时机", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 0, icon: "◴", text: "目标当前行动剩余时刻大于 3 时，抽 2 张牌。", target: "opponent", requiresIntent: true, minIntentTime: 4, draw: 2, label: "迅捷" },
   painReflex: { id: "painReflex", name: "疼痛反射", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 0, icon: "ϟ", text: "自身受到 6 点伤害，抽 3 张牌。", effect: "painReflex", draw: 3, label: "反射" },
 

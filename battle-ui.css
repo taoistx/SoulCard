@@ -12,7 +12,6 @@
   --timeline-height: clamp(60px,4vw,64px);
   --hand-height: max(164px,28dvh);
   --command-height: 0px;
-  --hud-rail-height: 48px;
   --hud-height: calc(var(--timeline-height) + var(--command-height) + var(--hand-height));
   --hud-space: var(--hud-height);
   --hud-slide: 240ms ease-in-out;
@@ -122,12 +121,11 @@
   pointer-events: auto;
   display: grid; grid-template-columns: var(--battle-columns);
   grid-template-rows: var(--timeline-height) var(--hand-height);
-  transition: top var(--hud-slide), visibility 0s;
 }
-.battle-layout.hud-closed { --hud-space: var(--hud-rail-height); }
-.hud-closed .battle-hud {
-  top: var(--hud-rail-height); visibility: hidden;
-  transition: top var(--hud-slide), visibility 0s linear 240ms;
+.battle-layout.hud-closed { --hud-space: calc(var(--timeline-height) + 10px); }
+.hud-closed :is(.battle-hand, .battle-commands) {
+  visibility: hidden;
+  transition: visibility 0s linear 240ms;
 }
 .battle-hud-toggle {
   position: absolute; z-index: 2; top: calc(var(--timeline-height) / 2 - 14px); left: var(--pad);
@@ -139,7 +137,7 @@
   clip-path: polygon(50% 0, 100% 100%, 0 100%); transform: rotate(180deg);
   transition: transform var(--hud-slide);
 }
-.hud-closed .battle-hud-toggle { top: 10px; left: 50%; transform: translateX(-50%); }
+.hud-closed .battle-hud-toggle { top: -33px; left: 50%; transform: translateX(-50%); }
 .hud-closed .battle-hud-toggle span { transform: rotate(0deg); }
 .battle-exit-controls {
   position: absolute; z-index: 2; right: 1.6vw; bottom: calc(100% - 3px);
@@ -242,11 +240,10 @@
 .timeline-static .turn-current-label { top: calc(var(--spine) + 23px); font-size: 10px; }
 .turn-insight { position: absolute; top: 0; left: calc(100% + 2px); color: var(--gold); }
 .turn-insight svg { width: 10px; height: 10px; }
-:is(.overhead-intent,.turn-insight,.turn-control,.unit-suppression) svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.overhead-intent svg { width: 12px; height: 12px; flex: none; }
+:is(.intent-countdown,.turn-insight,.turn-control,.unit-suppression) svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .timeline-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .timeline-tooltip {
-  position: fixed; z-index: 5; box-sizing: border-box; pointer-events: auto;
+  position: absolute; z-index: 5; box-sizing: border-box; pointer-events: auto;
   width: max-content; min-width: min(180px,calc(100vw - 16px)); max-width: min(288px,calc(100vw - 16px));
   max-height: min(240px,42vh); overflow: auto; padding: 7px 10px;
   border: 1px solid #80603d; border-radius: 3px; background: #1c1511; box-shadow: 0 5px 18px #000a;
@@ -310,8 +307,14 @@
   font: 600 11px/1.35 "Microsoft YaHei",sans-serif;
 }
 .unit-suppression svg { flex: none; width: 13px; height: 13px; }
-.overhead-intent { display: flex; align-items: center; padding: 0 0 0 3px; }
-.field-label > .overhead-intent { position: absolute; top: 0; left: 0; width: max-content; }
+.overhead-intent {
+  --intent-size: clamp(70px,10.8dvh,88px);
+  --intent-ink: #c83529;
+  --intent-edge: #ffcb9b;
+  display: grid; place-items: center; padding: 0;
+  width: calc(var(--intent-size) * 1.48); height: var(--intent-size);
+}
+.field-label > .overhead-intent { position: absolute; top: 0; left: 0; }
 .unit-bubble {
   position: absolute; top: 0; left: 0; z-index: 1; width: max-content; max-width: min(190px, 43vw);
   padding: 7px 10px; border: 1px solid #957b5e; border-radius: 6px;
@@ -326,26 +329,39 @@
 .unit-bubble[data-side="right"]::after { left: -5px; transform: rotate(45deg); }
 .unit-bubble[data-side="left"]::after { right: -5px; transform: rotate(225deg); }
 @keyframes unit-bubble-in { from { opacity: 0; } to { opacity: 1; } }
-.intent-primary { display: grid; place-items: center; position: relative; z-index: 1; isolation: isolate; width: 33px; height: 33px; flex: none; color: #fff0d2; }
-.intent-primary::before { content: ""; position: absolute; inset: 2px; z-index: -1; transform: rotate(45deg); border: 3px solid #837054; border-radius: 3px; background: #0f0c0b; }
-.overhead-intent[data-kind="attack"] .intent-primary::before { border-color: #a13e36; }
-.overhead-intent[data-kind="attack"] { padding: 8px 0 8px 10px; }
-.overhead-intent[data-kind="attack"] .intent-primary { width: auto; min-width: 48px; height: 48px; padding-inline: 5px; }
-.overhead-intent[data-kind="control"] .intent-primary { color: var(--control-ink); }
-.overhead-intent[data-kind="control"] .intent-primary::before { border-color: var(--control-rim); background: var(--control-bg); }
-.intent-control { color: var(--control-ink); font-size: 11px; white-space: nowrap; }
-.overhead-intent:hover .intent-primary::before { border-color: #e3bb81; }
-.intent-primary svg { width: 21px; height: 21px; }
-.intent-damage { font: 600 34px/1 Georgia,serif; }
-.intent-facts { display: grid; grid-template-columns: auto auto; align-items: center; gap: 3px 7px; margin-left: -3px; padding: 3px 7px 3px 10px; border: 1px solid #756046; border-radius: 2px; background: linear-gradient(105deg,#211b17,#100e0df7); }
-.intent-symbol,.intent-countdown,.intent-footer { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.intent-countdown { font-size: 11px; }
-.intent-countdown:only-child,.intent-footer { grid-column: 1/-1; }
-.intent-footer { font: 10px/1 Georgia,serif; color: #d4bea2; }
-.intent-progress { appearance: none; width: 32px; height: 3px; border: 0; background: #4c3d32; }
-.intent-progress::-webkit-progress-bar { background: #4c3d32; }
-.intent-progress::-webkit-progress-value { background: #d4b979; }
-.intent-progress::-moz-progress-bar { background: #d4b979; }
+.overhead-intent[data-kind="control"] { --intent-ink: #a45071; --intent-edge: #ffcab7; }
+.overhead-intent[data-kind="flee"] { --intent-ink: #688771; --intent-edge: #d6eac0; }
+.overhead-intent[data-kind="surge"] { --intent-ink: #b77838; --intent-edge: #ffe0a2; }
+.intent-primary {
+  position: relative; display: grid; place-items: center; isolation: isolate;
+  width: var(--intent-size); height: var(--intent-size);
+}
+.intent-primary::before {
+  content: ""; position: absolute; inset: 15%; z-index: -1; transform: rotate(45deg);
+  background: linear-gradient(135deg,#281c18,#100c0a 65%); border: 1px solid #a88860;
+  box-shadow: inset 0 0 0 2px #120d09, inset 0 0 0 3px #513a29, 0 1px 5px #000c;
+}
+.overhead-intent:hover .intent-primary::before { border-color: #ffe0a2; }
+.intent-primary svg {
+  position: absolute; inset: 7%; width: 86%; height: 86%;
+  stroke-linejoin: round; stroke-width: 1.5;
+}
+.intent-outline { fill: #2b211e; stroke: var(--intent-edge); filter: drop-shadow(0 1px 2px #000); }
+.intent-fill { fill: var(--intent-ink); stroke: var(--intent-edge); }
+.intent-damage,.intent-control {
+  position: relative; color: #fff7e2; paint-order: stroke fill;
+  font: 700 calc(var(--intent-size) * .49)/1 "Times New Roman",serif;
+  -webkit-text-stroke: 3px #160d0b; text-shadow: 0 2px 3px #120907;
+}
+.intent-control { font: 700 calc(var(--intent-size) * .2)/1 var(--serif); top: 8%; }
+.intent-countdown,.intent-remaining {
+  position: absolute; bottom: 0; color: #f9e4bd; white-space: nowrap;
+  font: 700 calc(var(--intent-size) * .255)/1 "Times New Roman",serif; font-variant-numeric: tabular-nums;
+  paint-order: stroke fill; -webkit-text-stroke: 3px #100b08; text-shadow: 0 1px 3px #000;
+}
+.intent-countdown { left: 0; display: flex; align-items: center; gap: 3px; }
+.intent-countdown svg { width: .77em; height: .96em; color: #e2c18b; filter: drop-shadow(0 1px 1px #000); }
+.intent-remaining { right: 0; color: var(--intent-edge); }
 .field-label.intent-shattering > .overhead-intent { visibility: hidden; }
 .intent-shatter {
   position: absolute; z-index: 2; pointer-events: none;
@@ -589,6 +605,7 @@
   .battle-hand .card { height: 100%; }
   .field-feedback { grid-area: 1/1/2/-1; }
   .player-marker { margin-inline-end: 12px; max-width: 145px; }
+  .hud-closed .player-marker { margin-bottom: var(--hud-space); }
   .battle-layout:not(.hud-closed) .player-marker { margin-bottom: calc(var(--hand-height) + 8px); }
   .battle-commands { grid-area: 2/2; grid-template-columns: repeat(2,minmax(0,1fr)); align-self: center; gap: 3px; margin: 2px var(--pad) 2px 3px; }
   .battle-commands button { padding: 4px 6px; font-size: 10px; }
@@ -611,10 +628,7 @@
   .battle-header { padding-top: 6px; }
   .battle-header h1 { font-size: 14px; }
   .field-label { gap: 3px; }
-  .intent-primary { width: 25px; height: 25px; }
-  .overhead-intent[data-kind="attack"] .intent-primary { min-width: 36px; height: 36px; }
-  .intent-damage { font-size: 26px; }
-  .intent-facts { padding-block: 2px; }
+  .overhead-intent { --intent-size: 54px; }
   .unit-name { font-size: 12px; }
   .unit-vitals { font-size: 10px; }
   .battle-hand .hand { --hand-card-width: 108px; --hand-gap: 7px; --hand-lift: 5px; --hand-time-width: 21px; --hand-time-font: 15px; padding-block: 7px 3px; }

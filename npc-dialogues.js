@@ -7,7 +7,7 @@
   const BODY_PARTS = ["leftHand", "rightHand", "body", "head", "eye", "heart", "brain"];
   const ITEM_IDS = Object.keys(typeof ITEM_LIBRARY !== "undefined" ? ITEM_LIBRARY : typeof require === "function" ? require("./item-catalog.js") : {});
   const STANCES = Object.freeze({ hostile: "敌对", friendly: "友好", neutral: "中立" });
-  const ACTIONS = { fight_eddie: "与艾迪战斗", fight_bell: "与丧钟战斗", shop_eddie: "打开艾迪商店" };
+  const ACTIONS = { fight_eddie: "与艾迪战斗", fight_bell: "与丧钟战斗", shop_eddie: "打开艾迪商店", open_sacrifice: "打开身体献祭菜单" };
   const NUMERIC_SOURCES = new Set(["day", "sacrificedCount"]);
   const NUMERIC_OPERATORS = new Set(["eq", "ne", "gte", "lte"]);
   const SCHOOL_OPERATORS = Object.freeze({ eq: "=", ne: "≠", gte: ">=", lte: "<=", gt: ">", lt: "<" });
@@ -206,6 +206,7 @@
   function validateDialogue(dialogue, options = {}) {
     const errors = [], warnings = [];
     const knownActions = new Set(options.knownActions || [...Object.keys(ACTIONS), ...Object.keys(global.WorldDialogueCatalog?.actions || {})]);
+    if (dialogue?.kind === "world") knownActions.delete("open_sacrifice");
     const knownItems = new Set(options.knownItems || ITEM_IDS);
     if (!isObject(dialogue)) return { errors: ["对话文件必须是对象"], warnings };
     if (dialogue.schemaVersion !== SCHEMA_VERSION) errors.push(`schemaVersion 必须为 ${SCHEMA_VERSION}`);
@@ -251,6 +252,7 @@
         validateCondition(option.enabledWhen, `${field}.enabledWhen`, errors); validateEffects(option.effects, `${field}.effects`, errors);
         if (option.repeat !== undefined) errors.push(`${field}.repeat 不是受支持的世界选项来源`);
         if (option.next && !nodeIds.has(option.next)) errors.push(`${field}.next 指向未知节点 ${option.next}`);
+        if (option.action === "open_sacrifice" && option.next) errors.push(`${field} 打开献祭菜单的选项不能同时配置 next`);
         if (option.shopId !== undefined && (typeof option.shopId !== "string" || !ID_PATTERN.test(option.shopId) || option.next || option.action)) errors.push(`${field}.shopId 必须是商店 ID，且不能同时配置 action 或 next`);
         if (option.stance !== undefined && (dialogue.kind === "world" || !Object.hasOwn(STANCES, option.stance))) errors.push(`${field}.stance 必须是 NPC 立场 ${Object.keys(STANCES).join("、")}`);
         if (option.action && !knownActions.has(option.action)) (dialogue.kind === "world" ? errors : warnings).push(`${field}.action 未登记：${option.action}`);
@@ -262,7 +264,7 @@
     while (queue.length) { const id = queue.shift(); if (reachable.has(id)) continue; reachable.add(id); const entries = getNodeOptions(dialogue, dialogue.nodes[id]); (Array.isArray(entries) ? entries : []).forEach((option) => { if (option?.next) queue.push(option.next); }); }
     const unreachable = [...nodeIds].filter((id) => !reachable.has(id));
     if (unreachable.length) warnings.push(`不可达节点：${unreachable.join("、")}`);
-    nodeIds.forEach((id) => { if (dialogue.kind !== "world" && !getNodeOptions(dialogue, dialogue.nodes[id])?.length) warnings.push(`节点 ${id} 没有普通选项，将只能献祭或离开`); });
+    nodeIds.forEach((id) => { if (dialogue.kind !== "world" && !getNodeOptions(dialogue, dialogue.nodes[id])?.length) warnings.push(`节点 ${id} 没有配置选项`); });
     return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
   }
 

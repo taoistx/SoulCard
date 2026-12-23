@@ -99,9 +99,15 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
     assert.equal(weakened.damage, weakened.expected);
     await page.evaluate(() => {
       const entry = state.enemy.intents[0];
-      entry.interruptDamage = Math.ceil(intentOf(state.enemy, entry).interruptThreshold / 1.5);
+      entry.interruptDamage = intentOf(state.enemy, entry).interruptThreshold - 1;
     });
     await play("disrupt", "dungling");
+    assert.deepEqual(await page.evaluate(() => {
+      const e = state.enemy, entry = e.intents[0];
+      const remaining = intentOf(e, entry).interruptThreshold - entry.interruptDamage;
+      const interrupted = registerPreemptiveDamage(e.poise + 1);
+      return [remaining, interrupted, entry !== e.intents[0]];
+    }), [1, true, true]);
     assert.deepEqual(await page.evaluate(() => [activeBattle.items.sporePowder, state.enemy.intents[0].damageMultiplier]), [undefined, undefined]);
 
     await play("lingeringMind");

@@ -17,34 +17,61 @@ test("current map nodes lead to the registered campsite, crossroads, humus field
   const linked = (from, to) => map.edges.some((edge) => edge.from === from && edge.to === to);
   assert.ok(linked("start", "eddie"));
   assert.ok(linked("humusFields", "crossroads"));
-  assert.ok(linked("mudflats", "swarm_test"));
+  assert.ok(linked("mudflats2", "mudflats1Copy"));
+  assert.ok(linked("crossroads", "stoneMountainRoad1"));
   assert.equal(sets[nodes.start.eventSetId].entries[0].dialogueId, "beginPoint");
   const camp = sets[nodes.eddie.eventSetId].entries[0];
   assert.equal(camp.kind, "scene");
-  const campScene = json("battle-scenes/scenes.json").scenes.find((scene) => scene.id === camp.battleSceneId);
+  const { scenes } = json("battle-scenes/scenes.json");
+  const campScene = scenes.find((scene) => scene.id === camp.battleSceneId);
   assert.equal(campScene.units[0].interaction.dialogueId, "eddie");
   assert.equal(campScene.units[0].reaction, "retaliate");
   assert.equal(sets[nodes.crossroads.eventSetId].entries[0].dialogueId, "site_node");
-  const crossroads = json("battle-scenes/scenes.json").scenes.find((scene) => scene.id === nodes.crossroads.battleSceneId);
+  const crossroads = scenes.find((scene) => scene.id === nodes.crossroads.battleSceneId);
   assert.equal(crossroads.enemy.combatantId, "dungling");
   assert.ok(crossroads.units.some((unit) => unit.id === "lucy" && unit.npcModelId === "lucy"));
+  const road = scenes.find((scene) => scene.id === nodes.stoneMountainRoad1.battleSceneId);
+  const enemies = [road.enemy, ...road.units.filter((unit) => unit.startsHostile)];
+  assert.deepEqual(enemies.map((unit) => unit.combatantId), ["dungling", "dungling"]);
+  assert.notEqual(enemies[0].id, enemies[1].id);
   const { dialogues } = json("world-dialogues/manifest.json");
-  for (const id of ["mudflats", "rockySlope", "humusFields", "shadyTrail", "caveSanctuary", "circularMountainFortress", "stoneMountainRoad"]) {
+  for (const id of ["mudflats2", "rockySlope", "humusFields", "shadyTrail1", "caveSanctuary", "circularMountainFortress1", "stoneMountainRoad1"]) {
     const [entry] = sets[nodes[id].eventSetId].entries;
     assert.equal(sets[nodes[id].eventSetId].entries.length, 1, id);
     assert.equal(entry.kind, "dialogue", id);
     const file = dialogues[entry.dialogueId];
     assert.ok(file, `${id}: ${entry.dialogueId}`);
     const dialogue = json(`world-dialogues/${decodeURIComponent(file)}`);
-    assert.equal(dialogue.name, nodes[id].label, id);
+    assert.equal(dialogue.name, nodes[id].label.replace(/\d+$/, ""), id);
     assert.equal(typeof dialogue.nodes[dialogue.start.default].body, "string", id);
   }
   assert.equal(json("npc-data/models.json").models.lucy.initialNodeId, "crossroads");
-  const swarm = sets[nodes.swarm_test.eventSetId].entries[0];
+  const swarmScene = scenes.find((scene) => scene.id === nodes.mudflats1Copy.battleSceneId);
+  assert.equal(swarmScene.enemy.combatantId, "dung_swarm");
+  const swarm = sets.swarmTestEncounter.entries[0];
   assert.equal(swarm.kind, "battle");
   assert.equal(swarm.enemyId, "dung_swarm");
   assert.equal(swarm.battleSourceId, "swarmTest");
   assert.equal(json(`battle-data/${json("battle-data/manifest.json").combatants[swarm.enemyId]}`).group.unitCount, 6);
+});
+
+test("predatory swarms strike for five per tick and wind up for six ticks and retain their interrupt thresholds", () => {
+  const { combatants } = json("battle-data/manifest.json");
+  for (const [id, name, threshold] of [
+    ["dung_swarm", "掠食虫群", 60],
+    ["dung_swarm_8", "掠食虫群 · 八只", 80],
+    ["dung_swarm_10", "掠食虫群 · 十只", 100],
+  ]) {
+    const enemy = json(`battle-data/${combatants[id]}`);
+    assert.equal(enemy.displayName, name);
+    assert.equal(enemy.group.encircleDamagePerUnit, 5);
+    const encircle = enemy.skills.find((skill) => skill.groupAction === "encircle");
+    assert.equal(encircle.name, "协群掠击");
+    assert.equal(encircle.windup, 6);
+    assert.equal(encircle.damage, 5);
+    assert.equal(encircle.interruptThreshold, threshold);
+    assert.match(encircle.description, /每刻攻击一次，每次造成 5 点伤害/);
+  }
 });
 
 test("all NPC dialogues validate, including the explicit NPC actions", () => {
@@ -76,6 +103,7 @@ test("potion removed from runtime, registries, editor and all NPC content", () =
 
 test("retired dialogue files are excluded from the world manifest", () => {
   const { dialogues } = json("world-dialogues/manifest.json");
+  assert.equal(dialogues.salvageCamp, undefined);
   for (const name of fs.readdirSync(path.join(root, "world-dialogues/archive"))) {
     if (!name.endsWith(".json")) continue;
     const archivedId = json(`world-dialogues/archive/${name}`).id;

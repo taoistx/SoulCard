@@ -19,14 +19,18 @@
     "ao_beast": "combatants/ao_beast.json",
     "blackwater_offshoot": "combatants/blackwater_offshoot.json",
     "large_humus_beast": "combatants/large_humus_beast.json",
-    "destroyer": "combatants/destroyer.json"
+    "destroyer": "combatants/destroyer.json",
+    "blade_thug": "combatants/blade_thug.json",
+    "axe_thug": "combatants/axe_thug.json"
   },
   "objects": {
     "lucyFungus": "objects/lucy_fungus.json",
     "lucyRemains": "objects/lucy_remains.json",
     "floatingSatchel": "objects/floating_satchel.json",
+    "floatingDebris": "objects/floating_debris.json",
     "leeFissure": "objects/lee_fissure.json",
     "lucyFootprints": "objects/lucy_footprints.json",
+    "rockHoles": "objects/rock_holes.json",
     "rottingLeaves": "objects/rotting_leaves.json",
     "strandedCorpse": "objects/stranded_corpse.json",
     "thickFungus": "objects/thick_fungus.json",

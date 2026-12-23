@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "floatingDebris",
+  "kind": "object",
+  "displayName": "漂浮杂物",
+  "maxHp": 1,
+  "unstable": true,
+  "dialogueId": "object_floatingDebris"
+}

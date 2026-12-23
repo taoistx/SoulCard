@@ -4,7 +4,7 @@ const ui = (id) => document.getElementById(id);
 const form = ui("testForm");
 const fields = form.elements;
 const cards = Object.values(CARD_LIBRARY);
-const playerMaxHp = 66;
+const defaultPlayerMaxHp = 66;
 const maxOpeningHand = 10;
 const dunglingPairId = "dungling_pair";
 const equipmentSlots = ["leftHand", "rightHand", "body", "head", "feet", ...Object.keys(ACCESSORY_SLOTS)];
@@ -39,7 +39,7 @@ for (const id of battleItemIds) {
 }
 const defaultFields = {
   windup: 4, stance: "hostile", breakRemaining: 0, wounds: 0, worms: 0, ignition: 0,
-  interruptDamage: 0, playerHp: playerMaxHp, tolerance: 0, pain: 0,
+  interruptDamage: 0, tolerance: 0, pain: 0,
   painConversion: "", painConversionDuration: 10,
   ...Object.fromEntries(battleItemIds.map(id => [id, 1])),
 };
@@ -49,7 +49,7 @@ const presets = {
   counterCut: { fields: { windup: 1 }, hint: "首招在 1 时刻后落下。击赢拼刀会取消收势，换成丧钟的高伤害技能可对照失败情况。" },
   chase: { fields: { windup: 1 }, hint: "与首招拼刀，胜出后这张追击会回手。" },
   clashTempo: { fields: { windup: 1 }, hand: ["quick"], hint: "先用短促刺击触发拼刀，再打出耗时变为 0 的一拍攻防。" },
-  sweep: { enemy: "dung_swarm", hint: "群体粪怪登场后，观察横扫对最近三只的伤害。" },
+  sweep: { enemy: "dung_swarm", hint: "掠食虫群登场后，观察横扫对最近三只的伤害。" },
   lingeringMind: { hand: ["iaiSlash"], hint: "先打残心，再打居合斩，观察收势期间的耐受累积。" },
   wayOfSword: { hand: ["iaiSlash"], hint: "先打剑之道，再打居合斩，对照 3 时刻收势带来的 15 点加伤。" },
   willpower: { enemy: "bell", fields: { playerHp: 12, pain: 10, windup: 3 },
@@ -63,7 +63,7 @@ const presets = {
   adrenaline: { hand: ["endure", "thrust"], hint: "打出激发肾上腺后，查看其他牌的耗时变化，并观察自伤。" },
   makeFire: { fields: { windup: 6 }, hint: "对敌人施加点燃，观察其每时刻受到的伤害。" },
   regulateBreath: { fields: { tolerance: 9, pain: 6 }, hint: "打出后检查起始耐受和疼痛是否清除。" },
-  disrupt: { fields: { interruptDamage: 4 }, hint: "首招已有 4 点打断累积。打出干扰后，观察首招是否被打断。" },
+  disrupt: { fields: { interruptDamage: 4 }, hint: "首招剩余 8 点韧性。打出干扰，削减 4 点，剩余 4 点。" },
   seizeMoment: { fields: { windup: 5 }, hint: "首招还剩 5 时刻，可直接验证捕捉时机的抽牌条件。" },
   transferPain: { fields: { pain: 9 }, hint: "将 9 点疼痛转移给对手。" },
   reversePain: { fields: { pain: 9 }, hint: "打出后观察 9 点疼痛转化为耐受。" },
@@ -167,7 +167,7 @@ function updateOpeningSkills(enemy, chooseDefault = false) {
   const skills = enemy.skills.filter((skill) => skill.effect !== "parasite");
   fields.skill.replaceChildren(...skills.map((skill) => {
     const damage = skill.groupAction === "bite" ? ` · 贴身数 × ${enemy.group.damagePerUnit} 伤害`
-      : skill.groupAction === "encircle" ? ` · 贴身至少 4 只时，每只 ${enemy.group.encircleDamagePerUnit} 伤害；不足则打断`
+      : skill.groupAction === "encircle" ? ` · 前排每只一击，每刻 ${enemy.group.encircleDamagePerUnit} 伤害；不足 4 只打断`
         : skill.effect === "doubleClaw" ? ` · ${skill.damage} × 2 伤害`
           : skill.effect === "regurgitate" ? ` · ${skill.damage + doom} 伤害，需 ${skill.minDoom} 层耗亡`
             : skill.damage ? ` · ${skill.damage} 伤害` : "";
@@ -199,10 +199,25 @@ function chooseEnemy(id) {
   updateTargetOptions();
 }
 
+function updatePlayerHpLimit() {
+  const { playerMaxHp, playerHp } = fields;
+  if (!playerMaxHp.validity.valid) return;
+  const maxHp = playerMaxHp.valueAsNumber;
+  const currentHp = playerHp.valueAsNumber;
+  const wasAtFullHp = currentHp === Number(playerHp.max);
+  playerHp.max = maxHp;
+  if (wasAtFullHp || currentHp > maxHp) playerHp.value = maxHp;
+}
+
 function applyPreset() {
   const preset = presets[selected.id] || {};
   chooseEnemy(preset.enemy || "dungling");
-  for (const [name, value] of Object.entries({ ...defaultFields, ...preset.fields })) fields[name].value = value;
+  if (!fields.playerMaxHp.validity.valid) fields.playerMaxHp.value = defaultPlayerMaxHp;
+  const maxHp = fields.playerMaxHp.valueAsNumber;
+  const { playerHp = maxHp, ...presetFields } = preset.fields || {};
+  fields.playerHp.max = maxHp;
+  fields.playerHp.value = Math.min(playerHp, maxHp);
+  for (const [name, value] of Object.entries({ ...defaultFields, ...presetFields })) fields[name].value = value;
   for (const { name } of statusFields) fields[name].value = 0;
   updateTargetOptions();
   openingHand = [selected.id, ...(preset.hand || []).filter((id) => Object.hasOwn(CARD_LIBRARY, id))];
@@ -273,7 +288,7 @@ function readSetup() {
     enemyId: enemy.id,
     options: {
       locationLabel: `战斗测试 · ${firstCard?.name || "默认卡组"}`,
-      playerMaxHp,
+      playerMaxHp: fields.playerMaxHp.valueAsNumber,
       playerHp: fields.playerHp.valueAsNumber,
       openingDamage: enemy.group ? 0 : enemy.stats.maxHp - fields.enemyHp.valueAsNumber,
       encounter: { openingIntent: { skillId: skill.id, windup } },
@@ -394,6 +409,7 @@ async function initialize() {
   });
   fields.doom.addEventListener("input", () => updateOpeningSkills(getTestEnemy()));
   fields.stance.addEventListener("change", updateTargetOptions);
+  fields.playerMaxHp.addEventListener("change", updatePlayerHpLimit);
   fields.painConversion.addEventListener("change", updateTargetOptions);
   fields.loadDefaultDeck.addEventListener("change", renderDeckAvailability);
   form.addEventListener("invalid", openInvalidField, true);

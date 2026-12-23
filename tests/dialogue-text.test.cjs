@@ -112,7 +112,7 @@ test("round trip retains whitespace, escaping, advanced fields, original conditi
   const d = structuredClone(base);
   d.nodes.root.body = " 前导空格\n\t制表\n  \n\n@config\n》（普通文字）\n反斜杠\\";
   d.nodes.root.options = [
-    { id: "one", label: " 尾部空格  ", visibleWhen: { mode: "all", clauses: [flag("a"), flag("b"), flag("c"), flag("d")] }, effects: [{ type: "setFlag", key: "a", value: true }, { type: "addItem", itemId: "oldKey", amount: 1 }], next: "root" },
+    { id: "one", label: " 尾部空格  ", visibleWhen: { mode: "all", clauses: [flag("a"), flag("b"), flag("c"), flag("d")] }, effects: [{ type: "setFlag", key: "a", value: true }, { type: "addItem", itemId: "dailyGoods", amount: 1 }], next: "root" },
     { id: "two", hint: "缺少 label 字段也应保留", next: "shared" },
     { id: "three", label: "同一节点", next: "shared" },
   ];

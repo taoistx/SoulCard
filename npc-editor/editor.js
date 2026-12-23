@@ -199,7 +199,7 @@ function makeSelect(label, value, choices, onChange) {
 function defaultClause(source = "flag") {
   if (source === "day" || source === "sacrificedCount") return { source, operator: "eq", value: source === "day" ? 1 : 0 };
   if (source === "schoolPercent") return { source, school: "will", operator: "gte", value: 35 };
-  if (source === "item") return { source, itemId: "mistWrapMaterial", operator: "has", amount: 1 };
+  if (source === "item") return { source, itemId: "dailyGoods", operator: "has", amount: 1 };
   if (source === "sacrifice") return { source, partId: "head", operator: "sacrificed" };
   return { source: "flag", key: "storyFlag", operator: "exists" };
 }
@@ -289,7 +289,7 @@ function effectsEditor(effects, onChange) {
     }
     type.addEventListener("change", () => {
       const defaults = type.value === "setFlag" ? { key: "storyFlag", value: true } : type.value === "removeFlag" ? { key: "storyFlag" }
-        : type.value.endsWith("Card") ? { cardId: "quick", amount: 1 } : { itemId: "mistWrapMaterial", amount: 1 };
+        : type.value.endsWith("Card") ? { cardId: "quick", amount: 1 } : { itemId: "dailyGoods", amount: 1 };
       effects[index] = { type: type.value, ...defaults }; onChange(effects);
     });
     row.appendChild(type);
@@ -894,6 +894,10 @@ function enterSandboxNode(nodeId) {
       const effectBefore = clone(sandboxResources());
       if (!Runtime.applyEffects(raw.effects || [], fresh)) return appendSandboxLog("效果执行失败：卡牌或物品不足");
       if (raw.stance) fresh.setFlag(`${dialogue.id}Stance`, raw.stance);
+      if (raw.action === "open_sacrifice") {
+        appendSandboxLog(`选择：${option.label} → 游戏中打开献祭菜单，可返回当前节点`, effectBefore);
+        return;
+      }
       appendSandboxLog(`选择：${option.label}${raw.shopId ? ` → 商店 ${raw.shopId}` : raw.next ? ` → ${raw.next}` : " → 结束"}`, effectBefore);
       if (raw.next) enterSandboxNode(raw.next); else { els.previewOptions.replaceChildren(); els.previewOptions.appendChild(h("p", "help", raw.shopId ? `游戏中打开商店 ${raw.shopId}。` : "该分支没有下一节点。")); }
     });
@@ -901,7 +905,7 @@ function enterSandboxNode(nodeId) {
   });
   const help = isWorldDialogue() ? (node.allowClose ? "可离开并返回地图。" : "此节点必须选择选项，不能直接关闭。")
     : ["eddie", "event_lucySurvived"].includes(dialogue.id) ? "游戏中只显示台本配置的选项。"
-      : "World 会在这里自动追加献祭身体与离开选项。";
+      : "游戏中会自动追加离开选项。";
   els.previewOptions.appendChild(h("p", "help", help));
   if (JSON.stringify(before) !== JSON.stringify(sandboxResources())) appendSandboxLog(`进入节点：${nodeId}`, before);
 }

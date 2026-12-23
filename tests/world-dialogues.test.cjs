@@ -27,6 +27,61 @@ test("every world tree is registered, validates, and has resolvable actions and 
   }
 });
 
+test("salvaging requires intact debris in the active scene and cannot be repeated", async () => {
+  const session = { units: new Map() };
+  const scope = {
+    window: { WorldDialogueCatalog: catalog, BattleBridge: { removeSceneObject: () => true } },
+    activeWorldScene: session, Math: { random: () => .5, floor: Math.floor },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(root, "world-dialogue-bridge.js"), "utf8"), scope);
+  const rewards = [];
+  scope.grantSceneObjectLoot = ({ itemId, amount }) => rewards.push([itemId, amount]);
+  scope.showWorldDialogue = () => {};
+  const source = { session, id: "debris1", config: { id: "floatingDebris" }, progress: { hp: 1 } };
+  const salvage = (sceneObject) => scope.runWorldDialogueAction("salvage_floating_debris", { sceneObject });
+  assert.equal(await salvage({ ...source, session: {} }), false);
+  assert.equal(await salvage({ ...source, config: { id: "floatingSatchel" } }), false);
+  assert.equal(await salvage(source), true);
+  assert.equal(await salvage(source), false);
+  assert.deepEqual(rewards, [["dailyGoods", 2]]);
+});
+
+test("rock holes require an active intact source and grant one clot per resolved 6–10 damage roll", async () => {
+  const session = {}, rolls = [0, .2, .4, .6, .8, .9999, 0];
+  const hits = [], rewards = [];
+  const bridge = {
+    resolveScenePlayerDamage(amount, source) {
+      hits.push([amount, source]);
+      return { hp: 40 - amount, hpLost: amount };
+    },
+  };
+  const scope = {
+    window: { WorldDialogueCatalog: catalog, BattleBridge: bridge },
+    activeWorldScene: session, Math: { random: () => rolls.shift(), floor: Math.floor },
+    world: { hp: 40 }, worldModalDismissible: true, elsWorld: { modal: { style: {} } },
+    grantSceneObjectLoot: ({ itemId, amount }) => rewards.push([itemId, amount]),
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(root, "world-dialogue-bridge.js"), "utf8"), scope);
+  scope.showWorldDialogue = () => {};
+  const source = { session, config: { id: "rockHoles" }, progress: { hp: 1 } };
+  const reach = (sceneObject) => scope.runWorldDialogueAction("reach_into_rock_holes", { sceneObject });
+  assert.equal(await reach({ ...source, session: {} }), false);
+  assert.equal(await reach({ ...source, config: { id: "floatingDebris" } }), false);
+  assert.equal(await reach({ ...source, progress: { hp: 0 } }), false);
+  assert.deepEqual(hits, []);
+  for (const damage of [6, 7, 8, 9, 10, 10]) {
+    assert.equal(await reach(source), true);
+    assert.deepEqual(hits.at(-1), [damage, "岩石孔洞"]);
+    assert.equal(scope.world.hp, 40 - damage);
+    assert.deepEqual(rewards.at(-1), ["livingFluidClot", 1]);
+  }
+  bridge.resolveScenePlayerDamage = () => null;
+  assert.equal(await reach(source), false);
+  assert.equal(rewards.length, 6);
+  assert.equal(scope.worldModalDismissible, true);
+  assert.equal(scope.elsWorld.modal.style.visibility, "");
+});
+
 test("the local service rebuilds dialogue indexes from current files and prunes stale IDs", () => {
   execFileSync(process.env.PYTHON || "python", ["-B", "-c", String.raw`
 from pathlib import Path

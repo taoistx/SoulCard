@@ -133,7 +133,24 @@ test("a same-level # call round trips as an option action with its visibility co
   assert.deepEqual((await Text.compile(encoded, r.dialogue)).dialogue, r.dialogue);
 });
 
-test("# calls reject invalid placement, unknown IDs, duplicates and shop continuations", async () => {
+test("open_sacrifice is an explicit NPC choice and round trips with a visibility condition", async () => {
+  const r = await edit(sample(), () => "交谈\n》（允许献祭）交出血肉\n#open_sacrifice\n》离开");
+  assert.ok(r.dialogue, JSON.stringify(r.diagnostics));
+  const d = r.dialogue;
+  assert.deepEqual(Runtime.validateDialogue(d), { errors: [], warnings: [] });
+  assert.deepEqual(Runtime.resolveNode(d, "root").options.map(o => o.label), ["离开"]);
+  const allowed = Runtime.resolveNode(d, "root", { getFlag: key => key === r.registry["允许献祭"] });
+  assert.equal(allowed.options[0].action, "open_sacrifice");
+  const encoded = Text.serialize(d);
+  assert.match(Text.split(encoded).text, /交出血肉\n#open_sacrifice/);
+  assert.deepEqual((await Text.compile(encoded, d)).dialogue, d);
+  assert.match(Runtime.validateDialogue({ ...d, kind: "world" }).errors.join(" "), /open_sacrifice/);
+  const choice = d.optionLists[d.nodes.root.optionList].options[0];
+  choice.next = "root";
+  assert.match(Runtime.validateDialogue(d).errors.join(" "), /献祭.*next/);
+});
+
+test("# calls reject invalid placement, unknown IDs, duplicates and menu continuations", async () => {
   const d = sample();
   for (const [source, line, message] of [
     ["开场\n#shop_eddie", 2, /紧跟/],
@@ -141,6 +158,7 @@ test("# calls reject invalid placement, unknown IDs, duplicates and shop continu
     ["开场\n》交易\n#missing", 3, /未登记/],
     ["开场\n》交易\n#shop_eddie\n#fight_eddie", 4, /只能写一个/],
     ["开场\n》交易\n#shop_eddie\n    再说一句", 3, /后续对白/],
+    ["开场\n》交出血肉\n#open_sacrifice\n    再说一句", 3, /后续对白/],
   ]) {
     const r = await edit(d, () => source);
     assert.equal(r.dialogue, null);

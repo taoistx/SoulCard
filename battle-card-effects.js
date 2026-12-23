@@ -79,33 +79,16 @@ function gainTolerance(actor, amount, survives = false) {
 
 function clearTolerance(actor) {
   const affected = actor.tolerance || actor.pain || actor.survivePainRelease;
-  const cleared = actor.pain;
   actor.tolerance = 0;
   BattleField.clearPain(actor);
-  absorbClearedPain(actor, cleared);
   if (affected) recordCombatEffect(actor, () => clearTolerance(actor));
 }
 
 function clearAccumulatedPain(actor) {
   if (!(actor.pain > 0)) return false;
-  const cleared = actor.pain;
   actor.pain = 0;
-  absorbClearedPain(actor, cleared);
   recordCombatEffect(actor, () => clearAccumulatedPain(actor));
   return true;
-}
-
-function absorbClearedPain(actor, amount) {
-  if (actor !== state.player || !(amount > 0)) return;
-  for (const enemy of BattleField.hostiles(state.actors)) {
-    if (!(enemy.painFeedUntil > state.node)) continue;
-    const limit = enemy.doomLimit ?? enemy.combatant.stats.doomLimit;
-    const previous = enemy.doom ?? 0;
-    const total = previous + amount;
-    enemy.doom = Math.min(total, limit);
-    if (enemy.doom > previous) addLog(`${enemy.name}吸收疼痛，获得 ${enemy.doom - previous} 层耗亡。`, "damage");
-    if (total > limit) enterEnemyBreak(enemy, "耗亡溢出");
-  }
 }
 
 function spendPain(actor, amount) {
@@ -169,10 +152,12 @@ function weakenIntent(target) {
 }
 
 function disruptIntent(target) {
-  const accumulated = getLeadEnemyEntry(target)?.interruptDamage || 0;
-  if (!accumulated || isActorBroken(target)) return;
-  recordCombatEffect(target, () => disruptIntent(target));
-  addInterruptProgress(target, accumulated * 0.5, { allowDue: true });
+  const entry = getLeadEnemyEntry(target);
+  if (!entry || isActorBroken(target)) return;
+  const remaining = getInterruptThreshold(target, intentOf(target, entry)) - (entry.interruptDamage ?? 0);
+  if (remaining <= 1) return;
+  // 苦痛轮回复现时按当时的韧性重算，只记录一次干扰。
+  addInterruptProgress(target, Math.round(remaining / 2), { allowDue: true, replay: () => disruptIntent(target) });
 }
 
 function applySpecialCardEffect(card, target) {
@@ -280,6 +265,6 @@ function reducePoise(actor, source) {
   if (isActorBroken(actor)) return;
   actor.poise = Math.max(0, (actor.poise ?? getEnemyMaxPoise(actor)) - 1);
   recordCombatEffect(actor, () => reducePoise(actor, source));
-  addLog(`${source}撼动${actor.name}：韧性降至 ${actor.poise}/${getEnemyMaxPoise(actor)}。`, "good");
+  addLog(`${source}使${actor.name}平衡点-1（${actor.poise}/${getEnemyMaxPoise(actor)}）。`, "good");
   if (!actor.poise) enterEnemyBreak(actor, source, false);
 }

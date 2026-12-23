@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "blade_thug",
+  "combatEnabled": true,
+  "displayName": "刃肢暴徒",
+  "role": "暴徒",
+  "intro": "",
+  "stats": { "maxHp": 56, "poise": 2 },
+  "skills": [
+    {
+      "id": "blade_thug_pierce",
+      "name": "穿刺",
+      "description": "造成 28 点伤害。",
+      "windup": 5,
+      "interruptThreshold": 28,
+      "damage": 28
+    },
+    {
+      "id": "blade_thug_cut",
+      "name": "切割",
+      "description": "造成 8 点伤害，直接命中时施加 1 层伤口。每层伤口使玩家在每次行动开始时受到 1 点伤害。",
+      "effect": "woundOnHit",
+      "windup": 3,
+      "interruptThreshold": 15,
+      "damage": 8
+    }
+  ]
+}

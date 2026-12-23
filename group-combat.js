@@ -89,7 +89,7 @@ function getGroupCurrentHP(group) {
 
 function getGroupEventDamage(group, action, bands = getBandCounts(group)) {
   if (action === "bite") return bands[0] * group.damagePerUnit;
-  if (action === "encircle") return bands[0] >= 4 ? bands[0] * group.encircleDamagePerUnit : 0;
+  if (action === "encircle") return canUseGroupAction(action, bands) ? group.encircleDamagePerUnit : 0;
   return 0;
 }
 

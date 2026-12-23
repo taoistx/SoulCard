@@ -263,6 +263,7 @@ const assert = require("node:assert/strict");
       await unit("lucyFungus").click();
       assert.equal((await modalText()).includes("救"), day === 2);
       await button("离开").click();
+      await page.click("#toggleBattleHud");
       const focus = page.locator('#hand [data-card-art="focus"]').first();
       await focus.focus();
       await page.keyboard.press("Enter");

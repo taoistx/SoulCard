@@ -2,14 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const GroupCombat = require("../group-combat.js");
 
-function group() { return GroupCombat.createEnemyGroup(6, 12, 3, 10); }
+function group() { return GroupCombat.createEnemyGroup(6, 12, 3, 5); }
 
 test("eight and ten units occupy three distinct rows and keep the shared action rules", () => {
   for (const [count, initial, afterSurge] of [
     [8, [2, 3, 3], [5, 3, 0]],
     [10, [3, 3, 4], [6, 4, 0]],
   ]) {
-    const enemy = GroupCombat.createEnemyGroup(count, 12, 3, 10);
+    const enemy = GroupCombat.createEnemyGroup(count, 12, 3, 5);
     assert.equal(GroupCombat.getGroupCurrentHP(enemy), count * 12);
     assert.deepEqual(GroupCombat.getBandCounts(enemy), initial);
     assert.equal(GroupCombat.getGroupEventDamage(enemy, "bite"), initial[0] * 3);
@@ -17,11 +17,11 @@ test("eight and ten units occupy three distinct rows and keep the shared action 
     assert.equal(new Set(enemy.units.map((unit) => `${unit.band}:${unit.x}`)).size, count);
     GroupCombat.advanceFrontline(enemy);
     assert.deepEqual(GroupCombat.getBandCounts(enemy), afterSurge);
-    assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), afterSurge[0] * 10);
+    assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 5);
     GroupCombat.advanceFrontline(enemy);
     assert.deepEqual(GroupCombat.getBandCounts(enemy), [count, 0, 0]);
     assert.equal(GroupCombat.getGroupEventDamage(enemy, "bite"), count * 3);
-    assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), count * 10);
+    assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 5);
   }
 });
 
@@ -38,7 +38,7 @@ test("frontline starts 1 / 2 / 3 and group events use live positions", () => {
   GroupCombat.advanceFrontline(enemy);
   assert.deepEqual(GroupCombat.getBandCounts(enemy), [6, 0, 0]);
   assert.equal(GroupCombat.getGroupEventDamage(enemy, "bite"), 18);
-  assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 60);
+  assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 5);
 });
 
 test("only actions valid for the projected frontline can enter the queue", () => {
@@ -81,7 +81,7 @@ test("within one band, sequential damage chooses the sprite closest to the camer
   assert.deepEqual(GroupCombat.applySequentialDamage(enemy, 3).hit, [2]);
 });
 
-test("encircle requires four in the front band, even when the group has six alive", () => {
+test("each encircle hit deals five with at least four on the frontline", () => {
   const enemy = group();
   assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 0);
   GroupCombat.advanceFrontline(enemy);
@@ -89,8 +89,10 @@ test("encircle requires four in the front band, even when the group has six aliv
   GroupCombat.advanceFrontline(enemy);
   GroupCombat.applySequentialDamage(enemy, 12);
   assert.equal(GroupCombat.getBandCounts(enemy)[0], 5);
-  assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 50);
-  GroupCombat.applySequentialDamage(enemy, 24);
+  assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 5);
+  GroupCombat.applySequentialDamage(enemy, 12);
+  assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 5);
+  GroupCombat.applySequentialDamage(enemy, 12);
   assert.equal(GroupCombat.getBandCounts(enemy)[0], 3);
   assert.equal(GroupCombat.getGroupEventDamage(enemy, "encircle"), 0);
 });

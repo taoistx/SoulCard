@@ -41,10 +41,14 @@ const assert = require("node:assert/strict");
     const menu = await page.locator("#battleItemMenu").boundingBox();
     assert.ok(menu.x >= 0 && menu.y >= 0 && menu.x + menu.width <= 1280 && menu.y + menu.height <= 720);
     assert.equal(await page.locator("[data-battle-item]:visible").count(), 10);
+    assert.match(await page.locator('[data-battle-item="venomClaw"]').getAttribute("title"), /平衡点-1/);
+    assert.match(await page.locator('[data-battle-item="alkaliSalt"]').getAttribute("title"), /平衡点.*韧性/);
     await page.click('[data-battle-item="sporePowder"]');
     await page.click(".player-marker.eligible");
     await page.waitForFunction(() => !processingActions && activeBattle.itemsUsed.sporePowder === 1);
     const initialPoise = await page.evaluate(() => state.enemy.poise);
+    const enemyStatus = page.locator('[data-battle-actor="dungling"] .unit-status');
+    assert.ok((await enemyStatus.getAttribute("aria-label")).includes(`平衡点 ${initialPoise}/${initialPoise}`));
     await page.click("#battleItems");
     await page.click('[data-battle-item="worm"]');
     await page.click("#battleActors .eligible .unit-status");
@@ -54,6 +58,7 @@ const assert = require("node:assert/strict");
       await advanceNode();
       return [state.enemy.worms, state.enemy.poise];
     }), [0, initialPoise - 1]);
+    assert.match(await page.locator("#combatLog").textContent(), /蠕虫寄生.*平衡点-1/);
     const result = await page.evaluate(() => {
       const p = state.player, e = state.enemy, card = getBattleCard(state.hand[0]);
       const use = (id, target) => {
@@ -100,13 +105,17 @@ const assert = require("node:assert/strict");
       use("divineMolt", e);
       reducePoise(e, "失衡测试");
       const extra = e.breakRemaining - ENEMY_BREAK_DURATION;
-      enterEnemyBreak(e, "测试");
       return { rates, robeRates, combined, labels, pain, cleared, fire, interrupt, wounds: e.wounds, poise, extra,
-        next: e.breakRemaining - ENEMY_BREAK_DURATION, wrong: canApplyBattleItem("worm", p) };
+        wrong: canApplyBattleItem("worm", p) };
     });
     assert.deepEqual(result, { rates: [0.375, 0.375, 0.375, 0.75, 1], robeRates: [0.25, 0.5], combined: 3,
       labels: ["缓冲", "神经麻木 10 刻"], pain: 3, cleared: 0, fire: [2, 0], interrupt: 2,
-      wounds: 3, poise: 1, extra: 3, next: 0, wrong: false });
+      wounds: 3, poise: 1, extra: 3, wrong: false });
+    assert.match(await enemyStatus.locator(".unit-poise").textContent(), /失衡/);
+    assert.equal(await page.evaluate(() => {
+      enterEnemyBreak(state.enemy, "测试");
+      return state.enemy.breakRemaining - ENEMY_BREAK_DURATION;
+    }), 0);
     await page.evaluate(() => {
       activeBattle.cardInstances[0].fatigue = 1;
       activeBattle.cardInstances[1].fatigue = 3;
@@ -132,7 +141,7 @@ const assert = require("node:assert/strict");
     await fresh();
     assert.deepEqual((await snapshot()).inventory, {});
     await page.evaluate(() => {
-      addItem("livingAmber", 2);
+      addItem("livingFluidClot", 2);
       addItem("marrowCore", 3);
       addItem("marrowFluid");
       addItem("lingeringFortune");
@@ -141,15 +150,19 @@ const assert = require("node:assert/strict");
     });
     await dismiss();
     await page.click("#characterButton");
+    const clot = page.locator("#inventoryList .inventory-item").filter({ hasText: "生液凝体" });
+    assert.match(await clot.innerText(), /生液凝体 ×2[\s\S]*长休至次日时自动消耗全部，每份使生命上限提高 1 点/);
+    assert.equal(await clot.locator("button").count(), 0);
     const fortune = page.locator("#inventoryList .inventory-item").filter({ hasText: "余幸" });
     assert.match(await fortune.innerText(), /余幸 ×2[\s\S]*升级卡牌/);
     assert.equal(await fortune.locator("button").count(), 0);
     assert.equal(await page.evaluate(() => Object.hasOwn(BATTLE_ITEMS, "lingeringFortune")), false);
     await page.click("#closeCharacterButton");
     await page.click("#longRestButton");
-    assert.match(await page.innerText("#worldModalBody"), /生命上限 \+2.*蓝量上限 \+3/);
-    assert.equal((await snapshot()).inventory.livingAmber, 2);
+    assert.match(await page.innerText("#worldModalBody"), /将自动消耗生液凝体 ×2，生命上限 \+2.*蓝量上限 \+3/);
+    assert.equal((await snapshot()).inventory.livingFluidClot, 2);
     await button(/长休到次日/).click();
+    assert.match(await page.innerText("#worldModalBody"), /已消耗生液凝体 ×2，生命上限 \+2/);
     const rested = await snapshot();
     assert.deepEqual([rested.day, rested.hp, rested.maxHp, rested.maxMana], [2, 42, 42, 3]);
     assert.deepEqual(rested.inventory, { marrowFluid: 1, lingeringFortune: 2 });
@@ -157,7 +170,7 @@ const assert = require("node:assert/strict");
     const dayThree = await snapshot();
     assert.deepEqual([dayThree.day, dayThree.maxHp, dayThree.maxMana], [3, 42, 3]);
     await page.evaluate(() => {
-      addItem("livingAmber");
+      addItem("livingFluidClot");
       addItem("marrowCore", 2);
     });
     await rest();

@@ -44,15 +44,6 @@ window.WORLD_MAP_BUNDLE = {
         ]
       },
       {
-        "id": "swarm_test",
-        "label": "粪怪群 · 群战测试",
-        "icon": "⚔",
-        "x": 698,
-        "y": 184,
-        "eventSetId": "swarmTestEncounter",
-        "description": "六只粪怪盘踞在浅滩上。前往后直接进入群战：贴身 1 只、近距 2 只、远距 3 只。"
-      },
-      {
         "id": "rockySlope",
         "label": "土石坡",
         "icon": "?",
@@ -116,7 +107,8 @@ window.WORLD_MAP_BUNDLE = {
         "x": 563,
         "y": 643,
         "eventSetId": "site_stoneMountainRoad",
-        "description": "两只怪物正在这路上徘徊"
+        "description": "两只怪物正在这路上徘徊",
+        "battleSceneId": "scene3"
       },
       {
         "id": "passersByBonfire",
@@ -245,29 +237,29 @@ window.WORLD_MAP_BUNDLE = {
       {
         "id": "mudflats1Copy",
         "label": "泥滩2",
-        "icon": "?",
-        "x": 633,
+        "icon": "⚔",
+        "x": 632,
         "y": 309,
         "eventSetId": "site_mudflats",
-        "battleSceneId": "mudflatsShore",
-        "description": "一阵阵沉闷的水响搅动着泥泞，腥涩的寒风，从无边的黑水面上吹来。\n\n昏沉的天空下，泥滩沿着水岸一直延伸，泥泞中偶尔冒出难以辨认的物件，上面黏附着白色的丝絮。"
+        "battleSceneId": "scene1",
+        "description": "泥滩上，徘徊一群危险的生物"
       },
       {
         "id": "mudflats3",
         "label": "泥滩3",
         "icon": "?",
         "x": 825,
-        "y": 417,
+        "y": 418,
         "eventSetId": "site_mudflats",
-        "battleSceneId": "mudflatsShore",
+        "battleSceneId": "scene2",
         "description": "一阵阵沉闷的水响搅动着泥泞，腥涩的寒风，从无边的黑水面上吹来。\n\n昏沉的天空下，泥滩沿着水岸一直延伸，泥泞中偶尔冒出难以辨认的物件，上面黏附着白色的丝絮。"
       },
       {
         "id": "stoneWall",
         "label": "石壁",
         "icon": "?",
-        "x": 763,
-        "y": 612,
+        "x": 840,
+        "y": 586,
         "eventSetId": "stoneBushVisit"
       },
       {
@@ -286,6 +278,22 @@ window.WORLD_MAP_BUNDLE = {
         "y": 831,
         "eventSetId": "site_circularMountainFortress",
         "description": "你来到一面巨大的石壁处。\n这个石壁不同寻常的地方在于，石头上有多凹陷，凹陷上都有着说不出是什么材质的黑色覆盖。"
+      },
+      {
+        "id": "mudflats4",
+        "label": "泥滩4",
+        "icon": "?",
+        "x": 997,
+        "y": 627,
+        "eventSetId": "stoneBushVisit"
+      },
+      {
+        "id": "lightlessCave",
+        "label": "无光洞穴",
+        "icon": "?",
+        "x": 758,
+        "y": 651,
+        "eventSetId": "stoneBushVisit"
       }
     ],
     "edges": [
@@ -356,7 +364,8 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "from": "stoneBush",
-        "to": "aNarrowPathThroughAThicketOfStones"
+        "to": "aNarrowPathThroughAThicketOfStones",
+        "revealFlag": "climb"
       },
       {
         "from": "valley",
@@ -388,7 +397,8 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "from": "rockySlope",
-        "to": "mudflats2"
+        "to": "mudflats2",
+        "revealFlag": "mudflatFound"
       },
       {
         "from": "mudflats2",
@@ -404,10 +414,6 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "from": "mudflats3",
-        "to": "aNarrowPathThroughAThicketOfStones"
-      },
-      {
-        "from": "mudflats3",
         "to": "stoneWall"
       },
       {
@@ -416,7 +422,8 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "from": "circularMountainFortress1",
-        "to": "territorySquare"
+        "to": "territorySquare",
+        "revealFlag": "openNgate"
       },
       {
         "from": "iwashitaRoad2",
@@ -424,7 +431,21 @@ window.WORLD_MAP_BUNDLE = {
       },
       {
         "from": "circularMountainFortress2",
-        "to": "territorySquare"
+        "to": "territorySquare",
+        "revealFlag": "openEgate"
+      },
+      {
+        "from": "mudflats3",
+        "to": "mudflats4"
+      },
+      {
+        "from": "stoneWall",
+        "to": "lightlessCave",
+        "revealFlag": "hasLight"
+      },
+      {
+        "from": "mudflats4",
+        "to": "stoneWall"
       }
     ]
   }

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const lucyName = require("../npc-data/models.json").models.lucy.name;
-const { skills } = require("../battle-data/combatants/dungling.json");
+const { skills, stats } = require("../battle-data/combatants/dungling.json");
 const { persist } = require("../card-catalog.js");
 const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windup;
 
@@ -66,6 +66,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await page.evaluate(() => { Math.random = () => .999; });
     await button("进入战斗").click();
     await page.waitForFunction(() => state.active);
+    await page.click("#toggleBattleHud");
   }
   async function exit() {
     await esc.click();
@@ -107,17 +108,17 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     const fleeWindup = await page.evaluate(() => actorById("lucy").intents.find((intent) => intent.action === "flee").windup);
     const barks = await page.evaluate(() => activeBattle.encounter.story.barks);
     const flee = page.locator('[data-battle-actor="lucy"] .overhead-intent');
-    assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
+    assert.equal(await flee.locator(".intent-countdown").innerText(), String(fleeWindup));
     const speech = page.locator("#battleStage .unit-bubble");
     await speech.filter({ hasText: barks.threatened[0] }).waitFor({ state: "visible" });
     assert.deepEqual([opening.node, opening.countdown, opening.next, opening.targetId], [0, openingTick, "扑击", "lucy"]);
     assert.equal(await unit("dungling").locator(".unit-name").innerText(), "腐殖者");
     const intent = page.locator('[data-battle-actor="dungling"] .overhead-intent');
     assert.equal(await intent.getAttribute("data-kind"), "control");
-    assert.equal(await intent.locator(".intent-primary use").getAttribute("href"), "#hud-control");
+    assert.equal(await intent.locator(".intent-fill use").getAttribute("href"), "#hud-grasp");
     assert.equal(await intent.locator(".intent-control").innerText(), "控制");
     assert.equal(await intent.locator(".intent-damage").count(), 0);
-    assert.equal(await intent.locator(".intent-footer").innerText(), "0/24");
+    assert.equal(await intent.locator(".intent-remaining").innerText(), "24");
     const openingTurn = page.getByRole("group", { name: new RegExp(`第 ${openingTick} 刻.*扑击 · 控制`) });
     assert.equal(await openingTurn.locator(".turn-control use").getAttribute("href"), "#hud-control");
     await openingTurn.focus();
@@ -159,6 +160,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(saved.participants.find((actor) => actor.id === "lucy").interruptedFlee.action, "flee");
     await page.locator('[data-node-id="crossroads"]').click();
     await page.waitForFunction(() => state.active);
+    await page.click("#toggleBattleHud");
     assert.equal((await scene()).node, openingTick);
     assert.equal(await story(), "");
     assert.equal(await page.locator("#battleStory").isVisible(), false);
@@ -220,7 +222,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.deepEqual(fed.seen, ["pounced", "lure"]);
     assert.equal(await story(),
       "腐殖者的动作突然停了下来。它循着气味扑向那块血肉，全然不顾身旁的陌生人。\n\n少女愣了片刻，随即挣扎着爬起来。");
-    assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
+    assert.equal(await flee.locator(".intent-countdown").innerText(), String(fleeWindup));
     const baitMarker = page.locator('[data-item="freshFlesh"]');
     assert.equal(await baitMarker.getAttribute("data-battle-actor"), fed.targetId);
     assert.equal(await page.evaluate((id) => {
@@ -231,7 +233,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.equal(await baitMarker.getAttribute("data-stance"), "neutral");
     assert.equal(await baitMarker.locator(".overhead-intent").count(), 0);
     await ticks(fleeWindup - 1);
-    assert.equal(await flee.locator(".intent-countdown").innerText(), "1 刻");
+    assert.equal(await flee.locator(".intent-countdown").innerText(), "1");
     assert.deepEqual((await scene()).seen, ["pounced", "lure"]);
     await ticks(1);
     assert.equal(await unit("lucy").count(), 0, "Lucy flees when the restarted countdown completes");
@@ -299,7 +301,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.deepEqual([freed.hp, freed.tolerance, freed.pain, freed.targetId, freed.suppression], [45, 0, 0, "player", null]);
     assert.equal(await unit("dungling").locator(".unit-pain").count(), 0);
     assert.deepEqual(freed.seen, ["pounced", "aggro"]);
-    assert.equal(await flee.locator(".intent-countdown").innerText(), `${fleeWindup} 刻`);
+    assert.equal(await flee.locator(".intent-countdown").innerText(), String(fleeWindup));
     await speech.filter({ hasText: barks.recovering[0] }).waitFor({ state: "visible" });
     await page.evaluate(() => battleStage.resetCamera());
     await page.waitForFunction(({ lucy, enemy }) => {
@@ -421,7 +423,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     assert.deepEqual(await page.evaluate(() => ({
       spores: new Set([...activeBattle.addedSpores].map((card) => card.instanceId)).size,
       poise: state.enemy.poise,
-    })), { spores: 3, poise: 3 });
+    })), { spores: 3, poise: stats.poise });
     const spore = await ensureHand("humusSpore");
     assert.match(await spore.getAttribute("aria-label"), /消耗 2/);
     await play("humusSpore");
@@ -456,7 +458,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     const sameTick = await scene();
     assert.deepEqual([sameTick.node, sameTick.hp, sameTick.playerHp, sameTick.tolerance], [2, 65, 35, 10]);
     assert.deepEqual(sameTick.suppression, { targetId: "player", startedAt: 2, pendingPlayerAggro: false });
-    assert.equal(await page.evaluate(() => state.enemy.poise), 3);
+    assert.equal(await page.evaluate(() => state.enemy.poise), stats.poise);
 
     await page.click("#battleItems");
     const from = await center(item);
@@ -492,7 +494,7 @@ const parasiteWindup = skills.find((skill) => skill.effect === "parasite").windu
     await openPlayerFight(null, "dungling_funeral_chime");
     const beforeSwing = await scene();
     assert.deepEqual([beforeSwing.next, beforeSwing.countdown], ["胡乱挥击", 4]);
-    assert.equal(await intent.locator(".intent-footer").innerText(), "0/12");
+    assert.equal(await intent.locator(".intent-remaining").innerText(), "12");
     await ticks(3);
     assert.equal((await scene()).playerHp, beforeSwing.playerHp);
     await ticks(1);

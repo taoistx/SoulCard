@@ -44,6 +44,12 @@
         if (!validId(unit?.id) || unitIds.has(unit.id) || unit.id.startsWith("groundItem")) errors.push(`${label} 的单位 ID 无效或重复`);
         unitIds.add(unit?.id);
         const config = (combatants && Object.hasOwn(combatants, unit?.combatantId)) ? combatants[unit.combatantId] : null;
+        if (unit?.startsHostile !== undefined && typeof unit.startsHostile !== "boolean") {
+          errors.push(`${label} 的 startsHostile 必须是布尔值`);
+        }
+        if (unit?.startsHostile && (enemy || unit.npcModelId || config?.kind === "object" || unit.reaction !== "retaliate")) {
+          errors.push(`${label} 的初始敌人须为可反击的独立战斗角色`);
+        }
         if (!unresolvedModel && (!validId(unit?.combatantId) || (combatants && !config))) errors.push(`${label} 引用了未知角色`);
         const { minX, maxX, minZ, maxZ } = positionBounds(enemy && config?.group);
         const { x, z } = unit?.position || {};
@@ -59,13 +65,19 @@
           }
           return;
         }
+        if (unit?.maxHp !== undefined && (!Number.isSafeInteger(unit.maxHp) || unit.maxHp < 1 || config?.group)) {
+          errors.push(`${label} 仅单体角色可配置正整数 HP`);
+        }
         if (enemy) {
           if (config && !config.combatEnabled) errors.push(`${label} 未启用战斗`);
-          return;
+          if (unit?.startsHostile === false && ((combatants && !config?.group) || !["ignore", "neutral", "retaliate"].includes(unit.reaction))) {
+            errors.push(`${label} 的中立群体须配置受击反应`);
+          }
+          if (unit?.interaction === undefined) return;
+        } else {
+          if (config?.group) errors.push(`${label} 的群体角色只能放在群体槽位`);
+          if (!["ignore", "neutral", "retaliate"].includes(unit?.reaction)) errors.push(`${label} 缺少受击反应`);
         }
-        if (config?.group) errors.push(`${label} 的群体角色只能作为初始遭遇`);
-        if (!["ignore", "neutral", "retaliate"].includes(unit?.reaction)) errors.push(`${label} 缺少受击反应`);
-        if (unit?.maxHp !== undefined && (!Number.isSafeInteger(unit.maxHp) || unit.maxHp < 1)) errors.push(`${label} 的 HP 必须是正整数`);
         if (unit?.reaction === "neutral" && config && !config.stats && !Number.isSafeInteger(unit.maxHp)) errors.push(`${label} 缺少有效 HP`);
         const skillIds = models?.[unit?.npcModelId]?.skillIds;
         if (unit?.reaction === "retaliate" && config && (!config.combatEnabled || !config.skills.length || skillIds?.length === 0)) errors.push(`${label} 缺少战斗技能`);

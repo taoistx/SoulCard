@@ -15,11 +15,19 @@
   </header>
   <main>
     <aside aria-label="场景和单位">
-      <div class="section-title"><h2>场景</h2><button id="addScene" type="button" disabled>新建</button></div>
-      <div id="scenes" class="choice-list"></div>
-      <div class="section-title"><h2>单位</h2><button id="addUnit" type="button" disabled>添加</button></div>
-      <button id="addEnemy" type="button" disabled>添加初始敌人</button>
-      <button id="addObject" type="button" disabled>添加物件</button>
+      <div class="section-title">
+        <h2>场景 <span id="sceneCount" aria-live="polite"></span></h2>
+        <button id="addScene" type="button" disabled>新建</button>
+      </div>
+      <div class="scene-picker">
+        <input id="sceneFilter" type="search" aria-label="按名称筛选场景" placeholder="按名称筛选场景" autocomplete="off" disabled>
+        <select id="scenes" aria-label="选择场景" disabled></select>
+      </div>
+      <div class="section-title"><h2>单位</h2></div>
+      <div class="unit-actions">
+        <button id="addUnit" type="button" disabled>添加角色</button>
+        <button id="addObject" type="button" disabled>添加物件</button>
+      </div>
       <div id="units" class="choice-list"></div>
     </aside>
     <section class="viewport" aria-label="3D 场景预览">

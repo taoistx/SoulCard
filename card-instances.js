@@ -28,7 +28,17 @@
     return roundDamage(amount * multiplier);
   }
 
-  const api = Object.freeze({ copyDeck, describe, damageWithKnowledge });
+  function relieveDeckFatigue(deck, amount) {
+    let affected = 0;
+    for (const copy of deck) {
+      if (copy.temporary || !copy.fatigue) continue;
+      copy.fatigue = Math.max(0, copy.fatigue - amount);
+      affected++;
+    }
+    return affected;
+  }
+
+  const api = Object.freeze({ copyDeck, describe, damageWithKnowledge, relieveDeckFatigue });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.CardInstances = api;
 })(globalThis);
