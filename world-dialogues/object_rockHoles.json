@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_rockHoles",
+  "name": "岩石孔洞",
+  "start": {
+    "default": "root",
+    "rules": []
+  },
+  "entryNodes": [
+    "caught",
+    "destroyed"
+  ],
+  "nodes": {
+    "root": {
+      "body": "泥滩远离水岸一侧的岩石间，有着很多填满黑色粘液的孔洞。\n\n仔细观察，总感觉这里面有什么东西在游动。",
+      "options": [
+        {
+          "id": "reach",
+          "label": "伸手进去",
+          "action": "reach_into_rock_holes"
+        }
+      ],
+      "effects": []
+    },
+    "caught": {
+      "body": "接触到黑色液体后，手臂传来一阵阵压迫的痛感……终于，捉到了……某个东西。抽出手来，你手中有着一团由无数条状物蠕动组成的黑色液体。但不多久，这团黑色液体活动越来越慢，最后凝固成团，没有了动静。\n\n{{resultText}}",
+      "options": [],
+      "effects": []
+    },
+    "destroyed": {
+      "body": "岩石碎裂，黑色粘液从孔洞里涌了出来。两团黑影在碎石间蠕动了几下，便凝固不动了。\n\n{{resultText}}",
+      "options": [],
+      "effects": []
+    }
+  },
+  "editor": {
+    "positions": {
+      "root": {
+        "x": 60,
+        "y": 60
+      },
+      "caught": {
+        "x": 380,
+        "y": 60
+      },
+      "destroyed": {
+        "x": 700,
+        "y": 60
+      }
+    }
+  }
+}

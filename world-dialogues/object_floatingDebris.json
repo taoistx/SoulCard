@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "world",
+  "id": "object_floatingDebris",
+  "name": "漂浮杂物",
+  "start": { "default": "root", "rules": [] },
+  "entryNodes": ["transformed", "salvaged", "destroyed"],
+  "nodes": {
+    "root": {
+      "body": "水上漂浮着裹在黑色粘液中的杂物。",
+      "options": [
+        { "id": "salvage", "label": "捞起", "action": "salvage_floating_debris" }
+      ]
+    },
+    "transformed": {
+      "body": "这团粘稠物似乎是某种存在，渐渐化成了人形。",
+      "options": []
+    },
+    "salvaged": {
+      "body": "你拨开黑色粘液，从中捞出了还能用的东西。\n\n{{resultText}}",
+      "options": []
+    },
+    "destroyed": {
+      "body": "杂物散开，沉入了黑水。",
+      "options": []
+    }
+  }
+}
