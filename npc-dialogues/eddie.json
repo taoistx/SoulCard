@@ -50,8 +50,8 @@
   "nodes": {
     "root": {
       "kicker": "NPC · 岸台营地",
-      "body": "这是在黑水边一片相对坚硬的台地上的一个棚架，一名老者拉动着用粗麻绳索编织成的网，似乎从黑水里打捞东西。\n\n棚架的周围，各种包裹着粘稠物的打捞品杂乱对放，偶尔发出滋滋的声响。",
       "effects": [],
+      "body": "这是在黑水边一片相对坚硬的台地上的一个棚架，一名老者拉动着用粗麻绳索编织成的网，似乎从黑水里打捞东西。\n\n棚架的周围，各种包裹着粘稠物的打捞品杂乱对放，偶尔发出滋滋的声响。",
       "optionList": "rootChoices"
     },
     "church_info": {
@@ -67,8 +67,14 @@
       "optionList": "textNode1Choices"
     },
     "textNode2": {
-      "effects": [],
       "body": "看到远处山顶那类似教堂的建筑吗？到那就能回去原来的世界了",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "church2Home",
+          "value": true
+        }
+      ],
       "optionList": "textNode2Choices"
     },
     "slice_salvage": {
@@ -77,8 +83,8 @@
       "optionList": "slice_salvageChoices"
     },
     "slice_report": {
-      "body": "艾迪轻微唉了一声，“你是喝到黑水了吧？你可能没几天可以活就要变异了。”",
       "effects": [],
+      "body": "艾迪轻微唉了一声，“你是喝到黑水了吧？你可能没几天可以活就要变异了。”",
       "optionList": "slice_reportChoices"
     },
     "textNode7": {

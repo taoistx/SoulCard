@@ -34,5 +34,10 @@
   "露西完全菌株化": "lucyMature",
   "露西入住营地": "lucyAtCamp",
   "露西携带孢子": "lucyInfected",
-  "ifCanLeave": "ifCanLeave"
+  "ifCanLeave": "ifCanLeave",
+  "hide": "hide",
+  "bastard": "bastard",
+  "church2Home": "church2Home",
+  "lucyCantSex4Leave": "lucyCantSex4Leave",
+  "lucySexRequire": "lucySexRequire"
 }
