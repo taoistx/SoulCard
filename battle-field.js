@@ -111,6 +111,10 @@ const BattleField = (() => {
       actor.tolerance = Math.max(0, actor.tolerance - incoming);
       if (actor.tolerance > 0) return { dealt: 0, directHit: false };
       incoming = actor.pain;
+      if (incoming > 0 && actor.painDamping > 0) {
+        actor.painDamping--;
+        incoming = roundDamage(incoming / 2);
+      }
       if (actor.survivePainRelease) minimumHp = 1;
       clearPain(actor);
     }

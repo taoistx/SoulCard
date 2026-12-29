@@ -6,7 +6,7 @@ const ITEM_LIBRARY = {
   dailyGoods: { name: "日常物品", description: "绳子、小瓶子、布袋等。来自你熟悉的世界的日常物资，可用于交换。", tradeValue: 1, stackable: true },
   freshFlesh: { name: "新鲜血肉", description: "食用恢复 5 点生命，也可投放到地面引诱腐殖者，或与艾迪交易。", tradeValue: 5, heal: 5, battle: { icon: "🥩", target: "flesh" }, usable: true, stackable: true },
   alkaliSalt: { name: "碱盐", description: "使目标软化 10 刻。伤害无视目标的平衡点，直接削减其当前行动的韧性。", stackable: true, battle: { icon: "🧂", target: "enemy", statusId: "softening" } },
-  rotBalm: { name: "腐蜜膏", description: "散发油脂香气的黑色膏体。清除自身全部疼痛。", stackable: true, battle: { icon: "🍯", target: "self" } },
+  rotBalm: { name: "腐蜜膏", description: "散发油脂香气的黑色膏体。获得 1 层钝感。耐受耗尽时消耗 1 层钝感，使本次疼痛伤害减半（四舍五入）。", stackable: true, battle: { icon: "🍯", target: "self" } },
   venomClaw: { name: "毒鳌", description: "使目标腐蚀 10 刻。期间每次拼刀，目标平衡点-1。目标陷入失衡时，失去 10% 当前生命。", stackable: true, battle: { icon: "🦂", target: "enemy", statusId: "corrosion" } },
   divineMolt: { name: "神蜕", description: "目标下一次失衡延长 3 刻，生效后消失。", stackable: true, battle: { icon: "🪶", target: "enemy" } },
   clarityDew: { name: "回神露", description: "选择一张有透支的卡牌，清除最多 2 层透支。仅对选中的副本生效。", stackable: true, fatigueRelief: 2, battle: { icon: "💧", target: "card" } },
@@ -17,8 +17,12 @@ const ITEM_LIBRARY = {
   worm: { name: "蠕虫", description: "使目标获得 1 层蠕虫寄生，从下一刻开始结算。", stackable: true, battle: { icon: "🪱", target: "enemy" } },
   erosionDust: { name: "风蚀粉", description: "使附着物表面变得脆弱。目标脆弱 10 刻，期间每次获得伤口时额外获得 1 层。", stackable: true, battle: { icon: "🌪️", target: "enemy", statusId: "fragile" } },
   rottenFlesh: { name: "腐败血肉", description: "已经腐败或菌化的尸体部分，不能安全食用。不能交易给艾迪，也不能作为新鲜血肉诱饵。", tradeValue: 0, stackable: true },
+  
+  
   eddieMistWrap: { name: "粗糙鸟嘴防护", description: "整套防护，装备在头槽后抵消普通孢雾侵蚀；不抵消擦伤、扬尘与战损。", tradeValue: 3, slot: "head", modifiers: {} },
   oldMistWrap: { name: "旧鸟嘴防护", description: "玄一螂的整套罩具，实际装备在头槽后才抵消普通孢雾侵蚀。", slot: "head", modifiers: {} },
+  
+  
   rustySword: { name: "锈剑", description: "单手武器：暴力卡伤害 +1，可选择左手或右手。", slot: "hand", modifiers: { attackBonus: 1 } },
   longSword: { name: "长剑", description: "单手武器。暴力卡伤害 +2。", slot: "hand", modifiers: { attackBonus: 2 } },
   knobMace: { name: "瘤头锤", description: "单手武器。削减韧性时忽略目标的平衡点。", slot: "hand", modifiers: { ignoreInterruptPoise: true } },

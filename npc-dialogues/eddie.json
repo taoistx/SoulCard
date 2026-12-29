@@ -12,37 +12,89 @@
         "x": 16,
         "y": 173
       },
-      "church_info": {
-        "x": 390,
-        "y": 70
-      },
       "slice_salvage": {
         "x": 700,
         "y": 290
-      },
-      "slice_report": {
-        "x": 60,
-        "y": 520
-      },
-      "textNode1": {
-        "x": 700,
-        "y": 60
       },
       "textNode2": {
         "x": 60,
         "y": 290
       },
-      "textNode7": {
+      "textNode9": {
+        "x": 380,
+        "y": 60
+      },
+      "textNode10": {
+        "x": 700,
+        "y": 60
+      },
+      "textNode11": {
+        "x": 60,
+        "y": 290
+      },
+      "textNode12": {
         "x": 60,
         "y": 520
       },
-      "textNode8": {
+      "textNode13": {
         "x": 380,
         "y": 520
+      },
+      "textNode14": {
+        "x": 700,
+        "y": 520
+      },
+      "textNode15": {
+        "x": 60,
+        "y": 750
+      },
+      "textNode16": {
+        "x": 380,
+        "y": 750
+      },
+      "textNode17": {
+        "x": 60,
+        "y": 290
+      },
+      "textNode18": {
+        "x": 700,
+        "y": 290
+      },
+      "textNode19": {
+        "x": 60,
+        "y": 520
+      },
+      "textNode20": {
+        "x": 380,
+        "y": 520
+      },
+      "textNode21": {
+        "x": 60,
+        "y": 750
+      },
+      "textNode22": {
+        "x": 380,
+        "y": 750
+      },
+      "textNode23": {
+        "x": 700,
+        "y": 980
+      },
+      "textNode24": {
+        "x": 60,
+        "y": 1440
+      },
+      "textNode25": {
+        "x": 380,
+        "y": 980
+      },
+      "textNode26": {
+        "x": 60,
+        "y": 1210
       }
     },
     "textAuthoring": {
-      "nextNodeSerial": 9,
+      "nextNodeSerial": 27,
       "syntaxVersion": 4
     }
   },
@@ -51,23 +103,47 @@
     "root": {
       "kicker": "NPC · 岸台营地",
       "effects": [],
-      "body": "这是在黑水边一片相对坚硬的台地上的一个棚架，一名老者拉动着用粗麻绳索编织成的网，似乎从黑水里打捞东西。\n\n棚架的周围，各种包裹着粘稠物的打捞品杂乱对放，偶尔发出滋滋的声响。",
+      "body": "这是在黑水边一片相对坚硬的台地上的一个棚架，一名老者拉动着用粗麻绳索编织成的网，似乎从黑水里打捞东西。\n\n棚架的周围，各种包裹着粘稠物的打捞品杂乱堆放，偶尔发出滋滋的声响。\n\n似乎是个可以说话的人。",
       "optionList": "rootChoices"
     },
-    "church_info": {
-      "kicker": "艾迪 · 情报",
-      "title": "山上的教堂仍有人往来",
-      "effects": [],
-      "body": "我叫艾迪，也是一个倒霉蛋而已",
-      "optionList": "church_infoChoices"
+    "textNode9": {
+      "body": "“这是所有倒霉的东西汇聚的地方……倒霉的人，倒霉的事……”\n老者不紧不慢的说着，目光只是停留在自己手上的事情上。\t",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "eddieFristAsk",
+          "value": true
+        }
+      ],
+      "optionList": "textNode9Choices"
     },
-    "textNode1": {
+    "textNode10": {
       "effects": [],
-      "body": "这是所有倒霉的东西汇集的地方……",
-      "optionList": "textNode1Choices"
+      "body": "“我也不懂，但事情就是这么样。”\n\n老者用空洞疲倦的眼睛盯着你。\n“难道你知道怎么解释这里的一切吗？”",
+      "optionList": "textNode10Choices"
     },
-    "textNode2": {
-      "body": "看到远处山顶那类似教堂的建筑吗？到那就能回去原来的世界了",
+    "textNode17": {
+      "effects": [],
+      "body": "“我也不懂，但事情就是这么样。”\n\n老者用空洞疲倦的眼睛盯着你。\n“难道你知道怎么解释这里的一切吗？”",
+      "optionList": "rootChoices"
+    },
+    "textNode11": {
+      "effects": [],
+      "body": "“我嘲讽这里的一切。”\n他不再看着你,继续自顾自地收拉绳网",
+      "optionList": "textNode11Choices"
+    },
+    "textNode18": {
+      "effects": [],
+      "body": "“我嘲讽这里的一切。”\n他不再看着你,继续自顾自地收拉绳网",
+      "optionList": "rootChoices"
+    },
+    "textNode19": {
+      "effects": [],
+      "body": "“我叫艾迪，也是一个倒霉蛋而已。”",
+      "optionList": "rootChoices"
+    },
+    "textNode20": {
+      "body": "“看见山顶那建筑了吗？”\n你顺着他手的指向看过去，隐约看到山顶云雾中有一座类似教堂的建筑。\n\n“到那就能回去。”",
       "effects": [
         {
           "type": "setFlag",
@@ -75,51 +151,146 @@
           "value": true
         }
       ],
+      "optionList": "rootChoices"
+    },
+    "textNode2": {
+      "effects": [],
+      "body": "“捞点有用的东西……你要有有用的东西可以来跟我交换，能带来血肉最好……”",
       "optionList": "textNode2Choices"
+    },
+    "textNode21": {
+      "effects": [],
+      "body": "“是的……”\t\n他好像还想说些什么，然后又停了下来。\n\n“慢慢你就懂了。”然后又埋头忙会手里的活。",
+      "optionList": "rootChoices"
+    },
+    "textNode22": {
+      "effects": [],
+      "body": "“捞点有用的东西……你要有有用的东西可以来跟我交换，能带来血肉最好……”",
+      "optionList": "rootChoices"
     },
     "slice_salvage": {
       "effects": [],
-      "body": "捞点有用的东西……你要有新鲜的血肉可以来跟我交换",
+      "body": "“你应该没几天能活了。”\n老者就看了一眼。",
       "optionList": "slice_salvageChoices"
     },
-    "slice_report": {
+    "textNode12": {
       "effects": [],
-      "body": "艾迪轻微唉了一声，“你是喝到黑水了吧？你可能没几天可以活就要变异了。”",
-      "optionList": "slice_reportChoices"
+      "body": "”我见过有这样黑纹的人，没过四五天，全都化成一堆肉泥了……“",
+      "optionList": "textNode12Choices"
     },
-    "textNode7": {
+    "textNode25": {
       "effects": [],
-      "body": "怎么形容……变成一滩烂肉吧。",
-      "optionList": "slice_reportChoices"
+      "body": "”我见过有这样黑纹的人，没过四五天，全都化成一堆肉泥了……“",
+      "optionList": "slice_salvageChoices"
     },
-    "textNode8": {
+    "textNode13": {
       "effects": [],
-      "body": "我也不知道，也许你只能到山上的教堂去碰碰运气。",
-      "optionList": "slice_reportChoices"
+      "body": "”我不知道，也许你只能到山上碰碰运气了。“",
+      "optionList": "textNode13Choices"
+    },
+    "textNode26": {
+      "effects": [],
+      "body": "”我不知道，也许你只能到山上碰碰运气了。“",
+      "optionList": "slice_salvageChoices"
+    },
+    "textNode23": {
+      "effects": [],
+      "body": "“你应该没几天能活了。”\n老者就看了一眼。",
+      "optionList": "rootChoices"
+    },
+    "textNode14": {
+      "effects": [],
+      "body": "\"以前有捞到过防护面具， 后来被人换走了。\"",
+      "optionList": "textNode14Choices"
+    },
+    "textNode15": {
+      "effects": [],
+      "body": "“一个自称是武士的家伙，带了好些血肉来。”",
+      "optionList": "textNode15Choices"
+    },
+    "textNode16": {
+      "body": "\"就是其他倒霉蛋身上的肉，\"\n\n他低头解开缠在网绳上的一团杂物。\n“不然你以为，在这个地方还能吃什么呢？”",
+      "effects": [
+        {
+          "type": "setFlag",
+          "key": "storyFlag_010f8cd0beec8e4ee070fb91df31dc53ad77f98d50c5dd7bfabe1cb09c2733cf",
+          "value": true
+        }
+      ],
+      "optionList": "rootChoices"
+    },
+    "textNode24": {
+      "effects": [],
+      "body": "“看运气，谁知道能捞到些什么。\n你如果不甘心，就到处逛逛，有些倒霉蛋掉下来就死了。身上也许能有你需要的东西。\"",
+      "optionList": "rootChoices"
     }
   },
   "optionLists": {
     "rootChoices": {
       "options": [
         {
+          "id": "choice8",
+          "label": "请问，这里是什么地方？",
+          "next": "textNode9",
+          "visibleWhen": {
+            "mode": "not",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "eddieFristAsk",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
           "id": "choice1",
           "label": "你是谁？",
-          "next": "church_info"
+          "next": "textNode19",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "eddieFristAsk",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
         },
         {
-          "id": "choice2",
-          "label": "这里是哪？",
-          "next": "textNode1"
-        },
-        {
-          "id": "choice3",
-          "label": "怎样能离开这个鬼地方？",
-          "next": "textNode2"
+          "id": "choice9",
+          "label": "那怎样能离开这里？",
+          "next": "textNode20",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "eddieFristAsk",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
         },
         {
           "id": "choice4",
           "label": "你在这里做什么？",
-          "next": "slice_salvage",
+          "next": "textNode2",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "eddieFristAsk",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          },
           "effects": [
             {
               "type": "setFlag",
@@ -129,9 +300,20 @@
           ]
         },
         {
-          "id": "choice5",
-          "label": "你知道我身上这些斑纹是怎么回事吗？",
-          "next": "slice_report"
+          "id": "choice10",
+          "label": "我身上这些黑色斑纹，你知道是怎么回事？",
+          "next": "slice_salvage",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "eddieFristAsk",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
         },
         {
           "id": "choice6",
@@ -150,62 +332,134 @@
           }
         },
         {
+          "id": "choice11",
+          "label": "你这里有能够抵御毒雾的东西吗？",
+          "next": "textNode14",
+          "visibleWhen": {
+            "mode": "all",
+            "clauses": [
+              {
+                "source": "flag",
+                "key": "fog",
+                "operator": "eq",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
           "id": "choice7",
           "label": "离开"
         }
       ]
     },
-    "church_infoChoices": {
+    "textNode9Choices": {
       "options": [
         {
           "id": "choice1",
-          "label": "返回",
-          "next": "root"
+          "label": "我不懂",
+          "next": "textNode10"
+        },
+        {
+          "id": "choice2",
+          "label": "你是在嘲讽我吗？",
+          "next": "textNode11"
         }
       ]
     },
-    "textNode1Choices": {
+    "textNode10Choices": {
       "options": [
         {
           "id": "choice1",
-          "label": "返回",
-          "next": "root"
+          "label": "继续",
+          "next": "textNode17"
+        }
+      ]
+    },
+    "textNode11Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "继续",
+          "next": "textNode18"
         }
       ]
     },
     "textNode2Choices": {
       "options": [
         {
-          "id": "choice1",
-          "label": "返回",
-          "next": "root"
+          "id": "choice2",
+          "label": "……血肉……？",
+          "next": "textNode21"
+        },
+        {
+          "id": "choice3",
+          "label": "继续",
+          "next": "textNode22"
         }
       ]
     },
     "slice_salvageChoices": {
       "options": [
         {
-          "id": "choice1",
-          "label": "返回",
-          "next": "root"
-        }
-      ]
-    },
-    "slice_reportChoices": {
-      "options": [
-        {
-          "id": "choice1",
-          "label": "变异？变成什么？",
-          "next": "textNode7"
-        },
-        {
           "id": "choice2",
-          "label": "怎么能治好",
-          "next": "textNode8"
+          "label": "为什么？",
+          "next": "textNode12"
         },
         {
           "id": "choice3",
-          "label": "返回",
+          "label": "这能治好吗？？",
+          "next": "textNode13"
+        },
+        {
+          "id": "choice4",
+          "label": "聊其他",
+          "next": "textNode23"
+        }
+      ]
+    },
+    "textNode12Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "继续",
+          "next": "textNode25"
+        }
+      ]
+    },
+    "textNode13Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "继续",
+          "next": "textNode26"
+        }
+      ]
+    },
+    "textNode14Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "能告诉我是谁吗？",
+          "next": "textNode15"
+        },
+        {
+          "id": "choice2",
+          "label": "怎么可以再弄到新的防护面具？",
+          "next": "textNode24"
+        }
+      ]
+    },
+    "textNode15Choices": {
+      "options": [
+        {
+          "id": "choice1",
+          "label": "你一直说的“血肉”到底指什么？",
+          "next": "textNode16"
+        },
+        {
+          "id": "choice2",
+          "label": "继续",
           "next": "root"
         }
       ]

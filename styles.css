@@ -239,8 +239,43 @@ kbd { padding: 2px 5px; border: 1px solid #59564d; background: #20201d; color: #
 .world-option:disabled { color: #5d5c58; cursor: not-allowed; opacity: .62; }
 .world-option:disabled::before { color: #594b3d; }
 
-.world-modal.scene-dialogue { padding-block: 0; }
+.world-modal:not(.scene-dialogue) .scene-portrait { display: none; }
+.world-modal.scene-dialogue {
+  padding: 0;
+  background-color: rgba(3, 4, 4, 0.15);
+  grid-template-columns: minmax(0, 1fr) min(610px, max(440px, 40vw), 100%);
+}
+.scene-dialogue .scene-portrait {
+  grid-area: 1 / 1;
+  justify-self: end;
+  width: min(100%, 70dvh);
+  height: 100%;
+  pointer-events: none;
+}
+.scene-portrait img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  object-fit: contain;
+  object-position: center bottom;
+}
+#npcContinue {
+  align-self: flex-end;
+  margin-top: 22px;
+  padding: 10px 0 10px 24px;
+  border: 0;
+  background: transparent;
+  color: #b79d75;
+  cursor: pointer;
+  font: 15px/1.5 sans-serif;
+  letter-spacing: .12em;
+}
+#npcContinue:hover { color: #eadcc8; }
+.world-modal-body.can-advance { cursor: pointer; }
+.world-modal-options[hidden] { display: none; }
 .scene-dialogue .world-modal-card {
+  grid-area: 1 / 2;
+  width: 100%;
   height: 100dvh;
   max-height: none;
   border-block: 0;

@@ -46,6 +46,7 @@ const CARD_LIBRARY = {
   bruteSurvival: { id: "bruteSurvival", name: "蛮力求生", type: "defense", school: CARD_SCHOOL.WILL, cost: 0, icon: "◇", text: "下一张暴力卡耗时变为 1。每减少 1 时刻耗时，就增加 1 时刻收势。", effect: "bruteSurvival", label: "蓄势" },
   adrenaline: { id: "adrenaline", name: "激发肾上腺", type: "defense", school: CARD_SCHOOL.WILL, cost: 0, icon: "◇", text: "接下来 5 时刻，所有卡牌耗时 -1（最低 0）。每打出一张牌，自身受到 5 点伤害。", effect: "adrenaline", duration: 5, label: "激发" },
 
+  trudge: { id: "trudge", name: "拖行", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "»", text: "获得 <strong>1</strong> 层蓄力。打出暴力卡时消耗全部蓄力，每层使该牌伤害 <strong>+7</strong>。", effect: "charge", label: "蓄力" },
   makeFire: { id: "makeFire", name: "取火", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 2, icon: "✦", text: "对敌人造成 10 点火伤，附加 1 层点燃。", damage: 10, damageElement: "fire", ignition: 1, target: "opponent", label: "点火" },
   regulateBreath: { id: "regulateBreath", name: "调整呼吸", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "↺", text: "抽 1 张牌，并清除所有耐受和疼痛。", effect: "regulateBreath", draw: 1, label: "调息" },
   disrupt: { id: "disrupt", name: "干扰", type: "technique", school: CARD_SCHOOL.TECHNIQUE, cost: 1, icon: "✣", text: "削减目标当前行动剩余韧性的 50%，削减量四舍五入。韧性不超过 1 点时无效。", target: "opponent", requiresIntent: true, effect: "disrupt", beforeEnemyActions: true, label: "干扰" },

@@ -1,4 +1,9 @@
 assets/*
+!assets/portraits/
+assets/portraits/*
+!assets/portraits/.gitkeep
+!assets/portraits/*.png
+!assets/portraits/*.webp
 !assets/ink-forest/
 assets/ink-forest/*
 !assets/ink-forest/*.webp
@@ -36,6 +41,7 @@ assets/battle-units/*
 __pycache__/
 /world-dialogues/archive
 /tests/*
+!/tests/npc-pages-flow.cjs
 !/tests/battle-scene-data.test.cjs
 !/tests/world-shop.test.cjs
 !/tests/battle-card-rewards-flow.cjs

@@ -492,6 +492,7 @@ function planCardPlay(card, costDelta = 0, innate = false) {
   if (!innate) cost += card.fatigue ?? 0;
   if (innate || timelineStatic) cost = recovery = 0;
   return { cost, recovery, timelineStatic, innate, adrenaline, rage, swordBonus: attack && player.wayOfSword ? recovery * 5 : 0,
+    chargeStacks: !innate && card.school === CARD_SCHOOL.VIOLENCE ? player.charge || 0 : 0,
     debuffMultiplier: attack && player.hatred ? 2 : 1 };
 }
 
@@ -2579,7 +2580,7 @@ function canApplyBattleItem(itemId, target) {
   if (!BattleField.present(target) || target.sceneUntargetable) return false;
   const item = BATTLE_ITEMS[itemId];
   if (!item) return false;
-  if (item.target === "self") return target === state.player && (itemId !== "rotBalm" || target.pain > 0);
+  if (item.target === "self") return target === state.player;
   if (item.target === "enemy") {
     if (!target.combatant || target.pacified || stanceOf(target) !== "hostile") return false;
     if (target.group && !item.statusId) return false;
@@ -2626,7 +2627,7 @@ function landBattleItem(itemId, target, ground) {
     return;
   }
   if (itemId === "worm") return changeCombatStacks(target, "worms", 1);
-  if (itemId === "rotBalm") return clearAccumulatedPain(target);
+  if (itemId === "rotBalm") return changeCombatStacks(target, "painDamping", 1);
   if (itemId === "divineMolt") {
     target.divineMolt = true;
     return;
@@ -2986,6 +2987,10 @@ function prepareCardPlay(card, target, costDelta, innate = false) {
   }
   const plan = planCardPlay(card, costDelta, innate);
   state.freeClashOnNextAction = false;
+  if (plan.chargeStacks) {
+    state.player.charge = 0;
+    addLog(`「${card.name}」消耗 ${plan.chargeStacks} 层蓄力。`, "good");
+  }
   if (isAttackCard(card)) {
     for (const buff of ["rage", "wayOfSword", "hatred", "bruteSurvival"]) delete state.player[buff];
   }
@@ -3278,6 +3283,7 @@ function observationDamageBonus(card, target) {
 
 function attackDamageModifiers(card, cost, modifiers) {
   let bonus = (modifiers.attackBonus || 0) - (card.spreadDamage && modifiers.humanSynergy ? 1 : 0);
+  if (card.school === CARD_SCHOOL.VIOLENCE) bonus += (card.plan?.chargeStacks ?? state.player.charge ?? 0) * 7;
   if (cost === 1) bonus += modifiers.fastDamage || 0;
   return { bonus, recoveryMultiplier: card.recovery ? 1 + (modifiers.recoveryDamageBonus || 0) : 1 };
 }
@@ -3923,7 +3929,9 @@ function damagePlayer(amount, sourceName, options = {}) {
   recordCombatEffect(player, () => damagePlayer(amount, sourceName, { ...options, canDirectHit: false }));
   const previousBlock = player.block;
   const hadTolerance = player.tolerance > 0;
+  const damping = player.painDamping;
   const hit = BattleField.resolveHit(player, amount, { canDirectHit: options.canDirectHit, painRate: playerPainRate() });
+  if (player.painDamping < damping) addLog("消耗 1 层钝感，本次疼痛伤害减半。", "good");
   const { dealt } = hit;
   const absorbed = previousBlock - player.block;
   if (absorbed) addLog(`护甲吸收了 ${absorbed} 点伤害。`, "good");

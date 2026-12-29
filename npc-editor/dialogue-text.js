@@ -3,6 +3,7 @@
 // Shared by the browser editor and Node tests. This module never mutates its inputs.
 (function (global) {
   const Runtime = global.NPCDialogueRuntime || (typeof require === "function" ? require("../npc-dialogues.js") : null);
+  const Pages = global.NpcPages || (typeof require === "function" ? require("../npc-pages.js") : null);
   const clone = Runtime.clone;
   const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const own = (v, k) => Object.hasOwn(v, k);
@@ -10,6 +11,8 @@
   const optionListMarker = (line) => /^\[([^\s[\]]+)(?:[\t ]+(end))?\][\t ]*$/u.exec(line);
   const fail = (message, line = 1, column = 1) => { throw Object.assign(new Error(message), { line, column }); };
   const decode = (s) => s === "\\" ? "" : s.replace(/\\(.)/gu, "$1");
+  // 保留行首的转义，直到分页解析时才将 \%% 还原成玩家看到的 %%。
+  const decodeBody = (s, kind) => kind !== "world" && /^\\%%(?:[ \t]|$)/u.test(s) ? "\\" + decode(s) : decode(s);
   const escapeName = (s) => s.replace(/[\\!！&＆/／()（）+\-]/gu, "\\$&");
   const effectSign = /^[+\-＋－]/u;
   const escapeText = (s) => s === "" ? "\\" : s.replace(/[\\()（）]/gu, "\\$&").replace(/^(》|@|#|\[|[+\-＋－])/u, "\\$1").replace(/^[ \t]+|[ \t]+$/gu, (space) => space.replace(/./gu, "\\$&"));
@@ -280,7 +283,7 @@
             if (entryEffects.length) effects.push(...entryEffects);
             else {
               if (lastBodyLine !== null) for (let line = lastBodyLine + 1; line < t.line; line++) paragraphs.push("");
-              paragraphs.push(decode(t.value)); lastBodyLine = t.line;
+              paragraphs.push(decodeBody(t.value, config.dialogue.kind)); lastBodyLine = t.line;
             }
             index++; continue;
           }
@@ -485,7 +488,10 @@
       const binding = { path, id, body: defaultText(original.body), options: [] };
       if (plain) config.plainBindings.push(binding); else put(depth, `@node ${id}`);
       if (own(original, "body")) {
-        for (const line of defaultText(original.body).split("\n")) put(depth, plain && line === "" && defaultText(original.body) !== "" ? "" : escapeText(line));
+        for (const line of defaultText(original.body).split("\n")) {
+          const escaped = plain && line === "" && defaultText(original.body) !== "" ? "" : escapeText(line);
+          put(depth, dialogue.kind !== "world" ? escaped.replace(/^\\\\%%(?=[ \t]|$)/u, "\\%%") : escaped);
+        }
         if (object(node.body)) delete node.body.default; else delete node.body;
       }
       const nodeEffects = effects(node.effects);
@@ -653,7 +659,7 @@
         for (const t of node.lines) {
           if (bodyEffects(t).length) continue;
           if (last !== null) for (let line = last + 1; line < t.line; line++) lines.push("");
-          lines.push(decode(t.value)); last = t.line;
+          lines.push(decodeBody(t.value, config.dialogue.kind)); last = t.line;
         }
         return lines.join("\n");
       };
@@ -846,6 +852,12 @@
         const location = nodeLocations.get(id);
         return { severity: "warning", message, line: location?.line || 1, column: location?.column || 1 };
       });
+      if (result.dialogue.kind !== "world") {
+        for (const node of actual) {
+          const body = defaultText(result.dialogue.nodes[node.id]?.body);
+          Pages.parse(body, (message) => warnings.push({ severity: "warning", message: "节点 " + node.id + " 正文" + message, line: node.line, column: node.column }));
+        }
+      }
       result.diagnostics = [...replaced, ...warnings];
       return result;
     } catch (error) { return { dialogue: null, registry: null, diagnostics: [{ severity: "error", message: error.message, line: error.line || 1, column: error.column || 1 }] }; }

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#090b0f" />
     <title>余烬刻度 · 魂系卡牌原型</title>
-    <link rel="stylesheet" href="styles.css?v=impact" />
+    <link rel="stylesheet" href="styles.css?v=npc-pages-1" />
     <link rel="stylesheet" href="battle-ui.css?v=intent-reserve" />
   </head>
   <body>
@@ -207,10 +207,12 @@
     </dialog>
 
     <section id="worldModal" class="world-modal hidden" role="dialog" aria-modal="true" aria-labelledby="worldModalTitle">
+      <div class="scene-portrait" aria-hidden="true"></div>
       <div class="world-modal-card">
         <p id="worldModalKicker" class="eyebrow">交互</p>
         <h3 id="worldModalTitle">地点</h3>
-        <div id="worldModalBody" class="world-modal-body"></div>
+        <div id="worldModalBody" class="world-modal-body" aria-live="polite"></div>
+        <button type="button" id="npcContinue" hidden>点击继续 ›</button>
         <div id="worldModalOptions" class="world-modal-options"></div>
       </div>
     </section>
@@ -276,6 +278,7 @@
     <script src="world-v06.js"></script>
     <script src="world-dialogue-bridge.js"></script>
     <script src="world-shop.js"></script>
-    <script src="world.js?v=battle-skills-1"></script>
+    <script src="npc-pages.js"></script>
+    <script src="world.js?v=npc-pages-1"></script>
   </body>
 </html>

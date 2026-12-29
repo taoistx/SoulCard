@@ -16,7 +16,8 @@ function recordCombatEffect(actor, replay) {
   combatEffectsFor(actor).push(replay);
 }
 
-const STACK_LABELS = { wounds: "伤口", ignition: "点燃", worms: "蠕虫寄生", observation: "被观察" };
+const STACK_LABELS = { wounds: "伤口", ignition: "点燃", worms: "蠕虫寄生", observation: "被观察",
+  painDamping: "钝感", charge: "蓄力" };
 const BATTLE_STATUSES = {
   corrosion: { label: "腐蚀", target: "enemy" },
   softening: { label: "软化", target: "enemy" },
@@ -163,6 +164,9 @@ function disruptIntent(target) {
 function applySpecialCardEffect(card, target) {
   const player = state.player;
   switch (card.effect) {
+    case "charge":
+      changeCombatStacks(player, "charge", 1);
+      break;
     case "lingeringMind":
     case "wayOfSword":
     case "hatred":

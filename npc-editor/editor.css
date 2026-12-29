@@ -223,6 +223,11 @@ label { color:#6e6278; font-weight:600; }
 .preview-kicker { color:#e9378d; font-weight:800; }
 .sandbox-preview h3 { color:#3c2c46; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-weight:800; }
 .preview-body { color:#5c4f65; }
+.preview-body.can-advance { cursor:pointer; }
+#previewPortrait { float:right; margin:0 0 10px 14px; width:92px; font-size:11px; text-align:center; color:#78596f; overflow-wrap:anywhere; }
+#previewPortrait img:not([hidden]) { display:block; width:100%; height:114px; object-fit:contain; background:#f9f5fa; border-radius:8px; margin-bottom:4px; }
+#previewContinue { float:right; }
+.preview-options { clear:both; }
 .preview-options button { border-left:4px solid #ffb82e; }
 .sandbox-log { color:#675a70; background:#f9f5fa; border-radius:12px; padding:12px; }
 .validation-list .warning { color:#9a6900; }

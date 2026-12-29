@@ -42,6 +42,10 @@ let graphPan = null;
 let graphOffset = { x: 0, y: 0 };
 let linkDrag = null;
 let sandboxState = null;
+const sandboxPageView = {
+  body: els.previewBody, options: els.previewOptions, preview: true,
+  next: $("#previewContinue"), portrait: $("#previewPortrait"),
+};
 let sandboxNodeId = null;
 let savingJson = false;
 
@@ -877,6 +881,7 @@ function enterSandboxNode(nodeId) {
   const dialogue = current(), context = sandboxContext(), node = Runtime.resolveNode(dialogue, nodeId, context);
   if (!node) return appendSandboxLog(`无法进入未知节点 ${nodeId}`);
   sandboxNodeId = nodeId;
+  NpcPages.reset(sandboxPageView);
   if (node.onEnter) appendSandboxLog(`入口动作（仅记录，游戏中会转场）：${node.onEnter}`);
   const before = clone(sandboxResources());
   if (!Runtime.applyEffects(node.effects, context)) {
@@ -884,10 +889,13 @@ function enterSandboxNode(nodeId) {
     return appendSandboxLog(`进入失败：${nodeId} 所需卡牌或物品不足`);
   }
   const optionNode = Runtime.resolveNode(dialogue, nodeId, sandboxContext());
-  els.previewKicker.textContent = node.kicker; els.previewTitle.textContent = node.title; els.previewBody.textContent = node.body; els.previewOptions.replaceChildren();
+  els.previewKicker.textContent = node.kicker; els.previewTitle.textContent = node.title; els.previewOptions.replaceChildren();
+  if (isWorldDialogue()) els.previewBody.textContent = node.body;
+  else NpcPages.present({ ...sandboxPageView, text: node.body });
   optionNode.options.forEach((option, index) => {
     const button = document.createElement("button"); button.type = "button"; button.disabled = !option.enabled; button.append(h("span", "", option.label), h("small", "", option.hint));
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
+      if (dialogue.kind !== "world" && event.detail > 1) return;
       const raw = nodeOptions(dialogue.nodes[sandboxNodeId], dialogue).find((entry) => entry.id === option.id), fresh = sandboxContext();
       if (!Runtime.evaluateCondition(raw.visibleWhen, fresh) || !Runtime.evaluateCondition(raw.enabledWhen, fresh)) return enterSandboxNode(sandboxNodeId);
       if (raw.action) appendSandboxLog(`具名动作（仅记录）：${raw.action}`);

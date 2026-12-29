@@ -30,7 +30,7 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
           "counterCut", "clashTempo", "rage", "bruteSurvival", "thrust", "hatred", "painCycle", "echo", "glimpse",
           delayCardId, "seizeMoment", "willpower", "meditate", "wormInfestation", "absorbWorm", "fleshCurse",
           "wormBurst", "reversePain", "transferPain", "overdrawFuture", "adrenaline", "painReflex", "regulateBreath",
-          "revenge", "unyielding", "execute", "ambush", "swordmasterSlash"],
+          "revenge", "unyielding", "execute", "ambush", "swordmasterSlash", "trudge", "quick"],
       });
       window.putInHand = (id) => {
         const copy = activeBattle.cardInstances.find((entry) => entry.cardId === id);
@@ -75,6 +75,21 @@ assert.ok(delayCard, "The replay regression needs an enabled zero-cost delay car
       return samples;
     });
     assert.deepEqual(burn, [[2, 1, true], [4, 1, true], [6, 0, false], [6, 0, false]]);
+
+    await play("trudge");
+    await play("trudge");
+    const beforeCharge = await page.evaluate(() => {
+      putInHand("quick");
+      return state.enemy.hp;
+    });
+    assert.deepEqual(await page.evaluate(() => [
+      getPreviewCardDamage(CARD_LIBRARY.quick), getPreviewCardDamage(CARD_LIBRARY.makeFire),
+      actorStatus(state.player).includes("蓄力 2"),
+    ]), [catalog.quick.damage + 14, catalog.makeFire.damage, true]);
+    await play("quick", "dungling");
+    assert.deepEqual(await page.evaluate((hp) => [
+      hp - state.enemy.hp, state.player.charge, getPreviewCardDamage(CARD_LIBRARY.quick),
+    ], beforeCharge), [catalog.quick.damage + 14, 0, catalog.quick.damage]);
 
     await play("hatred");
     await play("cut", "dungling");

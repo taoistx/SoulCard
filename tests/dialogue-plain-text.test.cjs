@@ -2,8 +2,45 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const Runtime = require("../npc-dialogues.js");
 const Text = require("../npc-editor/dialogue-text.js");
+const Pages = require("../npc-pages.js");
 const base = { schemaVersion: 1, kind: "npc", id: "dialogue_debug", name: "测试场景", start: { default: "root", rules: [] }, nodes: { root: { body: "原文", options: [] } } };
 const sample = "露西看向你\n》回避\n她非常失望，但又不愿意表现出来\n @ root\n》离开";
+
+test("NPC page markers survive plain DSL and JSON round trips, including literal markers", async () => {
+  const body = "%% 艾迪_微笑\n从前\n\n%%\n有座山\n\\%% 原样显示\n%% -\n山上有个人";
+  const source = body + "\n》离开";
+  const result = await Text.compile(source, base);
+  assert.ok(result.dialogue, JSON.stringify(result.diagnostics));
+  const saved = JSON.parse(JSON.stringify(result.dialogue));
+  assert.equal(saved.nodes.root.body, body);
+  const serialized = Text.serialize(saved);
+  assert.equal(Text.split(serialized).text, source);
+  const reopened = await Text.compile(serialized, saved);
+  assert.deepEqual(Pages.parse(reopened.dialogue.nodes.root.body), [
+    { text: "从前", portrait: "艾迪_微笑" },
+    { text: "有座山\n%% 原样显示", portrait: "艾迪_微笑" },
+    { text: "山上有个人", portrait: "" },
+  ]);
+  const world = await Text.compile("%% 原文\n%%\n地点\n》离开", { ...base, kind: "world" });
+  assert.equal(world.dialogue.nodes.root.body, "%% 原文\n%%\n地点");
+  assert.ok(!world.diagnostics.some(d => d.message.includes("分页")));
+});
+
+test("NPC pages preserve unmarked descriptions, support a single illustration and reset per node", async () => {
+  const full = "开场 50%%\n\n%%不是标记\n结束";
+  assert.deepEqual(Pages.parse(full), [{ text: full, portrait: "" }]);
+  assert.deepEqual(Pages.parse("%% 艾迪\n甲\n\n乙"), [{ text: "甲\n\n乙", portrait: "艾迪" }]);
+  assert.deepEqual(Pages.parse("序言\n%% A\n甲\n%% -\n乙\n%%\n丙"), [
+    { text: "序言", portrait: "" }, { text: "甲", portrait: "A" },
+    { text: "乙", portrait: "" }, { text: "丙", portrait: "" },
+  ]);
+  assert.deepEqual(Pages.parse("%%\n新节点"), [{ text: "新节点", portrait: "" }]);
+  const malformed = await Text.compile("%% ../bad\n%%\n正文\n%%\n》离开", base);
+  assert.ok(malformed.dialogue);
+  assert.ok(malformed.diagnostics.some(d => d.message.includes("文件名")));
+  assert.ok(malformed.diagnostics.some(d => d.message.includes("空页")));
+  assert.deepEqual(Pages.parse(malformed.dialogue.nodes.root.body), [{ text: "正文", portrait: "" }]);
+});
 
 test("school percentages round-trip with Flag conditions and use the complete persistent deck", async () => {
   const { percentInDeck } = require("../card-schools.js");

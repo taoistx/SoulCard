@@ -65,11 +65,12 @@ const assert = require("node:assert/strict");
         if (!canApplyBattleItem(id, target)) throw Error(id);
         landBattleItem(id, target);
       };
+      const canUseBeforePain = canApplyBattleItem("rotBalm", p);
       p.tolerance = 20;
       damagePlayer(6, "测试");
       const pain = p.pain;
       use("rotBalm", p);
-      const cleared = p.pain;
+      const afterBalm = [canUseBeforePain, p.pain, actorStatus(p).includes("钝感 1")];
       world.equipment.body = "ironArmor";
       const rates = [playerPainRate()];
       const startNode = state.node;
@@ -78,6 +79,7 @@ const assert = require("node:assert/strict");
       rates.push(playerPainRate());
       damagePlayer(8, "叠加测试");
       const combined = p.pain;
+      const release = [damagePlayer(6, "疼痛结算").dealt, p.painDamping];
       const labels = actorStatus(p).filter(label => /缓冲|神经麻木/.test(label));
       world.equipment.body = "asceticRobe";
       const robeRates = [playerPainRate()];
@@ -105,11 +107,11 @@ const assert = require("node:assert/strict");
       use("divineMolt", e);
       reducePoise(e, "失衡测试");
       const extra = e.breakRemaining - ENEMY_BREAK_DURATION;
-      return { rates, robeRates, combined, labels, pain, cleared, fire, interrupt, wounds: e.wounds, poise, extra,
+      return { rates, robeRates, combined, labels, pain, afterBalm, release, fire, interrupt, wounds: e.wounds, poise, extra,
         wrong: canApplyBattleItem("worm", p) };
     });
-    assert.deepEqual(result, { rates: [0.375, 0.375, 0.375, 0.75, 1], robeRates: [0.25, 0.5], combined: 3,
-      labels: ["缓冲", "神经麻木 10 刻"], pain: 3, cleared: 0, fire: [2, 0], interrupt: 2,
+    assert.deepEqual(result, { rates: [0.375, 0.375, 0.375, 0.75, 1], robeRates: [0.25, 0.5], combined: 6,
+      labels: ["缓冲", "神经麻木 10 刻"], pain: 3, afterBalm: [true, 3, true], release: [4, 0], fire: [2, 0], interrupt: 2,
       wounds: 3, poise: 1, extra: 3, wrong: false });
     assert.match(await enemyStatus.locator(".unit-poise").textContent(), /失衡/);
     assert.equal(await page.evaluate(() => {

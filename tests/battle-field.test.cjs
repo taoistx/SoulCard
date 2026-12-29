@@ -72,6 +72,21 @@ test("tolerance converts post-block damage to pain and applies the full total on
   assert.equal(Field.hit(monster, 4), 4);
 });
 
+test("pain damping halves the released total once per stack, leaving other hits and pain buildup intact", () => {
+  const player = { hp: 50, block: 0, tolerance: 0, painDamping: 2 };
+  assert.equal(Field.hit(player, 4), 4);
+  player.tolerance = 8;
+  assert.equal(Field.hit(player, 5), 0);
+  assert.deepEqual([player.pain, player.painDamping], [5, 2]);
+  assert.equal(Field.hit(player, 4), 5);
+  assert.deepEqual([player.pain, player.painDamping], [0, 1]);
+  player.tolerance = 3;
+  assert.equal(Field.hit(player, 8, { painRate: 0.5 }), 2);
+  assert.equal(player.painDamping, 0);
+  player.tolerance = 2;
+  assert.equal(Field.hit(player, 8), 8);
+});
+
 test("invulnerable objects only take damage when a hit matches their weakness", () => {
   const fissure = { hp: 1, maxHp: 1, sceneObject: { invulnerable: true, explosionWeakness: true } };
   assert.equal(Field.hit(fissure, 500), 0);

@@ -3,9 +3,11 @@
   "dialogues": {
     "eddie": "eddie.json",
     "emperor": "emperor.json",
-    "genichiro_frist": "genichiro.json",
     "event_lucySurvived": "event_lucySurvived.json",
+    "genichiro_frist": "genichiro.json",
     "lucy": "lucy.json",
+    "lucyAwake": "lucyAwake.json",
+    "lucySex": "lucySex.json",
     "mor_frist": "mor.json",
     "winnie_first": "winnie.json"
   }

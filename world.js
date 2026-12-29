@@ -682,6 +682,11 @@ function moveAlongWorldPath(route) {
   for (const id of route.slice(1)) if (!moveAcrossWorldEdge(id)) break;
 }
 
+const npcPageView = {
+  body: elsWorld.modalBody, options: elsWorld.modalOptions,
+  next: $w("#npcContinue"), portrait: $w("#worldModal .scene-portrait"),
+};
+
 function closeWorldModal() {
   elsWorld.modal.classList.add("hidden");
   elsWorld.mapScreen.inert = false;
@@ -690,14 +695,17 @@ function closeWorldModal() {
   if (activeWorldScene) queueMicrotask(refreshWorldSceneAfterOverlay);
 }
 
-function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true, showLeaveOption = true, leaveLabel }) {
+function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, options = [], allowClose = true, showLeaveOption = true, leaveLabel, npc = false, resume = false }) {
   resetWorldShop();
   interactionLocked = true;
   worldModalDismissible = allowClose;
   elsWorld.modalKicker.textContent = kicker;
   elsWorld.modalTitle.textContent = title;
-  if (bodyText === null) elsWorld.modalBody.innerHTML = body;
-  else elsWorld.modalBody.textContent = bodyText;
+  if (!npc) {
+    NpcPages.reset(npcPageView);
+    if (bodyText === null) elsWorld.modalBody.innerHTML = body;
+    else elsWorld.modalBody.textContent = bodyText;
+  }
   elsWorld.modalOptions.innerHTML = "";
   const resolvedOptions = allowClose && showLeaveOption ? [...options, activeWorldScene
     ? { label: leaveLabel || "关闭", hint: "回到现场", close: true }
@@ -711,18 +719,19 @@ function showWorldModal({ kicker = "交互", title, body = "", bodyText = null, 
     button.disabled = !enabled;
     const label = document.createElement("span"), hint = document.createElement("small");
     label.textContent = option.label; hint.textContent = option.hint || ""; button.append(label, hint);
-    button.addEventListener("click", async () => {
-      if (!enabled || optionSelected) return;
+    button.addEventListener("click", async (event) => {
+      if (!enabled || optionSelected || (npc && event.detail > 1)) return;
       optionSelected = true;
       if (option.close !== false) closeWorldModal();
       if (option.action) await option.action();
     });
     elsWorld.modalOptions.appendChild(button);
   });
-  elsWorld.modal.classList.toggle("scene-dialogue", Boolean(activeWorldScene));
+  elsWorld.modal.classList.toggle("scene-dialogue", npc || Boolean(activeWorldScene));
   elsWorld.modal.classList.remove("hidden");
-  if (activeWorldScene) {
-    elsWorld.game.inert = true;
+  if (activeWorldScene) elsWorld.game.inert = true;
+  if (npc) NpcPages.present({ ...npcPageView, text: bodyText, resume });
+  if ((activeWorldScene || npc) && !elsWorld.modalOptions.hidden) {
     elsWorld.modalOptions.querySelector("button:enabled")?.focus();
   }
 }
@@ -1084,6 +1093,8 @@ function showNpcDialogue(npcId, requestedNodeId = null, enter = true, scriptId =
     kicker: node.kicker,
     title: node.title || script.name,
     bodyText: node.body,
+    npc: script.kind !== "world",
+    resume: !enter,
     options: configuredOptions,
     allowClose: scriptId !== "event_lucySurvived" && (!useConfiguredOptionsOnly || optionNode.allowClose),
     showLeaveOption: !useConfiguredOptionsOnly,
@@ -1623,7 +1634,7 @@ async function enterWorldScene(node, sceneId, arrivalPaid, encounter) {
         onReady() {
           if (atStones && !atStones.fearFlight && lucy.flags.helped && !lucy.flags.reunited) {
             session.actorId = lucy.id;
-            showNpcDialogue(lucy.id, null, true, "event_lucySurvived");
+            showNpcDialogue(lucy.id, null, true, "lucySex");
           }
         },
         readPlayer: () => ({ hp: world.hp, maxHp: world.maxHp, items: world.inventory, deck: world.deck }),

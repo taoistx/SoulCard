@@ -61,6 +61,7 @@ const presets = {
   meditate: { fields: { pain: 6 }, hint: "以 6 点疼痛开场，可立即支付冥想的代价。" },
   bruteSurvival: { hand: ["heavy"], hint: "先打蛮力求生，再检查葬仪重斩的耗时和收势。" },
   adrenaline: { hand: ["endure", "thrust"], hint: "打出激发肾上腺后，查看其他牌的耗时变化，并观察自伤。" },
+  trudge: { fields: { windup: 6 }, hand: ["trudge", "quick", "quick"], hint: "连续打出两张拖行，再用两张短促刺击。第一击消耗 2 层蓄力，伤害 +14，第二击恢复原伤害。" },
   makeFire: { fields: { windup: 6 }, hint: "对敌人施加点燃，观察其每时刻受到的伤害。" },
   regulateBreath: { fields: { tolerance: 9, pain: 6 }, hint: "打出后检查起始耐受和疼痛是否清除。" },
   disrupt: { fields: { interruptDamage: 4 }, hint: "首招剩余 8 点韧性。打出干扰，削减 4 点，剩余 4 点。" },
